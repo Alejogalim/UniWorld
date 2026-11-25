@@ -12,11 +12,10 @@ interface FlagProps {
 
 /**
  * Circular 20px country disc from the bundled SVG set. Never an emoji flag.
- * Unknown codes fall back to a mono code disc.
+ * Unknown codes fall back to a plain neutral disc.
  */
 export function Flag({ code, className }: FlagProps) {
-  const upper = code.toUpperCase();
-  const Svg = (Flags as unknown as Record<string, FlagComponent | undefined>)[upper];
+  const Svg = (Flags as unknown as Record<string, FlagComponent | undefined>)[code.toUpperCase()];
 
   return (
     <span
@@ -29,7 +28,8 @@ export function Flag({ code, className }: FlagProps) {
       {Svg ? (
         <Svg className="size-full object-cover" />
       ) : (
-        <span className="font-mono text-[8px] font-medium text-chart-grey">{upper}</span>
+        // Unknown code: a plain chart-grey disc without text (The Caps Rule: no raw code text).
+        <span className="size-full bg-chart-grey/40" />
       )}
     </span>
   );

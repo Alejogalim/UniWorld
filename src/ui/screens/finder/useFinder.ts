@@ -1,9 +1,24 @@
 import { create } from 'zustand';
+import i18n from 'i18next';
 import { useCore } from '@/app/useCore';
 import type { FinderEvent, Scope, SearchInput, UniResult } from '@/core/contracts';
 import { FINDER_NEEDS_OPENROUTER, MissingKeyError } from '@/core';
 
 export const MAX_SHOWN_RESULTS = 12;
+
+const OPENROUTER_KEY_MISSING = 'University search needs an OpenRouter key (for verified web search).';
+const OPENCODE_KEY_MISSING = 'No OpenCode Go key is configured.';
+const ONBOARD_FIRST = 'Complete onboarding before searching.';
+
+/** Core errors are English sentences; map the known ones to i18n keys, show anything else as-is. */
+export function finderErrorMessage(message: string): string {
+  if (message === FINDER_NEEDS_OPENROUTER || message === OPENROUTER_KEY_MISSING) {
+    return i18n.t('key.message', { ns: 'finder' });
+  }
+  if (message === OPENCODE_KEY_MISSING) return i18n.t('key.noOpencode', { ns: 'finder' });
+  if (message === ONBOARD_FIRST) return i18n.t('errors.onboardFirst', { ns: 'finder' });
+  return message;
+}
 
 /** Id of the latest search run. Events from older runs (cancelled by "New search" or a reset) are ignored. */
 let runId = 0;
@@ -138,7 +153,10 @@ export const useFinder = create<FinderState>((set, get) => ({
         case 'error':
           set({
             phase: 'error',
-            error: { missingKey: event.message === FINDER_NEEDS_OPENROUTER, message: event.message },
+            error: {
+              missingKey: event.message === FINDER_NEEDS_OPENROUTER,
+              message: finderErrorMessage(event.message),
+            },
           });
           break;
       }
@@ -155,9 +173,10 @@ export const useFinder = create<FinderState>((set, get) => ({
         return;
       }
       const missingKey = err instanceof MissingKeyError;
+      const message = err instanceof Error ? err.message : String(err);
       set({
         phase: 'error',
-        error: { missingKey, message: err instanceof Error ? err.message : String(err) },
+        error: { missingKey, message: finderErrorMessage(message) },
       });
     } finally {
       controllerByRun.delete(id);

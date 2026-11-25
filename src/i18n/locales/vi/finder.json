@@ -1,7 +1,7 @@
 {
   "globe": {
-    "label": "Bản đồ thế giới. Nhấn vào một quốc gia để thêm hoặc bỏ khỏi tìm kiếm.",
-    "coverage": "Bao phủ đã xác minh: {{countries}}"
+    "coverage": "Bao phủ đã xác minh: {{countries}}",
+    "decoration": "Bản đồ chỉ để trang trí; hãy dùng danh sách quốc gia để chọn quốc gia."
   },
   "sections": {
     "careers": "Nghề nghiệp",
@@ -58,7 +58,8 @@
   },
   "key": {
     "message": "Tìm trường đại học cần một khóa AI. Hãy thêm khóa OpenRouter (tốt nhất, có tìm kiếm web đã xác minh) hoặc khóa OpenCode Go trong Cài đặt.",
-    "openSettings": "Mở cài đặt"
+    "openSettings": "Mở cài đặt",
+    "noOpencode": "Còn thiếu khóa OpenCode Go. Hãy thêm trong Cài đặt, hoặc tìm bằng OpenRouter."
   },
   "progress": {
     "searching": "Đang tìm trên web…",
@@ -69,7 +70,8 @@
     "suggesting": "Đang gợi ý các trường đại học…",
     "readingPages": "Đang đọc trang chính thức ({{done}}/{{total}})…",
     "readingFacts": "Đang đọc các trang để lấy thông tin…",
-    "usage": "ai {{calls}} lượt gọi trên {{model}}"
+    "usage": "ai {{calls}} lượt gọi trên {{model}}",
+    "candidatePages": "Đang kiểm tra {{count}} trang ứng viên…"
   },
   "warning": {
     "tooFew": "Không xác minh đủ kết quả. Hãy thử phạm vi hẹp hơn."
@@ -91,10 +93,6 @@
     "why": "Vì sao phù hợp với bạn"
   },
   "fit": {
-    "car": "CAR",
-    "adm": "ADM",
-    "lng": "LNG",
-    "cst": "CST",
     "language": "Ngôn ngữ",
     "cost": "Chi phí",
     "admission": "Tuyển sinh",
@@ -134,5 +132,8 @@
   },
   "source": {
     "ownPages": "Tìm thấy từ trang của chính các trường đại học. Số kết quả có thể ít hơn so với tìm kiếm web."
+  },
+  "errors": {
+    "onboardFirst": "Hãy hoàn tất hồ sơ trước khi tìm kiếm."
   }
 }

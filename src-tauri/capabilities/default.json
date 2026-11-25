@@ -5,21 +5,20 @@
   "windows": [
     "main"
   ],
+  // NOTE: sql:allow-execute/allow-select are kept because every store calls the SQL plugin
+  // directly from the webview; trimming them needs a Rust-command migration (see src-tauri/src/lib.rs).
+  // sql:allow-load was removed: the webview has no business attaching arbitrary DB files.
   "permissions": [
     "core:default",
     "notification:default",
     "sql:default",
     "sql:allow-execute",
     "sql:allow-select",
-    "sql:allow-load",
     {
       "identifier": "opener:allow-open-url",
       "allow": [
         {
           "url": "https://*"
-        },
-        {
-          "url": "http://*"
         }
       ]
     },

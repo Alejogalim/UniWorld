@@ -135,19 +135,19 @@ export function ResultRow({ uni, rank, index, onOpen }: ResultRowProps) {
         <div className="col-span-2 flex flex-wrap items-center gap-1.5 @min-[560px]:col-span-1 @min-[560px]:col-start-3 @min-[560px]:row-start-1 @min-[560px]:flex-col @min-[560px]:items-end">
           <div className="flex flex-wrap gap-1.5 @min-[560px]:justify-end">
             <Badge className="font-mono text-[11px] tabular-nums">
-              {t('fit.car')} {Math.round(fit.career * 100)}
+              {t('fit.career')} {Math.round(fit.career * 100)}
             </Badge>
             <Badge className="font-mono text-[11px] tabular-nums">
-              {t('fit.adm')} {t(`admission.${fit.admission}`)}
+              {t('fit.admission')} {t(`admission.${fit.admission}`)}
             </Badge>
             <Badge className="font-mono text-[11px] tabular-nums">
-              {t('fit.lng')} {Math.round(fit.language * 100)}
+              {t('fit.language')} {Math.round(fit.language * 100)}
             </Badge>
             <Badge
               className="font-mono text-[11px] tabular-nums"
               title={typeof fit.cost === 'number' ? undefined : t('row.costDepends')}
             >
-              {t('fit.cst')} {cost}
+              {t('fit.cost')} {cost}
             </Badge>
           </div>
           <span className="font-mono text-xs text-chart-grey tabular-nums">

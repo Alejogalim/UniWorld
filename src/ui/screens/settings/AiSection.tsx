@@ -145,7 +145,7 @@ function KeyRow({ provider, present, title, description, removeConfirm, onChange
             )}
 
             {note?.tone === 'saved' && <p className="text-sm text-chart-grey">{t('ai.keySaved')}</p>}
-            {note?.tone === 'ok' && <p className="text-sm text-evidence">{t('ai.connected')}</p>}
+            {note?.tone === 'ok' && <p className="text-sm text-foreground">{t('ai.connected')}</p>}
             {note?.tone === 'fail' && <ErrorNote title={note.title} message={note.text} />}
           </div>
         ) : undefined

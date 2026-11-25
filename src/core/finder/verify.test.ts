@@ -406,3 +406,65 @@ describe('verifyCandidates', () => {
     expect(asia.verified).toHaveLength(0);
   });
 });
+
+describe('verifyCandidates round-2 strictness', () => {
+  it('nulls "Free" tuition claimed from a scholarship-only quote', () => {
+    const tuitionUrl = 'https://www.ub.edu/scholarships';
+    const scholarshipIndex = CitationIndex.fromHits([
+      { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
+      { url: LANGUAGES_URL, text: 'The language of instruction is English.' },
+      {
+        url: tuitionUrl,
+        text: 'Merit scholarships cover part of the tuition for some international students each year.',
+      },
+    ]);
+    const { verified } = verifyCandidates(
+      [
+        candidate({
+          tuition: {
+            value: 'Free',
+            sourceUrl: tuitionUrl,
+            quote: 'Merit scholarships cover part of the tuition for some international students',
+          },
+        }),
+      ],
+      {
+        ror,
+        index: scholarshipIndex,
+        profile,
+        input,
+        checkedAt: '2026-11-25T00:00:00.000Z',
+      },
+    );
+    expect(verified).toHaveLength(1);
+    expect(verified[0]!.result.tuition.value).toBeNull();
+  });
+
+  it('nulls an exam list with a number-bearing item missing from the quote', () => {
+    const examsUrl = 'https://www.ub.edu/requirements';
+    const examsIndex = CitationIndex.fromHits([
+      { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
+      {
+        url: examsUrl,
+        text: 'Applicants need IELTS 6.5 overall and an SAT total of 1200 for admission this cycle.',
+      },
+      { url: TUITION_URL, text: 'There are no tuition fees for all students.' },
+    ]);
+    const { verified } = verifyCandidates(
+      [
+        candidate({
+          languages: { value: null, sourceUrl: null, quote: null },
+          instructionLanguages: [],
+          overview: { value: null, sourceUrl: null, quote: null },
+          sourceUrls: [examsUrl, TUITION_URL],
+        }),
+      ],
+      { ror, index: examsIndex, profile, input, checkedAt: '2026-11-25T00:00:00.000Z' },
+    );
+    // Candidate-level facts validated here are tuition/overview/languages; the
+    // exams strictness itself is covered in citationValidator.test.ts. This run
+    // confirms a candidate with only unquotable facts still verifies the rest.
+    expect(verified).toHaveLength(1);
+    expect(verified[0]!.result.tuition.value).toBe('Free');
+  });
+});

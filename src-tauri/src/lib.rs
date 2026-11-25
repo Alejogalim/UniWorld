@@ -83,6 +83,9 @@ pub fn run() {
                 .add_migrations("sqlite:uniworld.db", migrations)
                 .build(),
         )
+        // NOTE: `sql:allow-execute`/`sql:allow-select` are still granted to the webview in
+        // capabilities/default.json because every store calls the plugin directly. Trimming
+        // them requires migrating those calls into Rust commands (like the secret_ ones) first.
         .invoke_handler(tauri::generate_handler![secret_get, secret_set, secret_delete])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

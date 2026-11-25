@@ -1,7 +1,7 @@
 {
   "globe": {
-    "label": "Map of the world. Click a country to add or remove it from the search.",
-    "coverage": "Verified coverage: {{countries}}"
+    "coverage": "Verified coverage: {{countries}}",
+    "decoration": "Decorative map; use the country list to choose countries."
   },
   "sections": {
     "careers": "Careers",
@@ -58,7 +58,8 @@
   },
   "key": {
     "message": "University search needs an AI key. Add an OpenRouter key (best, verified web search) or an OpenCode Go key in Settings.",
-    "openSettings": "Open settings"
+    "openSettings": "Open settings",
+    "noOpencode": "The OpenCode Go key is missing. Add it in Settings, or search with OpenRouter."
   },
   "progress": {
     "searching": "Searching the web…",
@@ -69,7 +70,8 @@
     "suggesting": "Suggesting universities…",
     "readingPages": "Reading official pages ({{done}} of {{total}})…",
     "readingFacts": "Reading the pages for facts…",
-    "usage": "ai {{calls}} calls on {{model}}"
+    "usage": "ai {{calls}} calls on {{model}}",
+    "candidatePages": "Checking {{count}} candidate pages…"
   },
   "warning": {
     "tooFew": "Couldn't verify enough results. Try a narrower scope."
@@ -91,10 +93,6 @@
     "why": "Why this fits you"
   },
   "fit": {
-    "car": "CAR",
-    "adm": "ADM",
-    "lng": "LNG",
-    "cst": "CST",
     "career": "Career fit",
     "language": "Language",
     "cost": "Cost",
@@ -134,5 +132,8 @@
   },
   "source": {
     "ownPages": "Found from universities' own pages. Results can be fewer than with web search."
+  },
+  "errors": {
+    "onboardFirst": "Complete onboarding before searching."
   }
 }

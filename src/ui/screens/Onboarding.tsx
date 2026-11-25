@@ -101,7 +101,7 @@ export function OnboardingScreen() {
         opencode: current.opencodeKey.trim(),
       });
       const profile = buildProfile(current, uiLangOf(i18n.resolvedLanguage));
-      if (!profile) throw new Error("Some required answers are missing.");
+      if (!profile) throw new Error(t("errors.missingAnswers"));
       await useProfile.getState().save(profile);
       // Navigate first so the screen does not re-prefill from the profile just saved.
       navigate(fromSettings ? "/settings" : "/counselor", { replace: true });

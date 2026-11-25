@@ -468,3 +468,144 @@ describe('dateSupport edge cases', () => {
     expect(run('2027-01-15', 'Applications close on 15 January 2015 for all programmes').value).toBeNull();
   });
 });
+
+describe('tuition FREE markers (round 2 strictness)', () => {
+  const PAGE = 'https://www.example.edu/fees';
+  const run = (value: string, quote: string) =>
+    validateStringFact(
+      { value, sourceUrl: PAGE, quote },
+      CitationIndex.fromHits([{ url: PAGE, text: quote }]),
+      { kind: 'tuition', officialDomains: ['example.edu'], checkedAt: '2026-11-25T00:00:00.000Z' },
+    );
+
+  it('no longer accepts "Free" from a scholarship-only quote', () => {
+    const quote =
+      'Merit scholarships cover part of the tuition for some international students each year';
+    expect(run('Free', quote).value).toBeNull();
+  });
+
+  it('no longer accepts "Free" from a "covered" quote', () => {
+    const quote = 'Tuition is covered by the state for citizens of partner countries';
+    expect(run('Free', quote).value).toBeNull();
+  });
+
+  it('still accepts "Free" with an explicit free-tuition quote', () => {
+    const quote = 'There are no tuition fees for any undergraduate programme this year';
+    expect(run('Free', quote).value).toBe('Free');
+  });
+
+  it('still accepts a scholarship amount stated in the quote', () => {
+    const quote = 'Scholarships of up to EUR 5,000 per year are available to international students';
+    expect(run('EUR 5,000', quote).value).toBe('EUR 5,000');
+  });
+});
+
+describe('examsSupport requires every item with its numbers (round 2 strictness)', () => {
+  const PAGE = 'https://www.example.edu/admissions';
+  const idx = CitationIndex.fromHits([
+    {
+      url: PAGE,
+      text: 'Applicants need IELTS 6.5 overall and an SAT total of 1200 for admission this cycle.',
+    },
+  ]);
+  const run = (value: string[], quote: string) =>
+    validateStringArrayFact({ value, sourceUrl: PAGE, quote }, idx, { kind: 'exams' });
+
+  it('rejects a half-hallucinated list (only half the items quoted)', () => {
+    // Old rule: ceil(3/2) = 2 supported items passed. Now all three must be quoted.
+    const fact = run(
+      ['IELTS 6.5', 'SAT 1200', 'TOEFL 90'],
+      'Applicants need IELTS 6.5 overall and an SAT total of 1200',
+    );
+    expect(fact.value).toBeNull();
+  });
+
+  it('rejects a number-bearing item whose number differs from the quote', () => {
+    expect(run(['IELTS 7.5'], 'Applicants need IELTS 6.5 overall').value).toBeNull();
+  });
+
+  it('keeps a list where every item is quoted with matching numbers', () => {
+    expect(
+      run(['IELTS 6.5', 'SAT 1200'], 'Applicants need IELTS 6.5 overall and an SAT total of 1200')
+        .value,
+    ).toEqual(['IELTS 6.5', 'SAT 1200']);
+  });
+});
+
+describe('urlSupport requires page evidence (round 2 strictness)', () => {
+  const SOURCE = 'https://www.example.edu/admissions';
+  const idx = CitationIndex.fromHits([
+    {
+      url: SOURCE,
+      text: 'Apply online through the admissions portal by the January deadline.',
+    },
+  ]);
+
+  it('rejects an apply URL that merely shares the source domain', () => {
+    const fact = validateStringFact(
+      { value: 'https://www.example.edu/apply/international', sourceUrl: SOURCE, quote: 'Apply online through the admissions portal' },
+      idx,
+      { kind: 'url' },
+    );
+    expect(fact.value).toBeNull();
+  });
+
+  it('keeps an apply URL whose path is stated in the quote', () => {
+    const page = CitationIndex.fromHits([
+      {
+        url: 'https://www.example.edu/admissions',
+        text: 'Apply online at example.edu/apply/international before the January deadline.',
+      },
+    ]);
+    const fact = validateStringFact(
+      { value: 'https://www.example.edu/apply/international', sourceUrl: 'https://www.example.edu/admissions', quote: 'Apply online at example.edu/apply/international' },
+      page,
+      { kind: 'url' },
+    );
+    expect(fact.value).toBe('https://www.example.edu/apply/international');
+  });
+
+  it('keeps a claimed URL that is the source page itself', () => {
+    const fact = validateStringFact(
+      { value: 'https://www.example.edu/admissions', sourceUrl: SOURCE, quote: 'Apply online through the admissions portal' },
+      idx,
+      { kind: 'url' },
+    );
+    expect(fact.value).toBe('https://www.example.edu/admissions');
+  });
+});
+
+describe('minTokenSupport option (round 2 strictness)', () => {
+  const PAGE = 'https://www.example.edu/scholarships';
+  const idx = CitationIndex.fromHits([
+    {
+      url: PAGE,
+      text: 'The Excellence Scholarship awards EUR 6,000 yearly to incoming first-year students with strong grades.',
+    },
+  ]);
+
+  it('rejects a loosely-related scholarship value at 0.7 but kept it at the default', () => {
+    const claim = {
+      value: 'Scholarships for strong students with great grades',
+      sourceUrl: PAGE,
+      quote: 'The Excellence Scholarship awards EUR 6,000 yearly to incoming first-year students with strong grades',
+    };
+    const loose = validateStringFact(claim, idx, { kind: 'text' });
+    expect(loose.value).not.toBeNull();
+    const strict = validateStringFact(claim, idx, { kind: 'text', minTokenSupport: 0.7 });
+    expect(strict.value).toBeNull();
+  });
+
+  it('keeps a value whose significant tokens are all quoted at 0.7', () => {
+    const fact = validateStringFact(
+      {
+        value: 'The Excellence Scholarship awards EUR 6,000 yearly to first-year students',
+        sourceUrl: PAGE,
+        quote: 'The Excellence Scholarship awards EUR 6,000 yearly to incoming first-year students with strong grades',
+      },
+      idx,
+      { kind: 'text', minTokenSupport: 0.7 },
+    );
+    expect(fact.value).not.toBeNull();
+  });
+});

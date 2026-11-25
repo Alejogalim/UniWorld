@@ -124,6 +124,7 @@
     "progress": "Bước {{current}} trên {{total}}"
   },
   "errors": {
-    "saveFailed": "Chưa lưu được hồ sơ. {{error}} Hãy thử lại."
+    "saveFailed": "Chưa lưu được hồ sơ. {{error}} Hãy thử lại.",
+    "missingAnswers": "Còn thiếu một số câu trả lời bắt buộc."
   }
 }

@@ -76,7 +76,7 @@ function KeyField({ provider, label, hint, error, value, onChange, test, onTest,
           </div>
         )}
       </Field>
-      {stored && value.trim() === "" && <p className="text-xs text-evidence">{t("ai.savedInKeychain")}</p>}
+      {stored && value.trim() === "" && <p className="text-xs text-chart-grey">{t("ai.savedInKeychain")}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
@@ -87,7 +87,7 @@ function KeyField({ provider, label, hint, error, value, onChange, test, onTest,
         >
           {testing ? t("ai.testing") : t("ai.testConnection")}
         </Button>
-        {test.status === "ok" && <span className="text-sm text-evidence">{t("ai.connected")}</span>}
+        {test.status === "ok" && <span className="text-sm text-foreground">{t("ai.connected")}</span>}
       </div>
       {test.status === "fail" && <ErrorNote title={t("ai.failedTitle")} message={test.message} />}
     </div>

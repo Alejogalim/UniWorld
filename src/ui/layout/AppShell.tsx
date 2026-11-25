@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useOutlet } from 'react-router';
@@ -44,6 +44,8 @@ export function AppShell() {
   const visibleNav = NAV.filter((item) => !(hasProfile && item.to === '/onboarding'));
   // Collapsed, the rail keeps the icons only, like a dock.
   const [railCollapsed, setRailCollapsed] = useState(false);
+  // Screen-title heading: focused on navigation so screen readers announce the new screen.
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   const onCounselor = location.pathname.startsWith('/counselor');
   // The Finder globe runs under the rail; the rail then takes a soft wash for legibility.
@@ -56,6 +58,12 @@ export function AppShell() {
     location.pathname === '/finder' ||
     location.pathname === '/my-unis' ||
     location.pathname === '/onboarding';
+
+  // Move focus to the (programmatic) h1 whenever the screen changes, unless this screen has no
+  // shell title (Onboarding's step headline is its own h1 and announces itself).
+  useEffect(() => {
+    if (!hideTitle) titleRef.current?.focus();
+  }, [location.pathname, hideTitle]);
 
   return (
     <div
@@ -146,7 +154,7 @@ export function AppShell() {
       <div className={cn('grid min-h-0 min-w-0', hideTitle ? 'grid-rows-[minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]')}>
         {!hideTitle && (
           <header className="flex items-baseline justify-center bg-transparent px-8 py-4">
-            <h1 key={location.pathname} className="screen-title">
+            <h1 key={location.pathname} ref={titleRef} tabIndex={-1} className="screen-title outline-none">
               <span className="screen-title__type">{t(active?.titleKey ?? 'appName')}</span>
             </h1>
           </header>

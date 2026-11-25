@@ -10,7 +10,7 @@
 export interface VerifyFixture {
   id: string;
   /** Fact kind exercised (see citationValidator FactKind). */
-  kind: 'text' | 'tuition' | 'languages' | 'exams' | 'date';
+  kind: 'text' | 'tuition' | 'languages' | 'exams' | 'date' | 'url';
   /** The page the search returned. */
   sourceUrl: string;
   /** The page text as the search hit carried it. */
@@ -126,5 +126,50 @@ export const GROUND_TRUTH: VerifyFixture[] = [
     },
     expectKeep: true,
     officialDomains: ['unam.mx'],
+  },
+  {
+    // Scholarship-marker trap: the quote only proves some students get partial
+    // scholarships; it must NOT verify the value "Free".
+    id: 'ub-tuition-scholarship-trap',
+    kind: 'tuition',
+    sourceUrl: 'https://www.ub.edu/scholarships',
+    pageText:
+      'Merit scholarships cover part of the tuition for some international students each year.',
+    claim: {
+      value: 'Free',
+      quote: 'Merit scholarships cover part of the tuition for some international students',
+    },
+    expectKeep: false,
+    officialDomains: ['ub.edu'],
+  },
+  {
+    // Exams half-hallucinated: two of three listed exams appear with matching
+    // numbers, the third (TOEFL 90) is nowhere in the quote — old ceil/2 rule
+    // passed this; now every item must be evidenced.
+    id: 'ub-exams-half-hallucinated',
+    kind: 'exams',
+    sourceUrl: 'https://www.ub.edu/admissions',
+    pageText:
+      'Applicants need IELTS 6.5 overall and an SAT total of 1200 for admission this cycle.',
+    claim: {
+      value: ['IELTS 6.5', 'SAT 1200', 'TOEFL 90'],
+      quote: 'Applicants need IELTS 6.5 overall and an SAT total of 1200',
+    },
+    expectKeep: false,
+    officialDomains: ['ub.edu'],
+  },
+  {
+    // applyUrl path mismatch: the value points at /apply/international but the
+    // page never states that path — a shared domain is not evidence.
+    id: 'ub-applyurl-path-mismatch',
+    kind: 'url',
+    sourceUrl: 'https://www.ub.edu/admissions',
+    pageText: 'Apply online through the admissions portal by the January deadline.',
+    claim: {
+      value: 'https://www.ub.edu/apply/international',
+      quote: 'Apply online through the admissions portal',
+    },
+    expectKeep: false,
+    officialDomains: ['ub.edu'],
   },
 ];

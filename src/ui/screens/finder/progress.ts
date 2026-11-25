@@ -13,6 +13,8 @@ export function translateProgress(message: string, t: TFunction<'finder'>): stri
   if (message === 'Reading the pages for facts…') return t('progress.readingFacts');
   const pages = /^Reading official pages \((\d+) of (\d+)\)…$/.exec(message);
   if (pages) return t('progress.readingPages', { done: Number(pages[1]), total: Number(pages[2]) });
+  const candidates = /^Checking (\d+) candidate pages…$/.exec(message);
+  if (candidates) return t('progress.candidatePages', { count: Number(candidates[1]) });
   const verified = /^(\d+) verified, (\d+) removed\.$/.exec(message);
   if (verified) return t('progress.verified', { verified: Number(verified[1]), removed: Number(verified[2]) });
   return message;

@@ -124,6 +124,7 @@
     "progress": "Step {{current}} of {{total}}"
   },
   "errors": {
-    "saveFailed": "Your profile was not saved. {{error}} Try again."
+    "saveFailed": "Your profile was not saved. {{error}} Try again.",
+    "missingAnswers": "Some required answers are missing."
   }
 }

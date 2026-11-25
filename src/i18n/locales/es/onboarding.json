@@ -124,6 +124,7 @@
     "progress": "Paso {{current}} de {{total}}"
   },
   "errors": {
-    "saveFailed": "No se pudo guardar tu perfil. {{error}} Inténtalo de nuevo."
+    "saveFailed": "No se pudo guardar tu perfil. {{error}} Inténtalo de nuevo.",
+    "missingAnswers": "Faltan respuestas obligatorias."
   }
 }

@@ -467,8 +467,8 @@ export default function GlobeView({
   return (
     <div
       className={cn('relative', fill ? 'size-full' : 'aspect-square w-full')}
-      aria-label={t('globe.label')}
-      role="application"
+      aria-label={t('globe.decoration')}
+      role="img"
     >
       <div ref={containerRef} className="absolute inset-0" />
       {loadError && (

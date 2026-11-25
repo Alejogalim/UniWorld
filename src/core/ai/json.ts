@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { ChatMessage } from './types';
 import type { Logger } from '../ports';
+import { looksTruncated } from './transport';
 
 export class AiFormatError extends Error {
   constructor(
@@ -13,6 +14,35 @@ export class AiFormatError extends Error {
   }
 }
 
+/**
+ * What a provider call returns. Plain strings keep working; a richer return
+ * lets a provider pass its finish_reason through so truncation is detected
+ * exactly instead of structurally.
+ */
+export interface CompleteReply {
+  content: string;
+  finishReason?: string | null;
+}
+
+/** Braces/brackets opened but never closed: the reply was cut mid-JSON. */
+function looksCutOff(raw: string): boolean {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (const char of raw) {
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === '{' || char === '[') depth++;
+    else if (char === '}' || char === ']') depth--;
+  }
+  return depth > 0;
+}
+
 export interface CallJsonOptions<T> {
   schema: z.ZodType<T>;
   messages: ChatMessage[];
@@ -20,7 +50,7 @@ export interface CallJsonOptions<T> {
    * Calls the model. `attempt` is 0 on the first try and increases on retries,
    * so callers can raise `max_tokens` when the first reply was truncated.
    */
-  complete: (messages: ChatMessage[], attempt: number) => Promise<string>;
+  complete: (messages: ChatMessage[], attempt: number) => Promise<string | CompleteReply>;
   /** Design §8: retried once on invalid JSON. */
   retries?: number;
   logger?: Logger;
@@ -51,7 +81,10 @@ function stripFences(raw: string): string {
 
 /**
  * Calls the model, parses JSON, validates with Zod, and retries once with the
- * validation error fed back. Throws `AiFormatError` when both attempts fail.
+ * validation error fed back. A truncated reply (finish_reason=length or empty
+ * content) gets a dedicated retry with a doubled token budget and the raw tail
+ * fed back — instead of a plain schema-retry that would reproduce the cut-off.
+ * Throws `AiFormatError` when both attempts fail.
  */
 export async function callJson<T>(options: CallJsonOptions<T>): Promise<T> {
   const retries = options.retries ?? 1;
@@ -60,7 +93,8 @@ export async function callJson<T>(options: CallJsonOptions<T>): Promise<T> {
   let lastIssues: unknown;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
-    const raw = await options.complete(messages, attempt);
+    const reply = await options.complete(messages, attempt);
+    const raw = typeof reply === 'string' ? reply : reply.content;
     lastRaw = raw;
     try {
       const parsed: unknown = JSON.parse(stripFences(raw));
@@ -84,8 +118,11 @@ export async function callJson<T>(options: CallJsonOptions<T>): Promise<T> {
     } catch (error) {
       lastIssues = error instanceof Error ? error.message : String(error);
       const empty = raw.trim().length === 0;
+      const finishReason = typeof reply === 'string' ? null : (reply.finishReason ?? null);
+      // An empty reply is not a cut-off JSON: it gets its own feedback message.
+      const truncated = !empty && (looksTruncated(raw, finishReason) || looksCutOff(raw));
       options.logger?.warn?.(
-        `AI returned ${empty ? 'an empty reply' : 'invalid JSON'} (attempt ${attempt + 1}): ${
+        `AI returned ${truncated ? 'a truncated reply' : empty ? 'an empty reply' : 'invalid JSON'} (attempt ${attempt + 1}): ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
@@ -95,9 +132,12 @@ export async function callJson<T>(options: CallJsonOptions<T>): Promise<T> {
         { role: 'assistant', content: raw || '(empty)' },
         {
           role: 'user',
-          content: empty
-            ? 'Your previous reply was empty. Return only the JSON object matching the schema, with no reasoning, markdown or commentary.'
-            : 'That was not valid JSON. Return only a valid JSON object matching the schema, with no markdown fences or commentary.',
+          content: truncated
+            ? 'Your previous reply was cut off before the JSON was complete. It ended with: ' +
+              `"${raw.trim().slice(-200)}". Return the whole JSON object again, more compact if needed, with no markdown or commentary.`
+            : empty
+              ? 'Your previous reply was empty. Return only the JSON object matching the schema, with no reasoning, markdown or commentary.'
+              : 'That was not valid JSON. Return only a valid JSON object matching the schema, with no markdown fences or commentary.',
         },
       ];
     }

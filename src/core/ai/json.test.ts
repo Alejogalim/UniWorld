@@ -88,3 +88,39 @@ describe('nextTokenBudget', () => {
     expect(nextTokenBudget(5000, 2, 8000)).toBe(8000);
   });
 });
+
+describe('callJson truncation handling (round 2)', () => {
+  const cut = '{"answer": 4';
+
+  it('retries a structurally cut-off reply with tail feedback, not the schema message', async () => {
+    const fake = completer([cut, '{"answer":3}']);
+    const result = await callJson({ schema, messages: [], complete: fake.complete });
+    expect(result).toEqual({ answer: 3 });
+    expect(fake.calls.length).toBe(2);
+    const feedback = fake.calls[1]?.at(-1)?.content ?? '';
+    expect(feedback).toContain('cut off');
+    expect(feedback).toContain(cut);
+    expect(feedback).not.toContain('not valid JSON');
+  });
+
+  it('uses finishReason from the richer CompleteReply form', async () => {
+    let calls = 0;
+    const attempts: number[] = [];
+    const complete = async (messages: ChatMessage[], attempt: number) => {
+      calls++;
+      attempts.push(attempt);
+      void messages;
+      return calls === 1 ? { content: '{"answer":', finishReason: 'length' } : '{"answer":2}';
+    };
+    const result = await callJson({ schema, messages: [], complete });
+    expect(result).toEqual({ answer: 2 });
+    expect(attempts).toEqual([0, 1]);
+  });
+
+  it('still retries plain invalid JSON with the regular message', async () => {
+    const fake = completer(['just prose', '{"answer":5}']);
+    const result = await callJson({ schema, messages: [], complete: fake.complete });
+    expect(result).toEqual({ answer: 5 });
+    expect(fake.calls[1]?.at(-1)?.content).toContain('not valid JSON');
+  });
+});

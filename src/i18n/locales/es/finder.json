@@ -1,7 +1,7 @@
 {
   "globe": {
-    "label": "Mapa del mundo. Haz clic en un país para añadirlo o quitarlo de la búsqueda.",
-    "coverage": "Cobertura verificada: {{countries}}"
+    "coverage": "Cobertura verificada: {{countries}}",
+    "decoration": "Mapa decorativo; usa la lista de países para elegir países."
   },
   "sections": {
     "careers": "Carreras",
@@ -58,7 +58,8 @@
   },
   "key": {
     "message": "La búsqueda de universidades necesita una clave de IA. Añade una clave de OpenRouter (la mejor, con búsqueda web verificada) o una clave de OpenCode Go en Configuración.",
-    "openSettings": "Abrir ajustes"
+    "openSettings": "Abrir ajustes",
+    "noOpencode": "Falta la clave de OpenCode Go. Añádela en Configuración o busca con OpenRouter."
   },
   "progress": {
     "searching": "Buscando en la web…",
@@ -69,7 +70,8 @@
     "suggesting": "Sugiriendo universidades…",
     "readingPages": "Leyendo las páginas oficiales ({{done}} de {{total}})…",
     "readingFacts": "Leyendo las páginas para extraer datos…",
-    "usage": "ai {{calls}} llamadas en {{model}}"
+    "usage": "ai {{calls}} llamadas en {{model}}",
+    "candidatePages": "Comprobando {{count}} páginas candidatas…"
   },
   "warning": {
     "tooFew": "No se pudieron verificar suficientes resultados. Prueba con un ámbito más reducido."
@@ -91,10 +93,6 @@
     "why": "Por qué encaja contigo"
   },
   "fit": {
-    "car": "CAR",
-    "adm": "ADM",
-    "lng": "LNG",
-    "cst": "CST",
     "language": "Idioma",
     "cost": "Costo",
     "admission": "Admisión",
@@ -134,5 +132,8 @@
   },
   "source": {
     "ownPages": "Encontrado en las páginas de las propias universidades. Puede haber menos resultados que con la búsqueda web."
+  },
+  "errors": {
+    "onboardFirst": "Termina el perfil antes de buscar."
   }
 }

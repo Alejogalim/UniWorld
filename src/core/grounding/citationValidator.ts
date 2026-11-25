@@ -55,6 +55,12 @@ export interface ValidateOptions {
   /** Domains/URLs that count as an "official" source for this university. */
   officialDomains?: string[];
   checkedAt?: string;
+  /**
+   * Minimum token-overlap ratio for plain text values. Used for the high-stakes
+   * detail kinds (scholarships, requirements) where a loose match is not
+   * evidence enough; the default keeps the general 0.45 threshold.
+   */
+  minTokenSupport?: number;
 }
 
 interface SourceEntry {
@@ -182,6 +188,11 @@ function tokenSupport(value: string, quoteNormalized: string, minRatio: number):
   return shared >= required;
 }
 
+/**
+ * Only markers that state free tuition itself. "Scholarship" and "covered" are
+ * excluded on purpose: a scholarship quote must not verify the value "Free" —
+ * it usually covers only part of the fees, for a subset of students.
+ */
 const FREE_QUOTE_MARKERS = [
   'free',
   'no tuition',
@@ -191,8 +202,6 @@ const FREE_QUOTE_MARKERS = [
   'gratis',
   'kostenlos',
   'free of charge',
-  'covered',
-  'scholarship',
   'waived',
 ];
 
@@ -238,19 +247,29 @@ function languagesSupport(value: string[], quoteNormalized: string): boolean {
   return value.every((entry) => tokenSupport(entry, quoteNormalized, 0.5));
 }
 
+/**
+ * Every exam the model listed must appear in the quote: each item matched by
+ * token pairs, and number-bearing items must match their numbers ("IELTS 7.5"
+ * is not evidence for "IELTS 6.5"). Partial lists (ceil/2) were the old rule;
+ * a half-hallucinated exam list must not survive.
+ */
 function examsSupport(value: string[], quoteNormalized: string): boolean {
   if (value.length === 0) return false;
-  let supported = 0;
+  const quoteTokens = new Set(tokens(quoteNormalized));
   for (const item of value) {
-    const itemTokens = significant(item);
-    if (itemTokens.length === 0) {
-      const normalized = normalizeText(item);
-      if (normalized && quoteNormalized.includes(normalized)) supported++;
-      continue;
+    const itemTokens = tokens(item);
+    if (itemTokens.length === 0) return false;
+    // normalizeText turns "6.5" into "6 5", so numbers must be read from the
+    // normalized forms on both sides for the pair check to match.
+    const itemNormalized = normalizeText(item);
+    const itemNumbers = itemNormalized.match(/\d+/g) ?? [];
+    const quoteNumbers = new Set(quoteNormalized.match(/\d+/g) ?? []);
+    for (const number of itemNumbers) {
+      if (!quoteNumbers.has(number)) return false;
     }
-    if (itemTokens.some((token) => quoteNormalized.includes(token))) supported++;
+    if (!itemTokens.some((token) => quoteTokens.has(token))) return false;
   }
-  return supported >= Math.max(1, Math.ceil(value.length / 2));
+  return true;
 }
 
 function dateSupport(value: string, quoteNormalized: string): boolean {
@@ -272,16 +291,38 @@ function dateSupport(value: string, quoteNormalized: string): boolean {
   return required.every((number) => quoteNumbers.has(plain(number)));
 }
 
+/**
+ * A claimed URL is only verified when the page itself gives evidence for it:
+ * either the quote/page states the URL (host at minimum, and its path when the
+ * value has one), or the claimed URL points at the source page itself. A shared
+ * domain alone is not evidence — any admissions page could "prove" any link.
+ */
 function urlSupport(value: string, quoteNormalized: string, sourceUrl: string | null): boolean {
   const valueHost = hostOf(value);
   const sourceHost = sourceUrl ? hostOf(sourceUrl) : null;
   if (valueHost && sourceHost) {
     const valueDomains = domainCandidates(valueHost);
     const sourceDomains = domainCandidates(sourceHost);
-    if (valueDomains.some((domain) => sourceDomains.includes(domain))) return true;
+    // Same registrable domain: only accept when the page is the claimed URL
+    // itself, or states the URL's path (e.g. "apply at /apply/international").
+    if (valueDomains.some((domain) => sourceDomains.includes(domain))) {
+      if (sourceUrl && normalizeUrl(sourceUrl) === normalizeUrl(value)) return true;
+      let valuePath: string | null = null;
+      try {
+        const path = new URL(value).pathname;
+        valuePath = path && path !== '/' ? path : null;
+      } catch {
+        valuePath = null;
+      }
+      if (!valuePath) return true;
+      return quoteNormalized.includes(normalizeText(valuePath));
+    }
   }
-  const normalizedValue = normalizeText(valueHost ?? value);
-  if (normalizedValue && quoteNormalized.includes(normalizedValue)) return true;
+  // Different domains: the quote/page text must carry the claimed URL evidence.
+  const normalizedHost = valueHost ? normalizeText(valueHost) : normalizeText(value);
+  if (normalizedHost && quoteNormalized.includes(normalizedHost)) {
+    return true;
+  }
   return tokenSupport(valueHost ?? value, quoteNormalized, 0.5);
 }
 
@@ -290,6 +331,7 @@ function supportsValue(
   quoteNormalized: string,
   kind: FactKind,
   sourceUrl: string | null,
+  minTokenSupport = 0.45,
 ): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === 'string') {
@@ -301,7 +343,7 @@ function supportsValue(
       case 'url':
         return urlSupport(value, quoteNormalized, sourceUrl);
       case 'text':
-        return tokenSupport(value, quoteNormalized, 0.45);
+        return tokenSupport(value, quoteNormalized, minTokenSupport);
       default:
         return tokenSupport(value, quoteNormalized, 0.5);
     }
@@ -359,7 +401,7 @@ export function validateFact<T extends string | string[]>(
   }
 
   // The value must be supported by the quote itself, not by any words elsewhere on the page.
-  if (!supportsValue(source.value, normalizeQuoteText(quote), kind, entry)) {
+  if (!supportsValue(source.value, normalizeQuoteText(quote), kind, entry, options.minTokenSupport)) {
     return nullFact<T>(checkedAt, sourceKind);
   }
 

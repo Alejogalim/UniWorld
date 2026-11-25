@@ -294,7 +294,15 @@ export async function loadDetail(
 
   const index = CitationIndex.fromHits(hits);
   const domains = [...record.domains, ...(record.website ? [record.website] : [])];
-  const optionsFor = (kind: FactKind) => ({ kind, officialDomains: domains, checkedAt });
+  const optionsFor = (kind: FactKind, extra: { minTokenSupport?: number } = {}) => ({
+    kind,
+    officialDomains: domains,
+    checkedAt,
+    ...extra,
+  });
+  // Scholarships and requirements are high-stakes: a loose word-overlap match
+  // is not evidence, so their token threshold is 0.7 instead of the default.
+  const STRICT_TEXT = { minTokenSupport: 0.7 };
 
   const nextDeadlineRaw = validateStringFact(parsed.nextDeadline, index, optionsFor('date'));
   const nextDeadline =
@@ -308,11 +316,11 @@ export async function loadDetail(
     overview: validateStringFact(parsed.overview, index, optionsFor('text')),
     languages: validateStringArrayFact(parsed.languages, index, optionsFor('languages')),
     tuition: validateStringFact(parsed.tuition, index, optionsFor('tuition')),
-    scholarships: validateStringFact(parsed.scholarships, index, optionsFor('text')),
-    deadlines: validateStringFact(parsed.deadlines, index, optionsFor('text')),
+    scholarships: validateStringFact(parsed.scholarships, index, optionsFor('text', STRICT_TEXT)),
+    deadlines: validateStringFact(parsed.deadlines, index, optionsFor('date')),
     nextDeadline,
     exams: validateStringArrayFact(parsed.exams, index, optionsFor('exams')),
-    requirements: validateStringFact(parsed.requirements, index, optionsFor('text')),
+    requirements: validateStringFact(parsed.requirements, index, optionsFor('text', STRICT_TEXT)),
     applyUrl: validateStringFact(parsed.applyUrl, index, optionsFor('url')),
     checkedAt,
   };
