@@ -18,6 +18,7 @@ import { Button } from '@/ui/components/ui/button';
 import { factValue } from '@/ui/screens/finder/ResultRow';
 import { isWebUrl } from '@/lib/url';
 import { parseDeadline } from './myUnis/deadline';
+import { deadlineFactOf } from './myUnis/recheck';
 
 /** One labelled sub-score: hairline track, signal fill, tabular percent (Design Numeral Rule). */
 function FitScore({ label, value }: { label: string; value: number }) {
@@ -198,6 +199,8 @@ export function UniDetailView({
         programName: detail.program,
         detailProgram: detail.program,
         deadline: parseDeadline(factValue(detail.nextDeadline)),
+        deadlineFact: deadlineFactOf(factValue(detail.nextDeadline), detail.nextDeadline),
+        checkedAt: detail.checkedAt,
         requiredExams: factValue(detail.exams) ?? [],
         language:
           firstLanguageCode(factValue(detail.languages)) ?? (factValue(detail.languages)?.join(', ') ?? null),

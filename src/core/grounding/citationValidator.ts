@@ -225,9 +225,15 @@ function tuitionSupport(value: string, quoteNormalized: string): boolean {
   }
   const amounts = amountsIn(normalizedValue);
   if (amounts.length > 0) {
-    // The main amount is the largest figure in the value; it must be a whole number in the quote.
-    const main = amounts.reduce((a, b) => (Number(b) > Number(a) ? b : a));
-    return amountsIn(quoteNormalized).includes(main);
+    const quoteAmounts = amountsIn(quoteNormalized);
+    if (amounts.length >= 2) {
+      // A range ("€2,000–5,000") is supported when the quote cites either bound.
+      const lower = amounts.reduce((a, b) => (Number(b) < Number(a) ? b : a));
+      const upper = amounts.reduce((a, b) => (Number(b) > Number(a) ? b : a));
+      return quoteAmounts.includes(lower) || quoteAmounts.includes(upper);
+    }
+    // A single amount must be the whole figure in the quote.
+    return quoteAmounts.includes(amounts[0]!);
   }
   return tokenSupport(value, quoteNormalized, 0.5);
 }

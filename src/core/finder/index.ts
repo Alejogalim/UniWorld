@@ -73,7 +73,20 @@ async function webCandidates(
     return { candidates: [], index: CitationIndex.fromHits([]), removed: 0, reasons: {} };
   }
   try {
-    const candidates = await extractCandidates(client, profile, input.careers, hits, deps.logger, signal);
+    let candidates = await extractCandidates(client, profile, input.careers, hits, deps.logger, signal);
+    if (candidates.length === 0) {
+      // The AI answered but found nothing in otherwise non-empty hits: one retry.
+      onEvent({ type: 'progress', message: 'No candidates found in the search results — retrying once.' });
+      candidates = await extractCandidates(client, profile, input.careers, hits, deps.logger, signal);
+      if (candidates.length === 0) {
+        return {
+          candidates: [],
+          index: CitationIndex.fromHits(hits),
+          removed: 1,
+          reasons: { ai_answer_rejected: 1 },
+        };
+      }
+    }
     return { candidates, index: CitationIndex.fromHits(hits), removed: 0, reasons: {} };
   } catch (error) {
     deps.logger?.error?.(

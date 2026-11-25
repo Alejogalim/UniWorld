@@ -33,8 +33,10 @@ export class SqlPageCache implements PageCache {
 
   async put(url: string, page: CachedPage): Promise<void> {
     await this.sql.execute(
-      'INSERT OR REPLACE INTO page_cache (url, title, text, html, fetched_at) VALUES (?, ?, ?, ?, ?)',
-      [url, page.title, page.text, page.html ?? null, page.fetchedAt],
+      // The `html` column stays for schema stability but is no longer written
+      // (defaults to NULL): link discovery always refetches when html is null.
+      'INSERT OR REPLACE INTO page_cache (url, title, text, fetched_at) VALUES (?, ?, ?, ?)',
+      [url, page.title, page.text, page.fetchedAt],
     );
   }
 }

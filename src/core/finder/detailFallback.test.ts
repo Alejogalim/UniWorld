@@ -17,6 +17,15 @@ const profile: Profile = {
 
 const ror = new RorStore(FIXTURE_RECORDS);
 
+function response(payload: string): HttpResponseLike {
+  return {
+    ok: true,
+    status: 200,
+    text: async () => payload,
+    json: async () => JSON.parse(payload) as unknown,
+  };
+}
+
 const HOME = `https://www.ub.edu/`;
 const PROGRAMS = `https://www.ub.edu/programs`;
 const FEES = `https://www.ub.edu/tuition-fees`;
@@ -206,14 +215,106 @@ describe('loadDetail with OpenCode only', () => {
     expect(detail.tuition.value).toBe('Free');
   });
 
-  it('serves a sparse cached detail within a day', async () => {
+  it('nulls an unparseable cached next deadline and warns, without refetching', async () => {
     const http = new FakeHttp();
+    const warnings: string[] = [];
     const d = deps(http);
-    await d.details.put(
-      emptyDetail('https://ror.org/000000001', 'BSc Law', '2026-11-21T06:00:00.000Z'),
-    );
-    const detail = await loadDetail(d, ror, 'https://ror.org/000000001', 'BSc Law');
+    const cachedAt = '2026-11-21T06:00:00.000Z';
+    const base = emptyDetail('https://ror.org/000000001', 'BSc Law', cachedAt);
+    await d.details.put({
+      ...base,
+      nextDeadline: { value: 'sometime next year', sourceUrl: ADMISSIONS, quote: 'Deadline sometime next year', sourceKind: 'official', checkedAt: cachedAt },
+    });
+    const detail = await loadDetail({ ...d, logger: { warn: (m: string) => warnings.push(m) } }, ror, 'https://ror.org/000000001', 'BSc Law');
     expect(http.calls).toBe(0);
-    expect(detail.tuition.value).toBeNull();
+    expect(detail.nextDeadline.value).toBeNull();
+    expect(warnings.some((m) => m.includes('Unparseable deadline'))).toBe(true);
+  });
+
+});
+
+describe('loadDetail AI budget', () => {
+  const base = {
+    overview: { value: null, sourceUrl: null, quote: null },
+    languages: { value: null, sourceUrl: null, quote: null },
+    tuition: { value: null, sourceUrl: null, quote: null },
+    scholarships: { value: null, sourceUrl: null, quote: null },
+    deadlines: { value: null, sourceUrl: null, quote: null },
+    nextDeadline: { value: null, sourceUrl: null, quote: null },
+    exams: { value: null, sourceUrl: null, quote: null },
+    requirements: { value: null, sourceUrl: null, quote: null },
+    applyUrl: { value: null, sourceUrl: null, quote: null },
+  };
+
+  /** OpenRouter fake: every search returns zero hits; every chat returns the detail JSON. */
+  class FakeOpenRouterHttp implements HttpClient {
+    searchRequests = 0;
+    chatRequests = 0;
+
+    async fetch(_url: string, init?: HttpRequestInit): Promise<HttpResponseLike> {
+      const body = JSON.parse(init?.body ?? '{}') as {
+        messages?: { role: string; content: string }[];
+        plugins?: unknown[];
+        tools?: unknown[];
+      };
+      const system = body.messages?.[0]?.content ?? '';
+      if (Array.isArray(body.plugins)) {
+        this.searchRequests++;
+        // One annotation per search: hits are non-empty, so no tool fallback runs.
+        return response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: '',
+                  annotations: [
+                    {
+                      type: 'url_citation',
+                      url_citation: { url: 'https://www.ub.edu/admissions', title: 'Admissions', content: 'Applications close on 15 July 2027.' },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        );
+      }
+      if (Array.isArray(body.tools)) {
+        this.searchRequests++;
+        return response(JSON.stringify({ choices: [{ message: { content: '' } }] }));
+      }
+      if (system.includes('You extract university detail facts')) {
+        this.chatRequests++;
+        return response(
+          JSON.stringify({ choices: [{ message: { content: JSON.stringify({ ...base }) } }] }),
+        );
+      }
+      return response(JSON.stringify({ choices: [{ message: { content: '' } }] }));
+    }
+  }
+
+  function openRouterDeps(http: FakeOpenRouterHttp) {
+    return {
+      http,
+      secrets: {
+        get: async (provider: Provider) => (provider === 'openrouter' ? 'or-key' : null),
+      },
+      settings: new StaticSettings(null, 'openrouter'),
+      profile: new StaticProfile(profile),
+      details: new InMemoryDetailCache(),
+      now: () => new Date('2026-11-21T12:00:00.000Z'),
+    };
+  }
+
+  it('counts searches and chat against one client wrapper; happy path unaffected', async () => {
+    const http = new FakeOpenRouterHttp();
+    const detail = await loadDetail(openRouterDeps(http), ror, 'https://ror.org/000000001', 'BSc Law');
+    // The fake returns the same hit for every query, so mergeHits dedupes them:
+    // 4 search HTTP calls (no retry needed, hits are non-empty) + 1 chat —
+    // under DETAIL_MAX_AI_CALLS, so the happy path is unchanged.
+    expect(http.searchRequests).toBe(4);
+    expect(http.chatRequests).toBe(1);
+    expect(detail.overview.value).toBeNull();
   });
 });
+

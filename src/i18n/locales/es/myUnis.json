@@ -16,7 +16,16 @@
     "program": "Programa",
     "language": "Idioma",
     "exams": "Exámenes requeridos",
-    "notes": "Notas"
+    "notes": "Notas",
+    "checked": "Verificado el {{date}}",
+    "checkedStale": "Verificado el {{date}} — hace más de un mes",
+    "recheck": "Revisar",
+    "recheckFor": "Revisar la fecha límite de {{name}}",
+    "rechecking": "Revisando…"
+  },
+  "page": {
+    "recheckList": "Revisar la lista",
+    "rechecking": "{{done}} de {{total}} verificado(s)…"
   },
   "editor": {
     "title": "Editar universidad",

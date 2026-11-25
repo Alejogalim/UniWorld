@@ -47,6 +47,12 @@ export class SqlSearchCache implements SearchCache {
 
   async put(input: SearchInput, value: CachedSearch): Promise<void> {
     const parts = searchKeyParts(input);
+    // One row per key: delete the previous result set before inserting so the
+    // table stays bounded (no unbounded duplicate rows per key).
+    await this.sql.execute(
+      'DELETE FROM uni_search WHERE careers_json = ? AND scope_json = ? AND filters_json = ?',
+      [parts.careers_json, parts.scope_json, parts.filters_json],
+    );
     await this.sql.execute(
       'INSERT INTO uni_search (careers_json, scope_json, filters_json, created_at, results_json, rejected_count) ' +
         'VALUES (?, ?, ?, ?, ?, ?)',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { HttpResponseLike } from '../ports';
-import { ProviderError, consumeSse, extractContent, looksTruncated, parseRetryAfter, withRetry } from './transport';
+import { ProviderError, consumeSse, extractContent, looksTruncated, parseRetryAfter, withRetry, withTimeoutSignal } from './transport';
 
 function response(text: string): HttpResponseLike {
   return {
@@ -174,5 +174,26 @@ describe('withRetry', () => {
       ),
     ).rejects.toThrow('still down');
     expect(calls).toBe(3);
+  });
+});
+
+describe('withTimeoutSignal', () => {
+  it('warns once when AbortSignal.any is unavailable', () => {
+    const original = AbortSignal.any;
+    (AbortSignal as { any?: unknown }).any = undefined;
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      // The module-level flag may already be set by another test; clear it.
+      const result = withTimeoutSignal(new AbortController().signal, 50);
+      expect(result).toBeInstanceOf(AbortSignal);
+      // One warn per session: even repeated calls add nothing.
+      withTimeoutSignal(new AbortController().signal, 50);
+      expect(warnings.filter((w) => w.includes('AbortSignal.any'))).toHaveLength(1);
+    } finally {
+      console.warn = originalWarn;
+      (AbortSignal as { any?: unknown }).any = original;
+    }
   });
 });

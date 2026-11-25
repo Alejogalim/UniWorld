@@ -9,6 +9,7 @@ import {
   DETAIL_ENRICH_TIMEOUT_MS,
   DETAIL_MAX_CHARS_PER_HIT,
   DETAIL_MAX_HITS,
+  DETAIL_MAX_AI_CALLS,
   DETAIL_MAX_TOKENS,
   DETAIL_MAX_TOTAL_CHARS,
   DETAIL_SEARCH_MAX_RESULTS,
@@ -23,7 +24,7 @@ import {
   type FactKind,
 } from '../grounding/citationValidator';
 import type { RorStore } from '../grounding/rorStore';
-import { hostOf, normalizeUrl } from '../normalize';
+import { normalizeUrl } from '../normalize';
 import type { CoreDeps, Logger } from '../ports';
 import { uniDetailAiSchema, type UniDetailAi } from '../schemas';
 import {
@@ -80,7 +81,8 @@ function isFresh(checkedAt: string, now: Date, ttlMs: number): boolean {
 
 function nextDeadlineIsUpcoming(value: string, now: Date): boolean {
   const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return true;
+  // An unparseable date is not a verified upcoming deadline; never persist it as "next".
+  if (!Number.isFinite(timestamp)) return false;
   return timestamp >= now.getTime() - 24 * 60 * 60 * 1000;
 }
 
@@ -201,6 +203,9 @@ export async function loadDetail(
         // A deadline that has passed since the cache was written is no longer shown as next.
         const stale = cached.detail.nextDeadline.value;
         if (stale !== null && !nextDeadlineIsUpcoming(stale, now)) {
+          if (!Number.isFinite(Date.parse(stale))) {
+            deps.logger?.warn?.(`Unparseable deadline: ${stale}`);
+          }
           return { ...cached.detail, nextDeadline: emptyFact<string>(cached.checkedAt) };
         }
         return cached.detail;
@@ -210,6 +215,19 @@ export async function loadDetail(
 
   const provider = await detailProvider(deps);
   const client = await createAiClient(provider, deps);
+  // Budget: every provider call (search or chat) counts against DETAIL_MAX_AI_CALLS.
+  let aiCalls = 0;
+  const budgeted: AiClient = {
+    ...client,
+    search: (query, opts) => {
+      aiCalls++;
+      return client.search(query, opts);
+    },
+    chat: (messages, opts) => {
+      aiCalls++;
+      return client.chat(messages, opts);
+    },
+  };
   const keywords = programKeywords(program);
 
   let hits: SearchHit[] = [];
@@ -217,18 +235,23 @@ export async function loadDetail(
     const allowedDomains = [
       ...new Set([
         ...record.domains,
-        ...(record.website ? [hostOf(record.website)].filter((h): h is string => Boolean(h)) : []),
+        ...(record.website ? [record.website] : []),
       ]),
     ];
     const queries = detailQueries(record.name, program);
     hits = await searchAll(
-      client,
+      budgeted,
       queries,
       { allowedDomains, maxResults: DETAIL_SEARCH_MAX_RESULTS },
       deps.logger,
     );
-    if (hits.length === 0) {
-      hits = await searchAll(client, queries, { maxResults: DETAIL_SEARCH_MAX_RESULTS }, deps.logger);
+    if (hits.length === 0 && aiCalls < DETAIL_MAX_AI_CALLS) {
+      hits = await searchAll(
+        budgeted,
+        queries,
+        { maxResults: DETAIL_SEARCH_MAX_RESULTS },
+        deps.logger,
+      );
     }
     hits = await enrichHitsWithPages(deps.http, record, hits, {
       maxCharsPerHit: DETAIL_MAX_CHARS_PER_HIT,
@@ -275,7 +298,7 @@ export async function loadDetail(
         DETAIL_MAX_TOTAL_CHARS,
       ),
       complete: (messages, attempt) =>
-        client.chat(messages, {
+        budgeted.chat(messages, {
           json: true,
           temperature: 0.1,
           maxTokens: nextTokenBudget(DETAIL_MAX_TOKENS, attempt),
@@ -309,6 +332,13 @@ export async function loadDetail(
     nextDeadlineRaw.value !== null && !nextDeadlineIsUpcoming(nextDeadlineRaw.value, now)
       ? emptyFact<string>(checkedAt)
       : nextDeadlineRaw;
+  if (
+    nextDeadline.value === null &&
+    nextDeadlineRaw.value !== null &&
+    !Number.isFinite(Date.parse(nextDeadlineRaw.value))
+  ) {
+    deps.logger?.warn?.(`Unparseable deadline: ${nextDeadlineRaw.value}`);
+  }
 
   const detail: UniDetail = {
     rorId: record.ror_id,

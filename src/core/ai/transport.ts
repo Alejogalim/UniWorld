@@ -8,9 +8,20 @@ import type { HttpResponseLike } from '../ports';
 export function withTimeoutSignal(signal?: AbortSignal, ms = 90_000): AbortSignal {
   const timeout = AbortSignal.timeout(ms);
   if (!signal) return timeout;
-  const any = (AbortSignal as unknown as { any?: (signals: AbortSignal[]) => AbortSignal }).any;
-  return any ? any([signal, timeout]) : signal;
+// lib.dom typing predates AbortSignal.any on this target; the shape is checked at use.
+const signalAny = (AbortSignal as { any?: (signals: AbortSignal[]) => AbortSignal }).any;
+if (!signalAny) {
+  if (!ANY_WARNED) {
+    ANY_WARNED = true;
+    console.warn('AbortSignal.any unavailable; provider 90s cap disabled on this webview.');
+  }
+  return signal;
 }
+return signalAny([signal, timeout]);
+}
+
+/** Warned once per session: the fallback is silent otherwise. */
+let ANY_WARNED = false;
 
 export class ProviderError extends Error {
   constructor(

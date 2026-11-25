@@ -76,6 +76,9 @@ export const OFFICIAL_SOURCE_KINDS = ['official', 'third_party'] as const;
 export const NOTES_RECENT_MESSAGES = 6;
 export const NOTES_MAX_TOKENS = 400;
 
+/** A detail load may spend at most this many provider calls (searches + extraction). */
+export const DETAIL_MAX_AI_CALLS = 16;
+
 /** Detail page budgets (plan 39). Finder extraction keeps EXTRACT_MAX_*. */
 export const DETAIL_SEARCH_MAX_RESULTS = 12;
 export const DETAIL_MAX_HITS = 16;

@@ -25,6 +25,8 @@ UniWorld is a desktop app for high-school students in IB, AP or US programs. **C
 
 Prerequisites: [Bun](https://bun.sh), Rust stable, and the Tauri 2 system dependencies (see https://v2.tauri.app/start/prerequisites/).
 
+VITE_STUB=1 bun run dev runs the UI against stub data (no keys, no network).
+
 ```bash
 bun install
 bun tauri dev

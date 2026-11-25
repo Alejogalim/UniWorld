@@ -265,7 +265,7 @@ export function verifyCandidates(
       byRorId.set(record.ror_id, {
         result,
         record,
-        requirements: null,
+        requirements: requiredLevel.value !== null ? requiredLevel : null,
       });
     }
   }

@@ -72,6 +72,16 @@ pub fn run() {
         description: "counselor_notes",
         sql: include_str!("../../src/db/migrations/006_counselor_notes.sql"),
         kind: MigrationKind::Up,
+    }, Migration {
+        version: 7,
+        description: "tracked_facts",
+        sql: include_str!("../../src/db/migrations/007_tracked_facts.sql"),
+        kind: MigrationKind::Up,
+    }, Migration {
+        version: 8,
+        description: "db_tuning",
+        sql: include_str!("../../src/db/migrations/008_db_tuning.sql"),
+        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()

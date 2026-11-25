@@ -16,7 +16,16 @@
     "program": "Chương trình",
     "language": "Ngôn ngữ",
     "exams": "Kỳ thi yêu cầu",
-    "notes": "Ghi chú"
+    "notes": "Ghi chú",
+    "checked": "Đã kiểm tra {{date}}",
+    "checkedStale": "Đã kiểm tra {{date}} — hơn một tháng trước",
+    "recheck": "Kiểm tra lại",
+    "recheckFor": "Kiểm tra lại hạn nộp của {{name}}",
+    "rechecking": "Đang kiểm tra…"
+  },
+  "page": {
+    "recheckList": "Kiểm tra lại danh sách",
+    "rechecking": "Đã kiểm tra {{done}}/{{total}}…"
   },
   "editor": {
     "title": "Sửa trường đại học",

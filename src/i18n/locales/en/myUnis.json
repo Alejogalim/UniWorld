@@ -16,7 +16,16 @@
     "program": "Program",
     "language": "Language",
     "exams": "Required exams",
-    "notes": "Notes"
+    "notes": "Notes",
+    "checked": "Checked {{date}}",
+    "checkedStale": "Checked {{date}} — over a month ago",
+    "recheck": "Re-check",
+    "recheckFor": "Re-check the deadline for {{name}}",
+    "rechecking": "Re-checking…"
+  },
+  "page": {
+    "recheckList": "Re-check list",
+    "rechecking": "{{done}} of {{total}} checked…"
   },
   "editor": {
     "title": "Edit university",

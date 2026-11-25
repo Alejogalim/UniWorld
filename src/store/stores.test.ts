@@ -5,6 +5,7 @@ import { BunSqlClient } from '../core/adapters/bunSql';
 import { SqlCounselorStore } from './counselor';
 import { SqlDetailCache } from './detailCache';
 import { SqlSearchCache } from './search';
+import { SqlPageCache } from './pageCache';
 import { pruneCaches } from './prune';
 
 const DDL = `
@@ -53,6 +54,7 @@ CREATE TABLE page_cache (
   url TEXT PRIMARY KEY,
   title TEXT,
   text TEXT NOT NULL,
+  html TEXT,
   fetched_at TEXT NOT NULL
 );
 `;
@@ -177,6 +179,19 @@ describe('SqlSearchCache', () => {
     await cache.put(input, { results: [result], rejectedCount: 0, createdAt: 'x' });
     const other = { ...input, filters: { ...input.filters, tuitionFreeOnly: false } };
     expect(await cache.get(other)).toBeNull();
+  });
+
+  it('keeps one row per key when putting twice', async () => {
+    const sql = client();
+    const cache = new SqlSearchCache(sql);
+    await cache.put(input, { results: [result], rejectedCount: 0, createdAt: 'first' });
+    await cache.put(input, { results: [result], rejectedCount: 1, createdAt: 'second' });
+    const rows = await sql.query<{ created_at: string; rejected_count: number }>(
+      'SELECT created_at, rejected_count FROM uni_search',
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.created_at).toBe('second');
+    expect(rows[0]!.rejected_count).toBe(1);
   });
 });
 
@@ -304,5 +319,26 @@ describe('pruneCaches', () => {
     expect(details.map((row) => row.ror_id)).toEqual(['https://ror.org/2']);
     const careers = await sql.query('SELECT title FROM career_path');
     expect(careers).toHaveLength(1);
+  });
+});
+
+describe('SqlPageCache', () => {
+  it('stores and reads text, title and fetchedAt; html is never written', async () => {
+    const sql = client();
+    const cache = new SqlPageCache(sql);
+    await cache.put('https://www.ub.edu/', {
+      url: 'https://www.ub.edu/',
+      title: 'UB',
+      text: 'Hello world',
+      html: '<html>Hello world</html>',
+      fetchedAt: '2026-11-25T00:00:00.000Z',
+    });
+    const found = await cache.get('https://www.ub.edu/');
+    expect(found?.text).toBe('Hello world');
+    expect(found?.title).toBe('UB');
+    expect(found?.fetchedAt).toBe('2026-11-25T00:00:00.000Z');
+    expect(found?.html).toBeUndefined();
+    const rows = await sql.query<{ html: string | null }>('SELECT html FROM page_cache');
+    expect(rows[0]!.html).toBeNull();
   });
 });

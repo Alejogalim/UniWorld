@@ -14,6 +14,10 @@ export interface TrackedUni {
   status: TrackedStatus;
   /** YYYY-MM-DD */
   deadline: string | null;
+  /** The sourced deadline text behind `deadline`, as it was when added or last re-checked. */
+  deadlineFact: { value: string; sourceUrl: string; quote: string } | null;
+  /** When the detail page that produced `deadlineFact` was last checked; null for unverified rows. */
+  checkedAt: string | null;
   requiredExams: string[];
   language: string | null;
   notes: string;
@@ -30,6 +34,8 @@ export interface TrackedInput {
   detailProgram?: string | null;
   status?: TrackedStatus;
   deadline: string | null;
+  deadlineFact?: { value: string; sourceUrl: string; quote: string } | null;
+  checkedAt?: string | null;
   requiredExams: string[];
   language: string | null;
   notes?: string;
@@ -37,7 +43,17 @@ export interface TrackedInput {
 
 /** Fields the Uni Manager may edit. */
 export type TrackedPatch = Partial<
-  Pick<TrackedUni, 'programName' | 'status' | 'deadline' | 'requiredExams' | 'language' | 'notes'>
+  Pick<
+    TrackedUni,
+    | 'programName'
+    | 'status'
+    | 'deadline'
+    | 'deadlineFact'
+    | 'checkedAt'
+    | 'requiredExams'
+    | 'language'
+    | 'notes'
+  >
 >;
 
 interface TrackedRow {
@@ -50,6 +66,8 @@ interface TrackedRow {
   detail_program: string | null;
   status: TrackedStatus;
   deadline: string | null;
+  deadline_fact_json: string | null;
+  checked_at: string | null;
   required_exams_json: string | null;
   language: string | null;
   notes: string | null;
@@ -58,7 +76,31 @@ interface TrackedRow {
 }
 
 const COLUMNS =
-  'id, ror_id, name, city, country_code, program_name, detail_program, status, deadline, required_exams_json, language, notes, added_at, updated_at';
+  'id, ror_id, name, city, country_code, program_name, detail_program, status, deadline, deadline_fact_json, checked_at, required_exams_json, language, notes, added_at, updated_at';
+
+/** A saved deadline fact; corrupt JSON or a malformed shape reads as no fact (boring failure). */
+function parseFact(json: string | null): TrackedUni['deadlineFact'] {
+  if (!json) return null;
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'value' in parsed &&
+      'sourceUrl' in parsed &&
+      'quote' in parsed &&
+      typeof parsed.value === 'string' &&
+      typeof parsed.sourceUrl === 'string' &&
+      typeof parsed.quote === 'string'
+    ) {
+      const { value, sourceUrl, quote } = parsed;
+      return { value, sourceUrl, quote };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 function fromRow(row: TrackedRow): TrackedUni {
   let requiredExams: string[] = [];
@@ -80,6 +122,8 @@ function fromRow(row: TrackedRow): TrackedUni {
     detailProgram: row.detail_program,
     status: row.status,
     deadline: row.deadline,
+    deadlineFact: parseFact(row.deadline_fact_json),
+    checkedAt: row.checked_at,
     requiredExams,
     language: row.language,
     notes: row.notes ?? '',
@@ -119,8 +163,8 @@ export const useTracked = create<TrackedState>((set, get) => ({
     const db = await getDb();
     const now = new Date().toISOString();
     await db.execute(
-      `INSERT INTO tracked_uni (ror_id, name, city, country_code, program_name, status, deadline, required_exams_json, language, notes, added_at, updated_at, detail_program)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12)`,
+      `INSERT INTO tracked_uni (ror_id, name, city, country_code, program_name, status, deadline, deadline_fact_json, checked_at, required_exams_json, language, notes, added_at, updated_at, detail_program)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14)`,
       [
         input.rorId,
         input.name,
@@ -129,6 +173,8 @@ export const useTracked = create<TrackedState>((set, get) => ({
         input.programName,
         input.status ?? 'considering',
         input.deadline,
+        input.deadlineFact ? JSON.stringify(input.deadlineFact) : null,
+        input.checkedAt ?? null,
         JSON.stringify(input.requiredExams),
         input.language,
         input.notes ?? '',
@@ -156,12 +202,14 @@ export const useTracked = create<TrackedState>((set, get) => ({
     try {
       const db = await getDb();
       await db.execute(
-        `UPDATE tracked_uni SET program_name = $1, status = $2, deadline = $3, required_exams_json = $4,
-           language = $5, notes = $6, updated_at = $7 WHERE id = $8`,
+        `UPDATE tracked_uni SET program_name = $1, status = $2, deadline = $3, deadline_fact_json = $4,
+           checked_at = $5, required_exams_json = $6, language = $7, notes = $8, updated_at = $9 WHERE id = $10`,
         [
           next.programName,
           next.status,
           next.deadline,
+          next.deadlineFact ? JSON.stringify(next.deadlineFact) : null,
+          next.checkedAt,
           JSON.stringify(next.requiredExams),
           next.language,
           next.notes,

@@ -170,6 +170,67 @@ describe('quote check', () => {
     expect(fact.value).toBe('~€12,000/yr');
   });
 
+  it('accepts a tuition range when the quote cites either bound', () => {
+    const index = CitationIndex.fromHits([
+      {
+        url: 'https://example.edu/fees',
+        text: 'Tuition fees range from €2,000 to €5,000 per semester.',
+      },
+      {
+        url: 'https://example.edu/low',
+        text: 'Non-EU students pay €2,000 per semester.',
+      },
+    ]);
+    const low = validateStringFact(
+      {
+        value: '€2,000–5,000',
+        sourceUrl: 'https://example.edu/low',
+        quote: 'Non-EU students pay €2,000 per semester',
+      },
+      index,
+      { kind: 'tuition' },
+    );
+    expect(low.value).toBe('€2,000–5,000');
+  });
+
+  it('accepts a tuition range when the quote cites the upper bound', () => {
+    const index = CitationIndex.fromHits([
+      {
+        url: 'https://example.edu/high',
+        text: 'Non-EU students pay €5,000 per semester.',
+      },
+    ]);
+    const high = validateStringFact(
+      {
+        value: '€2,000–5,000',
+        sourceUrl: 'https://example.edu/high',
+        quote: 'Non-EU students pay €5,000 per semester',
+      },
+      index,
+      { kind: 'tuition' },
+    );
+    expect(high.value).toBe('€2,000–5,000');
+  });
+
+  it('rejects a tuition range when the quote cites neither bound', () => {
+    const index = CitationIndex.fromHits([
+      {
+        url: 'https://example.edu/mid',
+        text: 'Non-EU students pay €3,000 per semester.',
+      },
+    ]);
+    const fact = validateStringFact(
+      {
+        value: '€2,000–5,000',
+        sourceUrl: 'https://example.edu/mid',
+        quote: 'Non-EU students pay €3,000 per semester',
+      },
+      index,
+      { kind: 'tuition' },
+    );
+    expect(fact.value).toBeNull();
+  });
+
   it('validates languages when every language is quoted', () => {
     const fact = validateStringArrayFact(
       {

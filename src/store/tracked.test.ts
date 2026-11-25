@@ -70,3 +70,125 @@ describe('tracked store rollback', () => {
     expect(useTracked.getState().items.map((i) => i.id)).toEqual([1, 2, 3, 4]);
   });
 });
+
+describe('tracked facts', () => {
+  it('round-trips deadlineFact and checkedAt through add and update', async () => {
+    const rows: { sql: string; args: unknown[] }[] = [];
+    mock.module('@/db/client', () => ({
+      getDb: async () => ({
+        select: async () => [
+          {
+            id: 9,
+            ror_id: 'https://ror.org/009',
+            name: 'Uni Nine',
+            city: null,
+            country_code: 'DE',
+            program_name: 'BSc Physics',
+            detail_program: null,
+            status: 'considering',
+            deadline: '2027-09-15',
+            deadline_fact_json: JSON.stringify({
+              value: '15 September 2027',
+              sourceUrl: 'https://uni.example',
+              quote: 'Deadline 15 September 2027',
+            }),
+            checked_at: '2026-11-25',
+            required_exams_json: '[]',
+            language: null,
+            notes: '',
+            added_at: '2026-11-01',
+            updated_at: '2026-11-25',
+          },
+        ],
+        execute: async (sql: string, args: unknown[]) => {
+          rows.push({ sql, args });
+        },
+      }),
+    }));
+    const { useTracked: fresh } = await import('./tracked');
+
+    await fresh.getState().load();
+    const loaded = fresh.getState().items[0];
+    expect(loaded.deadlineFact).toEqual({
+      value: '15 September 2027',
+      sourceUrl: 'https://uni.example',
+      quote: 'Deadline 15 September 2027',
+    });
+    expect(loaded.checkedAt).toBe('2026-11-25');
+
+    // add carries a fact into the INSERT
+    rows.length = 0;
+    await fresh.getState().add({
+      rorId: 'https://ror.org/010',
+      name: 'Uni Ten',
+      city: null,
+      countryCode: 'ES',
+      programName: 'BSc Law',
+      deadline: null,
+      deadlineFact: { value: 'Fall 2027', sourceUrl: 'https://b.example', quote: 'Fall 2027' },
+      checkedAt: '2026-11-20',
+      requiredExams: [],
+      language: null,
+    });
+    expect(rows[0].sql).toContain('deadline_fact_json');
+    expect(rows[0].args).toContain(JSON.stringify({ value: 'Fall 2027', sourceUrl: 'https://b.example', quote: 'Fall 2027' }));
+
+    // update replaces the fact
+    rows.length = 0;
+    await fresh.getState().update(9, { deadlineFact: null, checkedAt: null });
+    expect(rows[0].sql).toContain('deadline_fact_json');
+    expect(rows[0].args).toContain(null);
+  });
+
+  it('reads corrupt or malformed fact JSON as no fact', async () => {
+    mock.module('@/db/client', () => ({
+      getDb: async () => ({
+        select: async () => [
+          {
+            id: 11,
+            ror_id: 'https://ror.org/011',
+            name: 'Uni Eleven',
+            city: null,
+            country_code: 'FR',
+            program_name: 'BSc Math',
+            detail_program: null,
+            status: 'considering',
+            deadline: null,
+            deadline_fact_json: '{not json',
+            checked_at: null,
+            required_exams_json: '[]',
+            language: null,
+            notes: '',
+            added_at: '2026-11-01',
+            updated_at: '2026-11-01',
+          },
+          {
+            id: 12,
+            ror_id: 'https://ror.org/012',
+            name: 'Uni Twelve',
+            city: null,
+            country_code: 'FR',
+            program_name: 'BSc Chem',
+            detail_program: null,
+            status: 'considering',
+            deadline: null,
+            deadline_fact_json: JSON.stringify({ value: 'x' }),
+            checked_at: '2026-01-01',
+            required_exams_json: '[]',
+            language: null,
+            notes: '',
+            added_at: '2026-11-01',
+            updated_at: '2026-11-01',
+          },
+        ],
+        execute: async () => undefined,
+      }),
+    }));
+    const { useTracked: fresh } = await import('./tracked');
+    await fresh.getState().load();
+    const items = fresh.getState().items;
+    expect(items.find((i) => i.id === 11)?.deadlineFact).toBe(null);
+    expect(items.find((i) => i.id === 12)?.deadlineFact).toBe(null);
+    expect(items.find((i) => i.id === 12)?.checkedAt).toBe('2026-01-01');
+  });
+});

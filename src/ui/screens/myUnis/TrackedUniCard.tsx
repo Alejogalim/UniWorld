@@ -51,11 +51,51 @@ export function DeadlineNote({ deadline, today, className }: DeadlineNoteProps) 
   );
 }
 
+interface CheckedNoteProps {
+  checkedAt: string;
+  today: Date;
+}
+
+/** "Checked <date>" under the deadline; a warning tone once the check is over a month old. */
+export function CheckedNote({ checkedAt, today }: CheckedNoteProps) {
+  const { t, i18n } = useTranslation('myUnis');
+  const stale = checkedDaysAgo(checkedAt, today) > 30;
+  return (
+    <span
+      className={cn('font-mono text-xs tabular-nums text-chart-grey', stale && 'text-signal')}
+      title={stale ? t('card.checkedStale', { date: formatDate(checkedAt, i18n.resolvedLanguage ?? 'en') }) : undefined}
+    >
+      {t('card.checked', { date: formatDate(checkedAt, i18n.resolvedLanguage ?? 'en') })}
+    </span>
+  );
+}
+
+/** Whole days since an ISO date (YYYY-MM-DD or a full timestamp), read as a local calendar date. */
+function checkedDaysAgo(value: string, today: Date): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const then = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(value);
+  if (Number.isNaN(then.getTime())) return 0;
+  const local = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((local.getTime() - then.getTime()) / 86_400_000);
+}
+
+/** Same formatting as UniDetail's checked note: bare dates read as local. */
+function formatDate(value: string, lang: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const date = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(date);
+}
+
 interface TrackedUniCardProps {
   uni: TrackedUni;
   today: Date;
   onEdit: () => void;
   onOpen: () => void;
+  /** Re-run the deadline fact check for this one university; shown only when it has a fact. */
+  onRecheck?: () => void;
+  /** True while the re-check runs; disables the Re-check button. */
+  rechecking?: boolean;
   /** Position on the page's first paint; the status track draws in once, staggered by it. */
   introIndex?: number;
 }
@@ -65,7 +105,7 @@ interface TrackedUniCardProps {
  * facts run through the middle, and the status track owns the bottom line. The card keeps the
  * standard panel rim for every status: the status lives on the track alone.
  */
-export function TrackedUniCard({ uni, today, onEdit, onOpen, introIndex }: TrackedUniCardProps) {
+export function TrackedUniCard({ uni, today, onEdit, onOpen, onRecheck, rechecking, introIndex }: TrackedUniCardProps) {
   const { t, i18n } = useTranslation('myUnis');
   const uiLang = (i18n.resolvedLanguage ?? 'en') as UiLang;
   const place = [uni.city, countryName(uni.countryCode, uiLang)].filter(Boolean).join(', ');
@@ -109,6 +149,7 @@ export function TrackedUniCard({ uni, today, onEdit, onOpen, introIndex }: Track
             {date ?? t('deadline.none')}
           </span>
           {uni.deadline && <DeadlineNote deadline={uni.deadline} today={today} />}
+          {uni.checkedAt && <CheckedNote checkedAt={uni.checkedAt} today={today} />}
         </div>
       </div>
 
@@ -147,6 +188,19 @@ export function TrackedUniCard({ uni, today, onEdit, onOpen, introIndex }: Track
           drawIn={introIndex}
           className="min-w-0 flex-1"
         />
+        {uni.deadlineFact && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={rechecking}
+            onClick={onRecheck}
+            aria-label={t('card.recheckFor', { name: uni.name })}
+            className="shrink-0 border-dashed"
+          >
+            {rechecking ? t('card.rechecking') : t('card.recheck')}
+          </Button>
+        )}
         <Button
           type="button"
           variant="secondary"

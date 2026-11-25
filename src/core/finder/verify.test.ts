@@ -293,6 +293,48 @@ describe('verifyCandidates', () => {
     expect(allowed.verified[0]!.result.needToLearn?.usualLevel.value).toBeNull();
   });
 
+  it('populates requirements from a verified languageRequirement', () => {
+    const german = CitationIndex.fromHits([
+      {
+        url: LANGUAGES_URL,
+        text: 'The language of instruction is English. English proficiency at B2 is required.',
+      },
+      { url: TUITION_URL, text: 'There are no tuition fees for all students.' },
+    ]);
+    const { verified } = verifyCandidates(
+      [
+        candidate({
+          languageRequirement: {
+            value: 'B2',
+            sourceUrl: LANGUAGES_URL,
+            quote: 'English proficiency at B2 is required',
+          },
+        }),
+      ],
+      { ror, index: german, profile, input, checkedAt: '2026-11-21' },
+    );
+    expect(verified).toHaveLength(1);
+    expect(verified[0]!.requirements?.value).toBe('B2');
+    expect(verified[0]!.requirements?.sourceKind).toBe('official');
+  });
+
+  it('leaves requirements null when the languageRequirement quote does not verify', () => {
+    const { verified } = verifyCandidates(
+      [
+        candidate({
+          languageRequirement: {
+            value: 'B2',
+            sourceUrl: LANGUAGES_URL,
+            quote: 'German proficiency at B2 is required',
+          },
+        }),
+      ],
+      { ror, index, profile, input, checkedAt: '2026-11-21' },
+    );
+    expect(verified).toHaveLength(1);
+    expect(verified[0]!.requirements).toBeNull();
+  });
+
   it('fills the usual level when the page states it', () => {
     const german = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },

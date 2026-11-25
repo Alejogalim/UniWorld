@@ -298,6 +298,51 @@ describe('Finder search pipeline', () => {
     ]);
     expect(http.calls).toBe(0);
   });
+  it('retries extraction once when candidates are empty but hits exist', async () => {
+    const http = new FakeHttp();
+    const d = deps(http);
+    const original = http.fetch.bind(http);
+    let extractCalls = 0;
+    http.fetch = async (url, init) => {
+      const res = await original(url, init);
+      if (url.startsWith('https://openrouter.ai/')) {
+        const body = JSON.parse(init?.body ?? '{}') as { messages?: { role: string; content: string }[] };
+        const system = body.messages?.[0]?.content ?? '';
+        if (system.includes('extract university candidates')) {
+          extractCalls++;
+          if (extractCalls === 1) {
+            return response(JSON.stringify({ choices: [{ message: { content: '{"candidates":[]}' } }] }));
+          }
+        }
+      }
+      return res;
+    };
+    const events: FinderEvent[] = [];
+    await finderSearch({ deps: d.deps, ror }, input, (event) => events.push(event));
+    expect(extractCalls).toBe(2);
+    expect(events.filter((event) => event.type === 'progress' && event.message.includes('retrying once'))).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({ type: 'done', verified: 1, removed: 0 });
+  });
+
+  it('counts one removal when the retry also finds no candidates', async () => {
+    const http = new FakeHttp();
+    const d = deps(http);
+    const original = http.fetch.bind(http);
+    http.fetch = async (url, init) => {
+      const res = await original(url, init);
+      if (url.startsWith('https://openrouter.ai/')) {
+        const body = JSON.parse(init?.body ?? '{}') as { messages?: { role: string; content: string }[] };
+        const system = body.messages?.[0]?.content ?? '';
+        if (system.includes('extract university candidates')) {
+          return response(JSON.stringify({ choices: [{ message: { content: '{"candidates":[]}' } }] }));
+        }
+      }
+      return res;
+    };
+    const events: FinderEvent[] = [];
+    await finderSearch({ deps: d.deps, ror }, input, (event) => events.push(event));
+    expect(events.at(-1)).toMatchObject({ type: 'done', verified: 0, removed: 1 });
+  });
 });
 
 describe('Finder detail', () => {
