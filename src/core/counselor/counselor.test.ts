@@ -3,6 +3,7 @@ import type { CounselorNotes, Profile, Provider } from '../contracts';
 import { StaticProfile, StaticSettings } from '../adapters/env';
 import { InMemoryCounselorStore } from '../adapters/memory';
 import type { HttpClient, HttpRequestInit, HttpResponseLike } from '../ports';
+import { NOTES_RECENT_MESSAGES } from '../config';
 import { Counselor, recentTurns } from './index';
 
 const profile: Profile = {
@@ -235,5 +236,11 @@ describe('recentTurns', () => {
 
   it('returns nothing when there are only assistant turns', () => {
     expect(recentTurns([{ role: 'assistant' }, { role: 'assistant' }])).toEqual([]);
+  });
+});
+
+describe('NOTES_RECENT_MESSAGES', () => {
+  it('sees half the chat-history window so corrections reach the notes', () => {
+    expect(NOTES_RECENT_MESSAGES).toBe(20);
   });
 });

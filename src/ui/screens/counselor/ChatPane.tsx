@@ -33,7 +33,7 @@ export function ChatPane() {
 
   const intake = intakeStep <= INTAKE_TOTAL;
   const busy = status !== "idle";
-  const canSend = draft.trim().length > 0 && !busy;
+  const canSend = draft.trim().length > 0;
   // No student message yet (and the chat has loaded): nothing to scroll, so the opening question heads the screen.
   const fresh = messages.length > 0 && messages.every((m) => m.role === "counselor");
   const opening = messages.find((m) => m.role === "counselor")?.text ?? "";
@@ -110,12 +110,10 @@ export function ChatPane() {
               animate={!initialIds.has(m.id)}
             />
           ))}
-          {/* The last question: how much each thing matters, once the intake is done. */}
-          {intakeStep > INTAKE_TOTAL && (
-            <div className="border-t border-hairline pt-6">
-              <PrioritiesPanel />
-            </div>
-          )}
+          {/* The "What I've learned" notes, also during intake so the student sees them build up. */}
+          <div className="border-t border-hairline pt-6">
+            <PrioritiesPanel />
+          </div>
         </div>
       )}
 
@@ -140,7 +138,6 @@ export function ChatPane() {
             placeholder={intake ? t(`intake.hint${intakeStep}`) : t("chat.placeholderReply")}
             rows={1}
             value={draft}
-            disabled={busy}
             onChange={(e) => {
               setDraft(e.target.value);
               resize(e.target);

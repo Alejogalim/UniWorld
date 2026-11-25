@@ -26,6 +26,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "publisher": "UniWorld contributors",
     "shortDescription": "Find real universities worldwide",
@@ -41,6 +42,10 @@
     ]
   },
   "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://github.com/Alejogalim/UniWorld/releases/latest/download/latest.json"]
+    },
     "sql": {
       "preload": [
         "sqlite:uniworld.db"

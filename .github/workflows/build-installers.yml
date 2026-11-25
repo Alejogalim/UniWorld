@@ -65,14 +65,27 @@ jobs:
       - name: Build Windows installers
         if: matrix.name == 'windows'
         run: bunx tauri build
+        env:
+          # Updater signing: set TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) in repo secrets to sign
+          # the updater artifacts (.sig). When unset, `tauri build` skips signing gracefully —
+          # installers still build; the updater stays inert until a minisign key is generated
+          # and the secrets are configured.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
 
       - name: Build macOS installers
         if: matrix.name == 'macos'
         run: bunx tauri build --target universal-apple-darwin
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
 
       - name: Build Linux installers
         if: matrix.name == 'linux'
         run: bunx tauri build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
 
       - uses: actions/upload-artifact@v4
         with:

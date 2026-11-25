@@ -59,7 +59,6 @@
     "pipeline": "Progreso de la solicitud",
     "outcome": "Resultado",
     "afterApplying": "Después de solicitar",
-    "none": "Sin resultado todavía",
     "final": "Estado final",
     "considering": "Considerando",
     "preparing": "Preparando",
@@ -67,7 +66,8 @@
     "waiting": "En espera de respuesta",
     "admitted": "Admitido",
     "waitlisted": "Lista de espera",
-    "rejected": "Rechazada"
+    "rejected": "Rechazada",
+    "noOutcome": "Solicitado — sin resultado aún"
   },
   "notes": {
     "label": "Notas de {{name}}",

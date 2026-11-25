@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "check:i18n": "bun scripts/check-i18n.ts",
+    "check:version": "bun scripts/release/version-check.ts",
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.core.json --noEmit",
     "build:ror": "bun run scripts/build-ror.ts",

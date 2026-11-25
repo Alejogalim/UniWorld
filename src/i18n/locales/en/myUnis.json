@@ -59,7 +59,6 @@
     "pipeline": "Application progress",
     "outcome": "Outcome",
     "afterApplying": "After applying",
-    "none": "No outcome yet",
     "final": "Final status",
     "considering": "Considering",
     "preparing": "Preparing",
@@ -67,7 +66,8 @@
     "waiting": "Waiting",
     "admitted": "Admitted",
     "waitlisted": "Waitlisted",
-    "rejected": "Rejected"
+    "rejected": "Rejected",
+    "noOutcome": "Applied — no outcome yet"
   },
   "notes": {
     "label": "Notes for {{name}}",

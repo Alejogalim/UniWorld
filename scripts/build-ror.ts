@@ -27,6 +27,43 @@ const ZIP_PATH = path.join(DATA_DIR, `ror-${ROR_VERSION}.zip`);
 const OUTPUT_PATH = path.join(DATA_DIR, 'universities.json');
 const META_PATH = path.join(DATA_DIR, 'universities.meta.json');
 
+// Continent keys used for the per-continent split files. The app fetches these
+// in parallel (see src/core/app.ts loadRor) instead of parsing the monolithic
+// 11 MB JSON at startup; records without a recognized continent land in 'other'.
+const SPLIT_CONTINENTS = [
+  'africa',
+  'asia',
+  'europe',
+  'northamerica',
+  'southamerica',
+  'oceania',
+] as const;
+
+function splitKey(continent: string | null): string {
+  if (!continent) return 'other';
+  const compact = continent.toLowerCase().replaceAll(/[^a-z]/g, '');
+  return (SPLIT_CONTINENTS as readonly string[]).includes(compact) ? compact : 'other';
+}
+
+/**
+ * Split records per continent. Exported so the split layout stays unit-testable
+ * without running the network build.
+ */
+export function splitByContinent(
+  records: UniversityRecord[],
+): { continent: string; records: UniversityRecord[] }[] {
+  const buckets = new Map<string, UniversityRecord[]>();
+  for (const record of records) {
+    const key = splitKey(record.continent);
+    const list = buckets.get(key) ?? [];
+    list.push(record);
+    buckets.set(key, list);
+  }
+  return [...buckets.entries()]
+    .sort(([a], [b]) => SPLIT_CONTINENTS.indexOf(a as never) - SPLIT_CONTINENTS.indexOf(b as never))
+    .map(([continent, list]) => ({ continent, records: list }));
+}
+
 interface RorName {
   value?: string;
   types?: string[];
@@ -278,6 +315,16 @@ async function main(): Promise<void> {
   mapped.sort((a, b) => a.ror_id.localeCompare(b.ror_id));
   await writeFile(OUTPUT_PATH, JSON.stringify(mapped), 'utf8');
 
+  // The monolithic file stays: scripts/search.ts and the eval harness read it.
+  // The app itself loads only the per-continent splits below.
+  const splits = splitByContinent(mapped);
+  const splitFiles: Record<string, { file: string; records: number }> = {};
+  for (const part of splits) {
+    const file = `universities-${part.continent}.json`;
+    await writeFile(path.join(DATA_DIR, file), JSON.stringify(part.records), 'utf8');
+    splitFiles[part.continent] = { file, records: part.records.length };
+  }
+
   const withDomains = mapped.filter((record) => record.domains.length > 0).length;
   const withGeo = mapped.filter((record) => record.lat !== null && record.lng !== null).length;
   const meta = {
@@ -290,6 +337,7 @@ async function main(): Promise<void> {
     records_with_domains: withDomains,
     records_with_geo: withGeo,
     hipo_records_matched: hipoMatched,
+    splits: splitFiles,
   };
   await writeFile(META_PATH, JSON.stringify(meta, null, 2), 'utf8');
 

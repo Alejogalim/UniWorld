@@ -59,7 +59,6 @@
     "pipeline": "Tiến trình nộp hồ sơ",
     "outcome": "Kết quả",
     "afterApplying": "Sau khi nộp hồ sơ",
-    "none": "Chưa có kết quả",
     "final": "Kết quả cuối",
     "considering": "Đang cân nhắc",
     "preparing": "Đang chuẩn bị",
@@ -67,7 +66,8 @@
     "waiting": "Đang chờ kết quả",
     "admitted": "Đã trúng tuyển",
     "waitlisted": "Danh sách chờ",
-    "rejected": "Không trúng tuyển"
+    "rejected": "Không trúng tuyển",
+    "noOutcome": "Đã nộp — chưa có kết quả"
   },
   "notes": {
     "label": "Ghi chú của {{name}}",

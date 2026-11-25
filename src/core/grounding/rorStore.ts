@@ -186,6 +186,32 @@ export class RorStore {
     return new RorStore(records);
   }
 
+  /**
+   * Build the same indexes from multiple per-continent arrays (loaded by
+   * src/core/app.ts loadRor). Dedupes by ror_id, first part wins — identical to
+   * fromJson over the concatenation, so results never depend on split order
+   * beyond that.
+   */
+  static fromParts(parts: { continent: string; data: unknown }[]): RorStore {
+    const records: UniversityRecord[] = [];
+    const seen = new Set<string>();
+    for (const part of parts) {
+      if (!Array.isArray(part.data)) {
+        throw new Error(`universities-${part.continent}.json must be an array`);
+      }
+      for (const record of part.data.filter(isUniversityRecord)) {
+        const id = normalizeRorId(record.ror_id);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        records.push(record);
+      }
+    }
+    if (records.length === 0) {
+      throw new Error('universities split files contain no valid records');
+    }
+    return new RorStore(records);
+  }
+
   get size(): number {
     return this.records.length;
   }

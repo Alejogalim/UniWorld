@@ -292,7 +292,7 @@ export function StatusProgress({
           <span className="type-label text-chart-grey">{t('status.afterApplying')}</span>
           <div className="flex flex-wrap gap-2">
             <Chip selected={status === 'applied'} onClick={() => onChange('applied')}>
-              {t('status.none')}
+              {t('status.noOutcome')}
             </Chip>
             {OUTCOMES.map((value) => (
               <Chip key={value} selected={status === value} onClick={() => onChange(value)}>

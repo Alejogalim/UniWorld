@@ -45,6 +45,9 @@ jobs:
       - name: Check i18n
         run: bun run check:i18n
 
+      - name: Check version parity
+        run: bun run check:version
+
       - name: Build frontend
         run: bun run build
 

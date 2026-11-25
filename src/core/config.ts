@@ -72,8 +72,12 @@ export const CAREER_IDEAS_MIN_STUDENT_MESSAGES = 8;
 
 export const OFFICIAL_SOURCE_KINDS = ['official', 'third_party'] as const;
 
-/** Running counselor notes (plan 30): how many recent messages the note-taker reads, and its token cap. */
-export const NOTES_RECENT_MESSAGES = 6;
+/**
+ * Running counselor notes (plan 30): how many recent messages the note-taker
+ * reads. The note-taker must see corrections ("actually I prefer X"), and the
+ * chat-history window is 40 messages, so 20 keeps half of it.
+ */
+export const NOTES_RECENT_MESSAGES = 20;
 export const NOTES_MAX_TOKENS = 400;
 
 /** A detail load may spend at most this many provider calls (searches + extraction). */

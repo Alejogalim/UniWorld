@@ -3,9 +3,35 @@
   "ror_record_id": "24378467",
   "ror_md5": "0769f596ca9e8ebf87224a1ad93a7722",
   "hipo_source": "https://raw.githubusercontent.com/Hipo/university-domains-list/master/world_universities_and_domains.json",
-  "generated_at": "2026-11-21T23:37:59.727Z",
+  "generated_at": "2026-11-25T20:26:06.849Z",
   "records": 31392,
-  "records_with_domains": 24247,
+  "records_with_domains": 24248,
   "records_with_geo": 31392,
-  "hipo_records_matched": 9534
+  "hipo_records_matched": 9535,
+  "splits": {
+    "africa": {
+      "file": "universities-africa.json",
+      "records": 1971
+    },
+    "asia": {
+      "file": "universities-asia.json",
+      "records": 14880
+    },
+    "europe": {
+      "file": "universities-europe.json",
+      "records": 6559
+    },
+    "northamerica": {
+      "file": "universities-northamerica.json",
+      "records": 6033
+    },
+    "southamerica": {
+      "file": "universities-southamerica.json",
+      "records": 1530
+    },
+    "oceania": {
+      "file": "universities-oceania.json",
+      "records": 419
+    }
+  }
 }
