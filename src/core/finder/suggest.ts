@@ -77,6 +77,7 @@ export async function suggestUniversities(
   profile: Profile,
   input: SearchInput,
   logger?: Logger,
+  signal?: AbortSignal,
 ): Promise<SuggestedUniversity[]> {
   const parsed = await callJson({
     schema: suggestionSchema,
@@ -86,6 +87,7 @@ export async function suggestUniversities(
         json: true,
         temperature: 0.1,
         maxTokens: nextTokenBudget(SUGGEST_MAX_TOKENS, attempt),
+        signal,
       }),
     logger,
   });
@@ -185,11 +187,12 @@ async function resolveDegreeKeywords(
   client: AiClient,
   input: SearchInput,
   logger?: Logger,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   if (input.degreeKeywords && input.degreeKeywords.length > 0) {
     return input.degreeKeywords.map((keyword) => keyword.trim()).filter(Boolean);
   }
-  return expandDegreeKeywords(client, input.careers, logger);
+  return expandDegreeKeywords(client, input.careers, logger, signal);
 }
 
 /**
@@ -208,12 +211,13 @@ export async function pageCandidates(
   onProgress: (message: string) => void,
   onGroup: (group: CandidateGroup) => void,
   options: PageCandidatesOptions = {},
+  signal?: AbortSignal,
 ): Promise<PageCandidatesResult> {
   const reasons: RemovalReasons = {};
   let removed = 0;
 
   onProgress('Suggesting universities…');
-  const suggestions = await suggestUniversities(client, profile, input, logger);
+  const suggestions = await suggestUniversities(client, profile, input, logger, signal);
   const grounded = groundSuggestions(suggestions, ror, input);
   removed += grounded.removed;
   mergeCounts(reasons, grounded.reasons);
@@ -222,7 +226,7 @@ export async function pageCandidates(
   }
 
   const program = input.careers[0] ?? '';
-  const keywords = await resolveDegreeKeywords(client, input, logger);
+  const keywords = await resolveDegreeKeywords(client, input, logger, signal);
   const target = options.target ?? SEARCH_TARGET_RESULTS;
   const total = grounded.records.length;
   let done = 0;
@@ -231,6 +235,8 @@ export async function pageCandidates(
 
   onProgress('Reading the pages for facts…');
   await mapWithLimit(grounded.records, FETCH_CONCURRENCY, async (record) => {
+    // Abort between university groups so a stopped search stops billing tokens.
+    signal?.throwIfAborted();
     done++;
     // Stop once enough universities produced candidates. Failed groups do not
     // hold a reservation, so the search keeps going until it truly has enough

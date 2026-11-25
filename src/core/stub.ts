@@ -121,7 +121,7 @@ export function createStubCoreApi(): CoreApi {
         onEvent({ type: 'progress', message: 'Stub search: no network calls.' });
         onEvent({ type: 'result', uni: stubUni(1) });
         onEvent({ type: 'result', uni: stubUni(2) });
-        onEvent({ type: 'done', verified: 2, removed: 0 });
+        onEvent({ type: 'done', verified: 2, removed: 0, usage: { model: 'stub', aiCalls: 0 } });
       },
       detail: async () => stubDetail,
     },

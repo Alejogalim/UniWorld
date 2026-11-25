@@ -171,6 +171,7 @@ describe('Finder search with OpenCode Go only', () => {
       verified: 1,
       removed: 2,
       reasons: { not_in_registry: 1, out_of_scope: 1 },
+      usage: { model: 'deepseek-v4.1-flash', aiCalls: 5 },
     });
 
     const last = results.at(-1);
@@ -201,6 +202,7 @@ describe('Finder search with OpenCode Go only', () => {
       verified: 0,
       removed: 3,
       reasons: { not_in_registry: 1, out_of_scope: 1, tuition_not_free: 1 },
+      usage: { model: 'deepseek-v4.1-flash', aiCalls: 4 },
     });
   });
 
@@ -212,6 +214,7 @@ describe('Finder search with OpenCode Go only', () => {
       verified: 1,
       removed: 2,
       reasons: { not_in_registry: 1, out_of_scope: 1 },
+      usage: { model: 'deepseek-v4.1-flash', aiCalls: 5 },
     });
     expect(http.chatCalls).toBeGreaterThan(0);
     expect(http.pageCalls.every((url) => !url.includes('openrouter.ai'))).toBe(true);

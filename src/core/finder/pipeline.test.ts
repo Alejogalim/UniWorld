@@ -237,7 +237,12 @@ describe('Finder search pipeline', () => {
     );
     // Unranked results stream first, then the ranked version replaces them.
     expect(unique.size).toBe(1);
-    expect(done).toEqual({ type: 'done', verified: 1, removed: 0 });
+    expect(done).toEqual({
+      type: 'done',
+      verified: 1,
+      removed: 0,
+      usage: { model: 'test-model', aiCalls: 5 },
+    });
     expect(progress.length).toBeGreaterThan(0);
 
     const last = results.at(-1);
@@ -261,7 +266,12 @@ describe('Finder search pipeline', () => {
     await finderSearch({ deps: cacheDeps.deps, ror }, input, (event) => events.push(event));
     expect(http.calls).toBe(afterFirst);
     expect(events.some((event) => event.type === 'result')).toBe(true);
-    expect(events.at(-1)).toEqual({ type: 'done', verified: 1, removed: 0 });
+    expect(events.at(-1)).toEqual({
+      type: 'done',
+      verified: 1,
+      removed: 0,
+      usage: { model: 'test-model', aiCalls: 0 },
+    });
   });
 
   it('reports the missing-key message when neither key is configured', async () => {

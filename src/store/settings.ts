@@ -1,7 +1,12 @@
 import { getDb } from '@/db/client';
 
 /** Non-secret settings keys. The model and provider keys are read by the core: keep the names. */
-export type SettingKey = 'theme' | 'model' | 'model_opencode' | 'default_provider';
+export type SettingKey =
+  | 'theme'
+  | 'model'
+  | 'model_opencode'
+  | 'default_provider'
+  | 'deadline_notify_state';
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const db = await getDb();

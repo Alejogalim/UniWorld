@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { HttpResponseLike } from '../ports';
-import { consumeSse, extractContent, looksTruncated } from './transport';
+import { ProviderError, consumeSse, extractContent, looksTruncated, parseRetryAfter, withRetry } from './transport';
 
 function response(text: string): HttpResponseLike {
   return {
@@ -65,5 +65,114 @@ describe('consumeSse', () => {
     );
     expect(full).toBe('Hi');
     expect(tokens).toEqual(['Hi']);
+  });
+});
+
+describe('parseRetryAfter', () => {
+  it('reads seconds and caps at 30s', () => {
+    expect(parseRetryAfter('2')).toBe(2000);
+    expect(parseRetryAfter('120')).toBe(30_000);
+  });
+
+  it('reads an HTTP-date relative to now', () => {
+    const now = Date.parse('2026-11-25T12:00:00Z');
+    expect(parseRetryAfter('Wed, 25 Nov 2026 12:00:03 GMT', now)).toBe(3000);
+  });
+
+  it('returns 0 for missing or garbage values', () => {
+    expect(parseRetryAfter(null)).toBe(0);
+    expect(parseRetryAfter('soon')).toBe(0);
+  });
+});
+
+describe('withRetry', () => {
+  const sleep = (ms: number) => ({ ms });
+  const options = { sleep: sleep as unknown as (ms: number) => Promise<void>, attempts: 3 };
+
+  it('retries a 429 and honours retry-after over the backoff base', async () => {
+    let calls = 0;
+    const sleeps: number[] = [];
+    const result = await withRetry(
+      async () => {
+        calls++;
+        if (calls === 1) throw new ProviderError('rate limited', 429, '7');
+        return 'ok';
+      },
+      {
+        ...options,
+        sleep: (ms) => {
+          sleeps.push(ms);
+          return Promise.resolve();
+        },
+      },
+    );
+    expect(result).toBe('ok');
+    expect(calls).toBe(2);
+    expect(sleeps).toEqual([7000]);
+  });
+
+  it('does not retry a 401', async () => {
+    let calls = 0;
+    await expect(
+      withRetry(
+        async () => {
+          calls++;
+          throw new ProviderError('bad key', 401);
+        },
+        options,
+      ),
+    ).rejects.toThrow('bad key');
+    expect(calls).toBe(1);
+  });
+
+  it('does not retry once the signal is aborted', async () => {
+    const controller = new AbortController();
+    controller.abort(new Error('Search stopped.'));
+    let calls = 0;
+    await expect(
+      withRetry(
+        async () => {
+          calls++;
+          throw new ProviderError('overloaded', 503);
+        },
+        { ...options, signal: controller.signal },
+      ),
+    ).rejects.toThrow('Search stopped.');
+    expect(calls).toBe(1);
+  });
+
+  it('backs off exponentially: 1s then 2s', async () => {
+    let calls = 0;
+    const sleeps: number[] = [];
+    await withRetry(
+      async () => {
+        calls++;
+        if (calls <= 2) throw new ProviderError('down', 503);
+        return 'ok';
+      },
+      {
+        ...options,
+        sleep: (ms) => {
+          sleeps.push(ms);
+          return Promise.resolve();
+        },
+      },
+    );
+    expect(calls).toBe(3);
+    expect(sleeps).toEqual([1000, 2000]);
+  });
+
+  it('throws after exhausting attempts', async () => {
+    let calls = 0;
+    await expect(
+      withRetry(
+        async () => {
+          calls++;
+          throw new ProviderError('still down', 503);
+        },
+        options,
+      ),
+    ).rejects.toThrow('still down');
+    expect(calls).toBe(3);
   });
 });

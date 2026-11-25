@@ -6,6 +6,7 @@ import {
   extractContent,
   ProviderError,
   readError,
+  withRetry,
   withTimeoutSignal,
 } from './transport';
 import type { AiClient, ChatMessage, ChatOptions, SearchHit, SearchOptions } from './types';
@@ -16,6 +17,8 @@ export interface OpenCodeOptions {
   model?: string;
   /** Stable per conversation, as required by OpenCode Go. */
   sessionId?: string | number;
+  /** Used when a call passes no per-call signal (e.g. the finder's stop button). */
+  signal?: AbortSignal;
 }
 
 export class OpenCodeClient implements AiClient {
@@ -24,12 +27,14 @@ export class OpenCodeClient implements AiClient {
   private readonly apiKey: string;
   private readonly model: string;
   private readonly sessionId: string;
+  private readonly signal?: AbortSignal;
 
   constructor(options: OpenCodeOptions) {
     this.http = options.http;
     this.apiKey = options.apiKey;
     this.model = options.model || OPENCODE_MODEL;
     this.sessionId = `unifinder-${options.sessionId ?? 'default'}`;
+    this.signal = options.signal;
   }
 
   private headers(): Record<string, string> {
@@ -59,10 +64,13 @@ export class OpenCodeClient implements AiClient {
       max_tokens: options.maxTokens ?? 2000,
     };
     if (options.json) body.response_format = { type: 'json_object' };
-    let response = await this.post(body, withTimeoutSignal(options.signal));
+    let response = await withRetry(
+      () => this.post(body, withTimeoutSignal(options.signal ?? this.signal)),
+      { signal: options.signal },
+    );
     if (!response.ok && response.status === 400 && options.json) {
       delete body.response_format;
-      response = await this.post(body, withTimeoutSignal(options.signal));
+      response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
     }
     if (!response.ok) throw new ProviderError(await readError(response), response.status);
     const payload: unknown = await response.json();
@@ -85,7 +93,7 @@ export class OpenCodeClient implements AiClient {
     if (options.json) body.response_format = { type: 'json_object' };
     // No wall-clock timeout here: a long answer would be cut mid-stream. Only
     // the caller can abort streaming.
-    const response = await this.post(body, options.signal);
+    const response = await this.post(body, options.signal ?? this.signal);
     if (!response.ok) throw new ProviderError(await readError(response), response.status);
     return consumeSse(response, onToken);
   }

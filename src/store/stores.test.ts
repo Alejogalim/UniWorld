@@ -5,6 +5,7 @@ import { BunSqlClient } from '../core/adapters/bunSql';
 import { SqlCounselorStore } from './counselor';
 import { SqlDetailCache } from './detailCache';
 import { SqlSearchCache } from './search';
+import { pruneCaches } from './prune';
 
 const DDL = `
 CREATE TABLE counselor_session (
@@ -47,6 +48,12 @@ CREATE TABLE uni_detail_cache (
   detail_json TEXT NOT NULL,
   checked_at TEXT NOT NULL,
   PRIMARY KEY (ror_id, program_key)
+);
+CREATE TABLE page_cache (
+  url TEXT PRIMARY KEY,
+  title TEXT,
+  text TEXT NOT NULL,
+  fetched_at TEXT NOT NULL
 );
 `;
 
@@ -241,5 +248,61 @@ describe('SqlCounselorStore', () => {
     };
     await store.setNotes(sessionId, notes);
     expect(await store.getNotes(sessionId)).toEqual(notes);
+  });
+});
+
+describe('pruneCaches', () => {
+  it('deletes expired cache rows and keeps fresh ones and user data', async () => {
+    const sql = client();
+    const now = new Date('2026-11-25T12:00:00.000Z');
+    const iso = (daysAgo: number) =>
+      new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
+
+    await sql.execute('INSERT INTO page_cache (url, title, text, fetched_at) VALUES (?, ?, ?, ?)', [
+      'https://www.ub.edu/old',
+      'Old page',
+      'old text',
+      iso(10),
+    ]);
+    await sql.execute('INSERT INTO page_cache (url, title, text, fetched_at) VALUES (?, ?, ?, ?)', [
+      'https://www.ub.edu/fresh',
+      'Fresh page',
+      'fresh text',
+      iso(1),
+    ]);
+    await sql.execute(
+      'INSERT INTO uni_search (careers_json, scope_json, filters_json, created_at, results_json, rejected_count) VALUES (?, ?, ?, ?, ?, ?)',
+      ['[]', '{}', '{}', iso(40), '[]', 0],
+    );
+    await sql.execute(
+      'INSERT INTO uni_search (careers_json, scope_json, filters_json, created_at, results_json, rejected_count) VALUES (?, ?, ?, ?, ?, ?)',
+      ['[]', '{}', '{}', iso(2), '[]', 0],
+    );
+    await sql.execute(
+      'INSERT INTO uni_detail_cache (ror_id, program_key, detail_json, checked_at) VALUES (?, ?, ?, ?)',
+      ['https://ror.org/1', 'bsc', '{}', iso(45)],
+    );
+    await sql.execute(
+      'INSERT INTO uni_detail_cache (ror_id, program_key, detail_json, checked_at) VALUES (?, ?, ?, ?)',
+      ['https://ror.org/2', 'bsc', '{}', iso(5)],
+    );
+    await sql.execute(
+      'INSERT INTO career_path (session_id, title, summary, why_you, degree_keywords_json, fit_breakdown_json) VALUES (?, ?, ?, ?, ?, ?)',
+      [1, 'Old career', 's', 'w', '[]', '{}'],
+    );
+
+    await pruneCaches(sql, now);
+
+    const pages = await sql.query<{ url: string }>('SELECT url FROM page_cache');
+    expect(pages.map((row) => row.url)).toEqual(['https://www.ub.edu/fresh']);
+    const searches = await sql.query<{ created_at: string }>(
+      'SELECT created_at FROM uni_search ORDER BY created_at DESC',
+    );
+    expect(searches).toHaveLength(1);
+    expect(searches[0]!.created_at).toBe(iso(2));
+    const details = await sql.query<{ ror_id: string }>('SELECT ror_id FROM uni_detail_cache');
+    expect(details.map((row) => row.ror_id)).toEqual(['https://ror.org/2']);
+    const careers = await sql.query('SELECT title FROM career_path');
+    expect(careers).toHaveLength(1);
   });
 });

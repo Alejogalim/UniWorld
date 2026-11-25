@@ -21,6 +21,7 @@ export async function extractCandidates(
   careers: string[],
   hits: SearchHit[],
   logger?: Logger,
+  signal?: AbortSignal,
 ): Promise<ExtractedCandidate[]> {
   if (hits.length === 0) return [];
   const parsed = await callJson({
@@ -37,6 +38,7 @@ export async function extractCandidates(
         json: true,
         temperature: 0.1,
         maxTokens: nextTokenBudget(EXTRACT_MAX_TOKENS, attempt),
+        signal,
       }),
     logger,
   });

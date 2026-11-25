@@ -168,6 +168,7 @@ export async function expandDegreeKeywords(
   client: AiClient,
   careers: string[],
   logger?: Logger,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   const cleaned = careers.map((career) => career.trim()).filter(Boolean);
   if (cleaned.length === 0) return [];
@@ -180,6 +181,7 @@ export async function expandDegreeKeywords(
           json: true,
           temperature: 0.1,
           maxTokens: nextTokenBudget(KEYWORD_MAX_TOKENS, attempt),
+          signal,
         }),
       logger,
     });

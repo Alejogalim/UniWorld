@@ -102,6 +102,7 @@ export async function rankVerified(
   input: SearchInput,
   universities: VerifiedUniversity[],
   logger?: Logger,
+  signal?: AbortSignal,
 ): Promise<VerifiedUniversity[]> {
   if (universities.length === 0) return [];
 
@@ -115,6 +116,7 @@ export async function rankVerified(
           json: true,
           temperature: 0.1,
           maxTokens: nextTokenBudget(RANK_MAX_TOKENS, attempt),
+          signal,
         }),
       logger,
     });

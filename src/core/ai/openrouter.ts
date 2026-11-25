@@ -20,6 +20,8 @@ export interface OpenRouterOptions {
   http: HttpClient;
   apiKey: string;
   model?: string;
+  /** Used when a call passes no per-call signal (e.g. the finder's stop button). */
+  signal?: AbortSignal;
 }
 
 interface UrlCitation {
@@ -79,11 +81,13 @@ export class OpenRouterClient implements AiClient {
   private readonly http: HttpClient;
   private readonly apiKey: string;
   private readonly model: string;
+  private readonly signal?: AbortSignal;
 
   constructor(options: OpenRouterOptions) {
     this.http = options.http;
     this.apiKey = options.apiKey;
     this.model = options.model || DEFAULT_MODEL;
+    this.signal = options.signal;
   }
 
   private headers(json = true): Record<string, string> {
@@ -116,10 +120,10 @@ export class OpenRouterClient implements AiClient {
     };
     if (options.json) base.response_format = { type: 'json_object' };
 
-    let response = await this.post(base, withTimeoutSignal(options.signal));
+    let response = await this.post(base, withTimeoutSignal(options.signal ?? this.signal));
     if (!response.ok && response.status === 400 && options.json) {
       delete base.response_format;
-      response = await this.post(base, withTimeoutSignal(options.signal));
+      response = await this.post(base, withTimeoutSignal(options.signal ?? this.signal));
     }
     if (!response.ok) {
       throw new ProviderError(await readError(response), response.status);
@@ -145,7 +149,7 @@ export class OpenRouterClient implements AiClient {
     };
     if (options.json) body.response_format = { type: 'json_object' };
     // No wall-clock timeout for streaming: only the caller can abort it.
-    const response = await this.post(body, options.signal);
+    const response = await this.post(body, options.signal ?? this.signal);
     if (!response.ok) throw new ProviderError(await readError(response), response.status);
     return consumeSse(response, onToken);
   }
@@ -181,10 +185,12 @@ export class OpenRouterClient implements AiClient {
       };
     }
 
-    let response = await this.post(base, withTimeoutSignal(options.signal));
+    let response = await withRetry(() => this.post(base, withTimeoutSignal(options.signal ?? this.signal)), {
+      signal: options.signal,
+    });
     if (!response.ok && response.status === 400) {
       delete base.web_search_options;
-      response = await this.post(base, withTimeoutSignal(options.signal));
+      response = await this.post(base, withTimeoutSignal(options.signal ?? this.signal));
     }
     if (!response.ok && response.status === 400) {
       return this.searchWithServerTool(messages, maxResults, options);
@@ -223,7 +229,7 @@ export class OpenRouterClient implements AiClient {
       ],
       provider: { zdr: true },
     };
-    const toolResponse = await this.post(toolBody, withTimeoutSignal(options.signal));
+    const toolResponse = await this.post(toolBody, withTimeoutSignal(options.signal ?? this.signal));
     if (!toolResponse.ok) {
       return markdownLinks(
         await toolResponse.text().catch(() => ''),

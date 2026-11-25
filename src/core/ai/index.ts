@@ -45,6 +45,8 @@ export async function listProviderModels(
 export interface CreateClientOptions {
   model?: string;
   sessionId?: string | number;
+  /** Canceled when the caller (e.g. a stopped finder search) aborts. */
+  signal?: AbortSignal;
 }
 
 export async function createAiClient(
@@ -62,10 +64,11 @@ export async function createAiClient(
       apiKey: key.trim(),
       model,
       sessionId: options.sessionId,
+      signal: options.signal,
     });
   }
   const model = options.model ?? (await resolveModel(deps));
-  return new OpenRouterClient({ http: deps.http, apiKey: key.trim(), model });
+  return new OpenRouterClient({ http: deps.http, apiKey: key.trim(), model, signal: options.signal });
 }
 
 export interface FinderKeyState {

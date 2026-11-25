@@ -8,11 +8,13 @@ import type {
   UniDetail,
   UniResult,
 } from '../contracts';
-import { createAiClient, FINDER_NEEDS_OPENROUTER, pickFinderProvider } from '../ai/index';
+import { createAiClient, FINDER_NEEDS_OPENROUTER, pickFinderProvider, resolveModel } from '../ai/index';
 import type { AiClient } from '../ai/types';
 import {
+  DEFAULT_MODEL,
   MAX_RESULTS,
   MIN_VERIFIED_RESULTS,
+  SEARCH_CACHE_TTL_MS,
   SEARCH_MAX_RESULTS_PER_QUERY,
 } from '../config';
 import { CitationIndex } from '../grounding/citationValidator';
@@ -31,11 +33,21 @@ export interface FinderContext {
 }
 
 export interface FinderApi {
-  search(input: SearchInput, onEvent: (event: FinderEvent) => void): Promise<void>;
+  search(
+    input: SearchInput,
+    onEvent: (event: FinderEvent) => void,
+    opts?: { refresh?: boolean; signal?: AbortSignal },
+  ): Promise<void>;
   detail(rorId: string, program: string, options?: DetailOptions): Promise<UniDetail>;
 }
 
 const TOO_FEW = "Couldn't verify enough results, try a narrower scope.";
+
+/** True when a cached search is still inside the freshness window (Design §14 parity with detail). */
+function cacheIsFresh(createdAt: string, now: Date): boolean {
+  const created = Date.parse(createdAt);
+  return Number.isFinite(created) && now.getTime() - created < SEARCH_CACHE_TTL_MS;
+}
 
 type EmitFn = (event: FinderEvent) => void;
 
@@ -51,15 +63,17 @@ async function webCandidates(
   input: SearchInput,
   deps: CoreDeps,
   onEvent: EmitFn,
+  signal?: AbortSignal,
 ): Promise<WebResult> {
   onEvent({ type: 'progress', message: 'Searching the web…' });
-  const queries = await planQueries(client, profile, input, deps.logger);
-  const hits = await client.search(queries, { maxResults: SEARCH_MAX_RESULTS_PER_QUERY });
+  signal?.throwIfAborted();
+  const queries = await planQueries(client, profile, input, deps.logger, signal);
+  const hits = await client.search(queries, { maxResults: SEARCH_MAX_RESULTS_PER_QUERY, signal });
   if (hits.length === 0) {
     return { candidates: [], index: CitationIndex.fromHits([]), removed: 0, reasons: {} };
   }
   try {
-    const candidates = await extractCandidates(client, profile, input.careers, hits, deps.logger);
+    const candidates = await extractCandidates(client, profile, input.careers, hits, deps.logger, signal);
     return { candidates, index: CitationIndex.fromHits(hits), removed: 0, reasons: {} };
   } catch (error) {
     deps.logger?.error?.(
@@ -89,10 +103,17 @@ export async function finderSearch(
   ctx: FinderContext,
   input: SearchInput,
   onEvent: (event: FinderEvent) => void,
+  opts?: { refresh?: boolean; signal?: AbortSignal },
 ): Promise<void> {
   const { deps, ror } = ctx;
   const now = deps.now?.() ?? new Date();
   const checkedAt = now.toISOString();
+  const signal = opts?.signal;
+  // Read by the abort catch below: how far the run got and what to report.
+  let provider: Provider | null = null;
+  let aiCalls = 0;
+  let verifiedCount = 0;
+  let totalRemoved = 0;
 
   try {
     const profile = await deps.profile.get();
@@ -101,15 +122,17 @@ export async function finderSearch(
       return;
     }
 
-    const provider: Provider | null = await pickFinderProvider(deps);
+    provider = await pickFinderProvider(deps);
     if (!provider) {
       onEvent({ type: 'error', message: FINDER_NEEDS_OPENROUTER });
       return;
     }
 
-    if (deps.searches) {
+    if (deps.searches && !opts?.refresh) {
       const cached = await deps.searches.get(input);
-      if (cached) {
+      // Design promise: deadlines, tuition and programmes change every cycle — a
+      // search older than SEARCH_CACHE_TTL_MS must not be served as current.
+      if (cached && cacheIsFresh(cached.createdAt, now)) {
         onEvent({ type: 'progress', message: 'Loaded cached results.' });
         const seen = new Set<string>();
         const results = cached.results.filter((result) => {
@@ -118,15 +141,32 @@ export async function finderSearch(
           return true;
         });
         for (const result of results) onEvent({ type: 'result', uni: result });
-        onEvent({ type: 'done', verified: results.length, removed: cached.rejectedCount });
+        onEvent({
+          type: 'done',
+          verified: results.length,
+          removed: cached.rejectedCount,
+          usage: { model: await resolveModel(deps, provider), aiCalls: 0 },
+        });
         return;
       }
     }
 
-    const client = await createAiClient(provider, deps);
+    // Count every AI call the search makes (contract: done.usage.aiCalls) — the
+    // wrapper forwards everything else untouched.
+    const inner = await createAiClient(provider, deps, { signal });
+    const client: AiClient = {
+      ...inner,
+      chat: (messages, options) => {
+        aiCalls++;
+        return inner.chat(messages, options);
+      },
+      search: (queries, options) => {
+        aiCalls++;
+        return inner.search(queries, options);
+      },
+    };
 
     const reasons: RemovalReasons = {};
-    let totalRemoved = 0;
     const verifiedAll: VerifiedUniversity[] = [];
 
     const emitDeterministic = (verified: VerifiedUniversity[]) => {
@@ -151,7 +191,7 @@ export async function finderSearch(
     };
 
     if (provider === 'openrouter') {
-      const found = await webCandidates(client, profile, input, deps, onEvent);
+      const found = await webCandidates(client, profile, input, deps, onEvent, signal);
       totalRemoved += found.removed;
       mergeReasons(reasons, found.reasons);
 
@@ -186,6 +226,7 @@ export async function finderSearch(
         (message) => onEvent({ type: 'progress', message }),
         verifyGroup,
         { pageCache: deps.pages },
+        signal,
       );
       totalRemoved += pageResult.removed;
       mergeReasons(reasons, pageResult.reasons);
@@ -213,11 +254,12 @@ export async function finderSearch(
         verified: 0,
         removed: totalRemoved,
         ...(Object.keys(reasons).length > 0 ? { reasons } : {}),
+        usage: { model: await resolveModel(deps, provider), aiCalls },
       });
       return;
     }
 
-    const ranked = await rankVerified(client, profile, input, uniqueVerified, deps.logger);
+    const ranked = await rankVerified(client, profile, input, uniqueVerified, deps.logger, signal);
     const results = ranked.slice(0, MAX_RESULTS).map((entry) => entry.result);
     const capped = Math.max(0, ranked.length - results.length);
     if (capped > 0) {
@@ -240,13 +282,30 @@ export async function finderSearch(
       });
     }
 
+    verifiedCount = results.length;
     onEvent({
       type: 'done',
       verified: results.length,
       removed: totalRemoved,
       ...(Object.keys(reasons).length > 0 ? { reasons } : {}),
+      usage: { model: await resolveModel(deps, provider), aiCalls },
     });
   } catch (error) {
+    // A stopped search is not an error: the UI keeps the partial results on
+    // screen (useFinder treats an abort as a normal end of run).
+    if (signal?.aborted) {
+      deps.logger?.debug?.('Finder search stopped by the student.');
+      onEvent({
+        type: 'done',
+        verified: verifiedCount,
+        removed: totalRemoved,
+        usage: {
+          model: provider ? await resolveModel(deps, provider) : DEFAULT_MODEL,
+          aiCalls,
+        },
+      });
+      return;
+    }
     const message = error instanceof Error ? error.message : String(error);
     deps.logger?.error?.(`Finder search failed: ${message}`);
     onEvent({ type: 'error', message });
@@ -255,7 +314,7 @@ export async function finderSearch(
 
 export function createFinder(ctx: FinderContext): FinderApi {
   return {
-    search: (input, onEvent) => finderSearch(ctx, input, onEvent),
+    search: (input, onEvent, opts) => finderSearch(ctx, input, onEvent, opts),
     detail: (rorId, program, options) => loadDetail(ctx.deps, ctx.ror, rorId, program, options),
   };
 }

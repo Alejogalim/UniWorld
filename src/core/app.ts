@@ -10,6 +10,7 @@ import {
 } from './adapters/tauri';
 import { RorStore } from './grounding/rorStore';
 import { SqlPageCache } from '@/store/pageCache';
+import { pruneCaches } from '@/store/prune';
 
 let ready: Promise<CoreApi> | null = null;
 
@@ -24,6 +25,10 @@ async function loadRor(): Promise<RorStore> {
 
 async function initialize(): Promise<CoreApi> {
   const [ror, sql] = await Promise.all([loadRor(), createTauriSqlClient()]);
+  // Fire-and-forget: a failed prune must not delay the first render (logged, retried next launch).
+  void pruneCaches(sql).catch((error: unknown) => {
+    console.warn(`Cache prune failed: ${error instanceof Error ? error.message : String(error)}`);
+  });
   return createCoreApi({
     ror,
     deps: {
@@ -68,7 +73,7 @@ export function createAppCore(): CoreApi {
       updateNotes: async (sessionId) => (await getReady()).counselor.updateNotes(sessionId),
     },
     finder: {
-      search: async (input, onEvent) => (await getReady()).finder.search(input, onEvent),
+      search: async (input, onEvent, opts) => (await getReady()).finder.search(input, onEvent, opts),
       detail: async (rorId, program, options) =>
         (await getReady()).finder.detail(rorId, program, options),
     },

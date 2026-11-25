@@ -8,6 +8,9 @@ export const MAX_SHOWN_RESULTS = 12;
 /** Id of the latest search run. Events from older runs (cancelled by "New search" or a reset) are ignored. */
 let runId = 0;
 
+/** AbortController per live run, so "Stop" cancels the exact run the store is on. */
+const controllerByRun = new Map<number, AbortController>();
+
 export interface FinderFilters {
   tuitionFreeOnly: boolean;
   spokenLanguagesOnly: boolean;
@@ -30,6 +33,8 @@ interface FinderState {
   progress: string[];
   results: UniResult[];
   summary: { verified: number; removed: number } | null;
+  /** Model + AI-call count for the finished run, from the done event. */
+  usage: { model: string; aiCalls: number } | null;
   error: FinderError | null;
   /** The search is shown in the two-column layout until "New search". */
   editing: boolean;
@@ -41,7 +46,9 @@ interface FinderState {
   setContinent(continent: NonNullable<Extract<Scope, { kind: 'continent' }>['continent']>): void;
   setFilter<K extends keyof FinderFilters>(key: K, value: FinderFilters[K]): void;
   setEditing(editing: boolean): void;
-  search(): Promise<void>;
+  search(opts?: { refresh?: boolean }): Promise<void>;
+  /** Stops the current run: results read so far stay on screen. */
+  stop(): void;
   reset(): void;
 }
 
@@ -53,6 +60,7 @@ const INITIAL = {
   progress: [] as string[],
   results: [] as UniResult[],
   summary: null,
+  usage: null,
   error: null,
   editing: false,
 };
@@ -60,6 +68,8 @@ const INITIAL = {
 /** Back to the first-run state: no careers, scope or filters. Used when all local data is deleted. */
 export function resetFinderState(): void {
   runId++;
+  controllerByRun.get(runId - 1)?.abort();
+  controllerByRun.delete(runId - 1);
   useFinder.setState({ ...INITIAL });
 }
 
@@ -93,11 +103,21 @@ export const useFinder = create<FinderState>((set, get) => ({
   },
   setFilter: (key, value) => set({ filters: { ...get().filters, [key]: value } }),
   setEditing: (editing) => set({ editing }),
-  search: async () => {
+  search: async (opts) => {
     const { careers, scope, filters } = get();
     if (careers.length === 0 || get().phase === 'searching') return;
     const id = ++runId;
-    set({ phase: 'searching', progress: [], results: [], summary: null, error: null, editing: false });
+    const controller = new AbortController();
+    controllerByRun.set(id, controller);
+    set({
+      phase: 'searching',
+      progress: [],
+      results: [],
+      summary: null,
+      usage: null,
+      error: null,
+      editing: false,
+    });
     const input: SearchInput = { careers, scope, filters };
     const onEvent = (event: FinderEvent) => {
       if (id !== runId) return;
@@ -109,7 +129,11 @@ export const useFinder = create<FinderState>((set, get) => ({
           set({ results: insertResult(get().results, event.uni) });
           break;
         case 'done':
-          set({ phase: 'done', summary: { verified: event.verified, removed: event.removed } });
+          set({
+            phase: 'done',
+            summary: { verified: event.verified, removed: event.removed },
+            usage: event.usage ?? null,
+          });
           break;
         case 'error':
           set({
@@ -120,20 +144,32 @@ export const useFinder = create<FinderState>((set, get) => ({
       }
     };
     try {
-      await useCore().finder.search(input, onEvent);
+      await useCore().finder.search(input, onEvent, { refresh: opts?.refresh, signal: controller.signal });
       if (id !== runId) return;
       if (get().phase === 'searching') set({ phase: 'done' });
     } catch (err) {
       if (id !== runId) return;
+      // A stopped search keeps the partial results: not an error.
+      if (controller.signal.aborted) {
+        set({ phase: 'done' });
+        return;
+      }
       const missingKey = err instanceof MissingKeyError;
       set({
         phase: 'error',
         error: { missingKey, message: err instanceof Error ? err.message : String(err) },
       });
+    } finally {
+      controllerByRun.delete(id);
     }
+  },
+  stop: () => {
+    controllerByRun.get(runId)?.abort(new Error('Search stopped.'));
   },
   reset: () => {
     runId++;
+    controllerByRun.get(runId - 1)?.abort();
+    controllerByRun.delete(runId - 1);
     set({ ...INITIAL, careers: get().careers, scope: get().scope, filters: get().filters });
   },
 }));

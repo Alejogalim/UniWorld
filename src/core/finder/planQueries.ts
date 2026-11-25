@@ -47,6 +47,7 @@ export async function planQueries(
   profile: Profile,
   input: SearchInput,
   logger?: Logger,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   try {
     const plan = await callJson({
@@ -57,6 +58,7 @@ export async function planQueries(
           json: true,
           temperature: 0.2,
           maxTokens: nextTokenBudget(QUERY_PLAN_MAX_TOKENS, attempt),
+          signal,
         }),
       logger,
     });

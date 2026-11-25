@@ -2,6 +2,8 @@
  * Shared contract between the UI (Person A) and the core (Person B).
  * Types only, no runtime code and no dependencies. FROZEN after the first sync:
  * change it only after agreeing with the other person.
+ * Agreed change 2026-11: `finder.search` gained an optional `opts` ({ refresh, signal })
+ * and the `done` event gained an optional `usage` field.
  * Zod schemas for AI responses live in `src/core/schemas.ts` (B) and must match these types.
  * See Design.md §6 and §7 for the meaning of each field.
  */
@@ -173,7 +175,14 @@ export type RemovalReasons = Partial<Record<RemovalReason, number>>;
 export type FinderEvent =
   | { type: 'progress'; message: string }
   | { type: 'result'; uni: UniResult } // streamed as verified, max 12 per search
-  | { type: 'done'; verified: number; removed: number; reasons?: RemovalReasons }
+  | {
+      type: 'done';
+      verified: number;
+      removed: number;
+      reasons?: RemovalReasons;
+      /** Model + number of AI calls for a live search (absent, or 0 calls, on a cached path). */
+      usage?: { model: string; aiCalls: number };
+    }
   | { type: 'error'; message: string };
 
 // ---------- Tracker (owned by A's store, listed here for reference) ----------
@@ -202,7 +211,11 @@ export interface CoreApi {
   };
 
   finder: {
-    search(input: SearchInput, onEvent: (e: FinderEvent) => void): Promise<void>;
+    search(
+      input: SearchInput,
+      onEvent: (e: FinderEvent) => void,
+      opts?: { refresh?: boolean; signal?: AbortSignal },
+    ): Promise<void>;
     detail(
       rorId: string,
       program: string,

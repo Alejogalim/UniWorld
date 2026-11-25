@@ -68,6 +68,8 @@ export function FinderScreen() {
   const scope = useFinder((s) => s.scope);
   const toggleCountry = useFinder((s) => s.toggleCountry);
   const search = useFinder((s) => s.search);
+  const stop = useFinder((s) => s.stop);
+  const usage = useFinder((s) => s.usage);
   const reset = useFinder((s) => s.reset);
   const setEditing = useFinder((s) => s.setEditing);
 
