@@ -1,6 +1,7 @@
 {
   "globe": {
-    "label": "Bản đồ thế giới. Nhấn vào một quốc gia để thêm hoặc bỏ khỏi tìm kiếm."
+    "label": "Bản đồ thế giới. Nhấn vào một quốc gia để thêm hoặc bỏ khỏi tìm kiếm.",
+    "coverage": "Bao phủ đã xác minh: {{countries}}"
   },
   "sections": {
     "careers": "Nghề nghiệp",
@@ -28,7 +29,9 @@
     "selected": "Đã chọn",
     "clear": "Xóa",
     "remove": "Bỏ {{name}}",
-    "selectedEmpty": "Chưa chọn quốc gia nào."
+    "selectedEmpty": "Chưa chọn quốc gia nào.",
+    "coverageHint": "Độ bao phủ đã xác minh sâu nhất ở các quốc gia được đánh dấu; tìm kiếm hoạt động trên toàn thế giới.",
+    "coverageTitle": "Bao phủ đã xác minh: {{countries}}"
   },
   "continent": {
     "Africa": "Châu Phi",
@@ -49,7 +52,9 @@
     "newSearch": "Tìm kiếm mới",
     "edit": "Chỉnh sửa tìm kiếm",
     "tryAgain": "Thử lại",
-    "switchProvider": "Tìm bằng {{provider}} thay thế"
+    "switchProvider": "Tìm bằng {{provider}} thay thế",
+    "reverify": "Kiểm tra lại kết quả",
+    "stop": "Dừng"
   },
   "key": {
     "message": "Tìm trường đại học cần một khóa AI. Hãy thêm khóa OpenRouter (tốt nhất, có tìm kiếm web đã xác minh) hoặc khóa OpenCode Go trong Cài đặt.",
@@ -63,7 +68,8 @@
     "tooFew": "Không xác minh đủ kết quả. Hãy thử phạm vi hẹp hơn.",
     "suggesting": "Đang gợi ý các trường đại học…",
     "readingPages": "Đang đọc trang chính thức ({{done}}/{{total}})…",
-    "readingFacts": "Đang đọc các trang để lấy thông tin…"
+    "readingFacts": "Đang đọc các trang để lấy thông tin…",
+    "usage": "ai {{calls}} lượt gọi trên {{model}}"
   },
   "warning": {
     "tooFew": "Không xác minh đủ kết quả. Hãy thử phạm vi hẹp hơn."
@@ -88,7 +94,11 @@
     "car": "CAR",
     "adm": "ADM",
     "lng": "LNG",
-    "cst": "CST"
+    "cst": "CST",
+    "language": "Ngôn ngữ",
+    "cost": "Chi phí",
+    "admission": "Tuyển sinh",
+    "career": "Độ phù hợp nghề nghiệp"
   },
   "empty": {
     "title": "Không có trường đại học đã xác minh nào khớp với tìm kiếm này",

@@ -4,6 +4,7 @@ import { useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import type { Continent, UiLang } from '@/core/contracts';
+import { SUPPORTED_COUNTRIES } from '@/core/config';
 import { countryName } from '@/ui/data/countries';
 import { continentOf, loadCountries, viewForCountry, type CountryFeature, type GeoView } from './geo';
 
@@ -124,6 +125,8 @@ export default function GlobeView({
     offset: [0, 0] as [number, number],
     palette: null as Palette | null,
     uiLang: i18n.language as UiLang,
+    /** Hover note listing the verified-coverage countries (i18n). */
+    coverageLabel: '',
     onToggleCountry,
     reduceMotion,
     /** Key of the styles last sent to the globe; the setters run only when it changes. */
@@ -144,6 +147,9 @@ export default function GlobeView({
   state.current.onToggleCountry = onToggleCountry;
   state.current.reduceMotion = reduceMotion;
   state.current.uiLang = (i18n.resolvedLanguage ?? 'en') as UiLang;
+  state.current.coverageLabel = t('globe.coverage', {
+    countries: SUPPORTED_COUNTRIES.map((iso) => countryName(iso, state.current.uiLang)).join(', '),
+  });
 
   // Build the scene once.
   useEffect(() => {
@@ -153,15 +159,28 @@ export default function GlobeView({
 
     const isOn = (iso: string) =>
       s.selected.has(iso) || (s.highlightContinent !== null && continentOf(iso) === s.highlightContinent);
+    // Verified coverage is deepest in SUPPORTED_COUNTRIES; their land keeps full opacity, the rest dims.
+    const supported: Set<string> = new Set(SUPPORTED_COUNTRIES);
     // Accessors are created once here and read everything from `s`, so they are never re-created on render.
     const isoOf = (d: object) => (d as CountryFeature).properties.iso;
     // The pointer on the globe wins while it is inside; otherwise the list's focus is the highlight.
     const highlighted = () => (s.pointerInside && s.globeHover ? s.globeHover : s.focusCountry);
     const altitude = (d: object) => (isoOf(d) === highlighted() ? 0.03 : 0.01);
-    const capColor = (d: object) => (isOn(isoOf(d)) ? s.palette?.signal : s.palette?.land) ?? 'transparent';
-    const sideColor = (d: object) =>
-      (isOn(isoOf(d)) ? (s.palette ? shade(s.palette.signal, 0.82) : undefined) : s.palette?.landSide) ??
-      'transparent';
+    // Dim = land blended 65% toward the ocean, both themes; land stays neutral grey (Land Rule).
+    const capColor = (d: object) => {
+      const iso = isoOf(d);
+      if (isOn(iso)) return s.palette?.signal ?? 'transparent';
+      const p = s.palette;
+      if (!p) return 'transparent';
+      return supported.has(iso) ? p.land : mix(p.land, p.ocean, 0.65);
+    };
+    const sideColor = (d: object) => {
+      const iso = isoOf(d);
+      const p = s.palette;
+      if (!p) return 'transparent';
+      if (isOn(iso)) return shade(p.signal, 0.82);
+      return supported.has(iso) ? p.landSide : mix(p.landSide, p.ocean, 0.65);
+    };
     const strokeColor = (d: object) => {
       const iso = isoOf(d);
       if (iso === highlighted()) return s.palette?.ink ?? 'transparent';
@@ -209,7 +228,12 @@ export default function GlobeView({
         const iso = (d as CountryFeature).properties.iso;
         const style =
           'background:var(--panel);color:var(--foreground);border:1px solid var(--hairline);border-radius:20px;padding:6px 12px;font:500 12px/1.3 "Google Sans", system-ui, sans-serif;box-shadow:var(--shadow-float);white-space:nowrap';
-        return `<div style="${style}">${escapeHtml(countryName(iso, state.current.uiLang))}</div>`;
+        const name = escapeHtml(countryName(iso, state.current.uiLang));
+        // aria-label/title equivalent for the WebGL layer: hover names the country, and where
+        // verification is deepest, so the coverage hint is discoverable on the map itself.
+        const hint = escapeHtml(state.current.coverageLabel ?? '');
+        const line = SUPPORTED_COUNTRIES.includes(iso as never) ? name : `${name}<br><span style="opacity:.7">${hint}</span>`;
+        return `<div style="${style}">${line}</div>`;
       })
       // A marker for countries with no polygon in the 110m geometry (small islands and territories).
       .labelsData([])

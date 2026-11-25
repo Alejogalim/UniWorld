@@ -12,6 +12,7 @@ import {
   extractContent,
   ProviderError,
   readError,
+  withRetry,
   withTimeoutSignal,
 } from './transport';
 import type { AiClient, ChatMessage, ChatOptions, SearchHit, SearchOptions } from './types';
@@ -94,8 +95,8 @@ export class OpenRouterClient implements AiClient {
     return {
       Authorization: `Bearer ${this.apiKey}`,
       ...(json ? { 'Content-Type': 'application/json' } : {}),
-      'HTTP-Referer': 'https://github.com/unifinder',
-      'X-Title': 'UniFinder',
+      'HTTP-Referer': 'https://github.com/Alejogalim/UniWorld',
+      'X-Title': 'UniWorld',
     };
   }
 

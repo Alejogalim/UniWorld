@@ -16,6 +16,8 @@ export type SupportedCountry = (typeof SUPPORTED_COUNTRIES)[number];
 export const MAX_RESULTS = 12;
 /** Design §14: detail cache lives for 30 days. */
 export const DETAIL_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** Search results older than this are re-verified with a live search (plan 41). */
+export const SEARCH_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Below this, show "Couldn't verify enough results, try a narrower scope." */
 export const MIN_VERIFIED_RESULTS = 3;
 

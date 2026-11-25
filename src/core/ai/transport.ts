@@ -175,3 +175,68 @@ export async function consumeSse(
 
   return full;
 }
+
+export interface RetryOptions {
+  signal?: AbortSignal;
+  attempts?: number;
+  /** Injectable sleep so tests do not wait real time. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/** Parse an HTTP-date or seconds value into a millisecond delay, capped at 30s. */
+export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number {
+  if (!value) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(30_000, seconds * 1000);
+  }
+  const date = Date.parse(value);
+  if (Number.isFinite(date)) {
+    return Math.min(30_000, Math.max(0, date - now));
+  }
+  return 0;
+}
+
+function retryable(error: unknown): boolean {
+  if (error instanceof ProviderError) {
+    return error.status !== undefined && (error.status >= 500 || error.status === 429);
+  }
+  // Node/Bun network failures surface as TypeError('fetch failed'); the cause
+  // carries the real errno. Transport-level failures are worth one more try.
+  return error instanceof TypeError;
+}
+
+const RETRY_BASE_MS = 1_000;
+
+/**
+ * Retries a provider call on 5xx, 429 (honouring `retry-after`, capped at 30s)
+ * and fetch-level TypeErrors. Never retries other 4xx, and never once the
+ * signal aborted: an abort must surface immediately.
+ */
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  options: RetryOptions = {},
+): Promise<T> {
+  const attempts = options.attempts ?? 3;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (options.signal?.aborted) {
+        const reason = options.signal.reason;
+        throw reason !== undefined && reason !== null ? reason : error;
+      }
+      if (attempt + 1 >= attempts || !retryable(error)) throw error;
+      const delay = Math.max(
+        error instanceof ProviderError ? parseRetryAfter(error.retryAfter) : 0,
+        RETRY_BASE_MS * 2 ** attempt,
+      );
+      await sleep(delay);
+      if (options.signal?.aborted) {
+        const reason = options.signal.reason;
+        throw reason !== undefined && reason !== null ? reason : new Error('Search stopped.');
+      }
+    }
+  }
+}

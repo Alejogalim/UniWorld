@@ -2,7 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 /* Backup face: uncomment to load Inter again and put it first in --font-sans below. */
-/* @import "@fontsource-variable/inter"; */
 @import "./fonts.css";
 
 @custom-variant dark (&:is(.dark *));

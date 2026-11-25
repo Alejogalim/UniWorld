@@ -32,6 +32,26 @@ for (const ns of namespaces) {
   }
 }
 
+// Shape check: every en namespace must parse, hold at least one top-level key, and have no empty leaves.
+for (const ns of namespaces) {
+  const parsed = JSON.parse(readFileSync(join(root, 'en', `${ns}.json`), 'utf8')) as Record<string, unknown>;
+  if (Object.keys(parsed).length === 0) {
+    failed = true;
+    console.error(`[en/${ns}] has no top-level keys`);
+    continue;
+  }
+  const emptyLeaves = flatKeys(parsed).filter((key) => {
+    const parts = key.split('.');
+    let value: unknown = parsed;
+    for (const part of parts) value = (value as Record<string, unknown>)[part];
+    return typeof value !== 'string' || value.trim() === '';
+  });
+  for (const key of emptyLeaves) {
+    failed = true;
+    console.error(`[en/${ns}] empty leaf: ${key}`);
+  }
+}
+
 if (failed) {
   console.error('i18n key check failed');
   process.exit(1);

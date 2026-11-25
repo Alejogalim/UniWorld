@@ -36,6 +36,8 @@ bun run build:globe -- <path to ne_110m_admin_0_countries.geojson>
 bun run build:ror
 ```
 
+`bun run check:i18n` verifies that every language file has exactly the same keys as English, with no empty strings. Pull requests run the same checks on CI (`.github/workflows/pr.yml`: tests, typecheck, i18n check, vite build, `cargo check`).
+
 Project layout: `src/ui` (screens and primitives), `src/app` (shell, routing, wiring), `src/core` (AI, counselor, finder, grounding), `src/store`, `src/i18n`, `src/db`, `src-tauri`, `data/`, `scripts/`.
 
 ## Current supported languages

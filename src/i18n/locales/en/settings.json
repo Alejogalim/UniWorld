@@ -77,7 +77,13 @@
     "deleteEverything": "Delete everything",
     "deleting": "Deleting…",
     "deleteFailed": "Some data could not be deleted. {{error}} Try again.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "export": "Export my data",
+    "exportHint": "Saves a JSON copy of your profile, chats, careers, searches and university list.",
+    "exportFailed": "The export could not be created: {{error}}",
+    "import": "Import",
+    "importDone": "Data imported.",
+    "importFailed": "The file could not be imported: {{error}}"
   },
   "about": {
     "paragraph": "Every fact shows its source. When one is missing, UniWorld says so.",

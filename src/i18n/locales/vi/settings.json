@@ -77,7 +77,13 @@
     "deleteEverything": "Xóa tất cả",
     "deleting": "Đang xóa…",
     "deleteFailed": "Một số dữ liệu chưa xóa được. {{error}} Hãy thử lại.",
-    "cancel": "Hủy"
+    "cancel": "Hủy",
+    "export": "Xuất dữ liệu của tôi",
+    "exportHint": "Lưu bản sao JSON chứa hồ sơ, trò chuyện, ngành nghề, tìm kiếm và danh sách trường của bạn.",
+    "exportFailed": "Không tạo được bản xuất: {{error}}",
+    "import": "Nhập",
+    "importDone": "Đã nhập dữ liệu.",
+    "importFailed": "Không nhập được tệp: {{error}}"
   },
   "about": {
     "paragraph": "Mỗi thông tin đều ghi nguồn. Khi thiếu, UniWorld sẽ nói rõ.",

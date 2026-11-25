@@ -19,6 +19,48 @@ import { factValue } from '@/ui/screens/finder/ResultRow';
 import { isWebUrl } from '@/lib/url';
 import { parseDeadline } from './myUnis/deadline';
 
+/** One labelled sub-score: hairline track, signal fill, tabular percent (Design Numeral Rule). */
+function FitScore({ label, value }: { label: string; value: number }) {
+  const pct = Math.round(value * 100);
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="w-24 shrink-0 truncate text-xs text-chart-grey">{label}</span>
+      <div
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label={`${label}: ${pct}%`}
+        className="h-1 min-w-8 flex-1 overflow-hidden rounded-pill bg-hairline"
+      >
+        <div className="h-full rounded-pill bg-signal" style={{ width: `${pct}%` }} />
+      </div>
+      <span className="font-mono text-xs tabular-nums">{pct}%</span>
+    </div>
+  );
+}
+
+/**
+ * Fit breakdown (Design §7.3): sub-scores as small labelled bars inside the
+ * detail header card — flat, hairline separated, no new panel (One Panel Rule).
+ * Only real scores from the finder result; nothing is invented.
+ */
+export function FitStrip({ uni }: { uni: UniResult }) {
+  const { t } = useTranslation('finder');
+  const fit = uni.fit;
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-hairline pt-3">
+      <FitScore label={t('fit.career')} value={fit.career} />
+      <FitScore label={t('fit.language')} value={fit.language} />
+      {typeof fit.cost === 'number' && <FitScore label={t('fit.cost')} value={fit.cost} />}
+      <p className="text-xs text-chart-grey">
+        {t('fit.admission')}:{' '}
+        <span className="font-mono tabular-nums">{t(`admission.${fit.admission}`)}</span>
+      </p>
+    </div>
+  );
+}
+
 interface DetailLocationState {
   uni?: UniResult;
   tracked?: TrackedUni;
@@ -376,6 +418,8 @@ export function UniDetailView({
               <p className="max-w-[48ch] text-xs leading-[1.5] text-chart-grey">{t('detail.addNeedsName')}</p>
             )}
           </div>
+
+          {uni && <FitStrip uni={uni} />}
         </header>
       </Panel>
 

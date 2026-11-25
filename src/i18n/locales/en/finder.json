@@ -1,6 +1,7 @@
 {
   "globe": {
-    "label": "Map of the world. Click a country to add or remove it from the search."
+    "label": "Map of the world. Click a country to add or remove it from the search.",
+    "coverage": "Verified coverage: {{countries}}"
   },
   "sections": {
     "careers": "Careers",
@@ -28,7 +29,9 @@
     "selected": "Selected",
     "clear": "Clear",
     "remove": "Remove {{name}}",
-    "selectedEmpty": "No countries selected yet."
+    "selectedEmpty": "No countries selected yet.",
+    "coverageHint": "Verified coverage is deepest in the marked countries; search works worldwide.",
+    "coverageTitle": "Verified coverage: {{countries}}"
   },
   "continent": {
     "Africa": "Africa",
@@ -49,7 +52,9 @@
     "newSearch": "New search",
     "edit": "Edit search",
     "tryAgain": "Try again",
-    "switchProvider": "Search with {{provider}} instead"
+    "switchProvider": "Search with {{provider}} instead",
+    "reverify": "Re-verify results",
+    "stop": "Stop"
   },
   "key": {
     "message": "University search needs an AI key. Add an OpenRouter key (best, verified web search) or an OpenCode Go key in Settings.",
@@ -63,7 +68,8 @@
     "tooFew": "Couldn't verify enough results. Try a narrower scope.",
     "suggesting": "Suggesting universities…",
     "readingPages": "Reading official pages ({{done}} of {{total}})…",
-    "readingFacts": "Reading the pages for facts…"
+    "readingFacts": "Reading the pages for facts…",
+    "usage": "ai {{calls}} calls on {{model}}"
   },
   "warning": {
     "tooFew": "Couldn't verify enough results. Try a narrower scope."
@@ -88,7 +94,11 @@
     "car": "CAR",
     "adm": "ADM",
     "lng": "LNG",
-    "cst": "CST"
+    "cst": "CST",
+    "career": "Career fit",
+    "language": "Language",
+    "cost": "Cost",
+    "admission": "Admission"
   },
   "empty": {
     "title": "No verified universities matched this search",

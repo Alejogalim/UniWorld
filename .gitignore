@@ -15,6 +15,7 @@ src-tauri/target
 .cache/
 tmp/
 eval-reports/
+graphify-out/
 data/ror-*.zip
 data/ror-*.json
 dist-ssr

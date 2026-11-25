@@ -77,7 +77,13 @@
     "deleteEverything": "Borrar todo",
     "deleting": "Borrando…",
     "deleteFailed": "No se pudieron borrar algunos datos. {{error}} Inténtalo de nuevo.",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "export": "Exportar mis datos",
+    "exportHint": "Guarda una copia JSON de tu perfil, tus chats, carreras, búsquedas y lista de universidades.",
+    "exportFailed": "No se pudo crear la exportación: {{error}}",
+    "import": "Importar",
+    "importDone": "Datos importados.",
+    "importFailed": "No se pudo importar el archivo: {{error}}"
   },
   "about": {
     "paragraph": "Cada dato muestra su fuente. Si falta alguno, UniWorld lo dice.",

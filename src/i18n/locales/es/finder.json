@@ -1,6 +1,7 @@
 {
   "globe": {
-    "label": "Mapa del mundo. Haz clic en un país para añadirlo o quitarlo de la búsqueda."
+    "label": "Mapa del mundo. Haz clic en un país para añadirlo o quitarlo de la búsqueda.",
+    "coverage": "Cobertura verificada: {{countries}}"
   },
   "sections": {
     "careers": "Carreras",
@@ -28,7 +29,9 @@
     "selected": "Seleccionados",
     "clear": "Borrar",
     "remove": "Quitar {{name}}",
-    "selectedEmpty": "Aún no hay países seleccionados."
+    "selectedEmpty": "Aún no hay países seleccionados.",
+    "coverageHint": "La cobertura verificada es más profunda en los países marcados; la búsqueda funciona en todo el mundo.",
+    "coverageTitle": "Cobertura verificada: {{countries}}"
   },
   "continent": {
     "Africa": "África",
@@ -49,7 +52,9 @@
     "newSearch": "Nueva búsqueda",
     "edit": "Editar búsqueda",
     "tryAgain": "Intentar de nuevo",
-    "switchProvider": "Buscar con {{provider}} en su lugar"
+    "switchProvider": "Buscar con {{provider}} en su lugar",
+    "reverify": "Verificar de nuevo",
+    "stop": "Detener"
   },
   "key": {
     "message": "La búsqueda de universidades necesita una clave de IA. Añade una clave de OpenRouter (la mejor, con búsqueda web verificada) o una clave de OpenCode Go en Configuración.",
@@ -63,7 +68,8 @@
     "tooFew": "No se pudieron verificar suficientes resultados. Prueba con un ámbito más reducido.",
     "suggesting": "Sugiriendo universidades…",
     "readingPages": "Leyendo las páginas oficiales ({{done}} de {{total}})…",
-    "readingFacts": "Leyendo las páginas para extraer datos…"
+    "readingFacts": "Leyendo las páginas para extraer datos…",
+    "usage": "ai {{calls}} llamadas en {{model}}"
   },
   "warning": {
     "tooFew": "No se pudieron verificar suficientes resultados. Prueba con un ámbito más reducido."
@@ -88,7 +94,11 @@
     "car": "CAR",
     "adm": "ADM",
     "lng": "LNG",
-    "cst": "CST"
+    "cst": "CST",
+    "language": "Idioma",
+    "cost": "Costo",
+    "admission": "Admisión",
+    "career": "Afinidad con la carrera"
   },
   "empty": {
     "title": "Ninguna universidad verificada coincide con esta búsqueda",

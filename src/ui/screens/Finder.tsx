@@ -291,6 +291,20 @@ export function FinderScreen() {
           >
             {t('search.edit')}
           </Button>
+          {phase === 'searching' ? (
+            <Button variant="quiet" size="sm" onClick={() => stop()}>
+              {t('search.stop')}
+            </Button>
+          ) : (
+            <Button
+              variant="quiet"
+              size="sm"
+              disabled={phase !== 'done'}
+              onClick={() => void search({ refresh: true })}
+            >
+              {t('search.reverify')}
+            </Button>
+          )}
           <Button
             variant="quiet"
             size="sm"
@@ -314,9 +328,12 @@ export function FinderScreen() {
         )}
 
         {phase === 'done' && summary && (
-          <p className="font-mono text-xs text-chart-grey tabular-nums">
-            {t('progress.verified', { verified: summary.verified, removed: summary.removed })}
-          </p>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs text-chart-grey tabular-nums">
+            <span>{t('progress.verified', { verified: summary.verified, removed: summary.removed })}</span>
+            {usage && (
+              <span>{t('progress.usage', { calls: usage.aiCalls, model: usage.model })}</span>
+            )}
+          </div>
         )}
 
         {showTooFew && <ErrorNote message={t('warning.tooFew')} />}
