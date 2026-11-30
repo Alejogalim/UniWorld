@@ -78,7 +78,8 @@
     "openSettings": "Open settings",
     "noReply": "Compass did not reply. Try again to continue.",
     "tryAgain": "Try again",
-    "switchAndRetry": "Switch to {{provider}} and retry"
+    "switchAndRetry": "Switch to {{provider}} and retry",
+    "gateClosed": "Career ideas need the counselor to hear about: {{areas}}."
   },
   "noProfile": {
     "title": "Finish your profile first",

@@ -5,7 +5,7 @@ import type { FinderEvent, Scope, SearchInput, UniResult } from '@/core/contract
 import { FINDER_NEEDS_OPENROUTER, MissingKeyError } from '@/core';
 import type { CareerIdea } from '@/core/contracts';
 import { factsFromProfile } from '@/core/counselor/facts';
-import { countriesInLimits } from './careerLimits';
+import { scopeFromLimits } from './careerLimits';
 import { useProfile } from '@/store/profile';
 
 export const MAX_SHOWN_RESULTS = 12;
@@ -113,13 +113,12 @@ export const useFinder = create<FinderState>((set, get) => ({
     const keywords = [...new Set([career.fieldOfStudy ?? '', ...(career.degreeKeywords ?? [])])]
       .map((keyword) => keyword.trim())
       .filter(Boolean);
-    const countries = countriesInLimits(facts.limits, profile?.uiLang ?? 'en');
-    const scope = get().scope;
     set({
       careers: [career.title],
       degreeKeywords: keywords,
-      // A limit the student stated wins over a global scope; an explicit choice stays.
-      scope: scope.kind === 'global' && countries.length > 0 ? { kind: 'countries', codes: countries } : scope,
+      // A limit the student stated (countries, then continent) wins over a global
+      // scope; an explicit choice stays.
+      scope: scopeFromLimits(facts.limits, profile?.uiLang ?? 'en', get().scope),
       filters:
         profile?.budget && 'freeOnly' in profile.budget
           ? { ...get().filters, tuitionFreeOnly: true }

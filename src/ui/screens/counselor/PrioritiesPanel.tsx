@@ -43,7 +43,7 @@ export function PrioritiesPanel() {
       <div className="flex flex-col gap-3">
         <Button
           className="w-full"
-          disabled={!coverage.complete || !idle}
+          disabled={!idle}
           onClick={() => void generateCareers()}
         >
           {t("priorities.show")}
