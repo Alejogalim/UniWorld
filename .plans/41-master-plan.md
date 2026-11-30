@@ -1,0 +1,155 @@
+# 41 — Master plan: make UniWorld fast, then make it work
+
+Status: draft, 2026-11-30. Replaces the unwritten `41-43` from session `01a22b8d`.
+Research: m1 agents `RepoInventory`, `ModelResearch`, `SourceResearch` (2026-11-30). Repo baseline: HEAD `2ee7f49`, `bun test` 376 pass.
+
+## Decisions (user, 2026-11-30)
+
+- All users are adults. Sales and monetization come later; the goal now is that it works.
+- AI budget: OpenRouter ($10 credit) + CommandCode GOAT (API allowed). Test phase: only the user runs it; friends' access is out of scope for now.
+- Bachelorsportal (BP) is the main source because of its coverage and fields. Grey area accepted: personal use, low volume, cached, credited. When a country has a better national finder, that country uses it.
+- Globe starts in 3D. A button switches between 3D and 2D. It must look stunning and run without lag on weak hardware (Linux, Windows, macOS).
+- +15–25 MB app size is fine.
+- Scope: every BP country first. Latin America and other gaps later.
+- Finder filters: country **or** continent, career (field of study), free / not free.
+- The frozen-folders rule is dropped. File ownership is assigned per task instead (see Execution).
+
+## Core idea
+
+The AI never names universities or numbers. Candidates come from data we actually fetched. The AI plans queries, ranks, extracts, and talks.
+Every fact shown is one of: **Verified** (quote + link + date), **Not published** (official link), **Conflicting** (both values + quotes).
+Search always returns rows; facts that cannot be found say so.
+
+## Sources per country
+
+| Region | Primary | Access | Notes |
+|---|---|---|---|
+| All 120 BP countries | Bachelorsportal | Hidden Tauri webview (Cloudflare blocks plain HTTP, verified 403) | 124k programmes. Filters are not in the URL: parse rows, filter locally. Tuition is geo-localized: store `{amount, currency}` as seen, pin currency. |
+| France | Parcoursup cartographie | Open JSON/CSV, no key | 25.8k formations |
+| Australia | CRICOS CSV | Open CSV, no key | 25.6k courses with tuition, level, language |
+| Finland | Studyinfo Konfo API | Open JSON, no key | 7.5k programmes |
+| UK | BP + Discover Uni | Open JSON (undocumented) | 30.6k courses, no tuition; verifies BP |
+| Germany | DAAD API + BP | JSON, WAF blocks curl, call from webview | Hochschulkompass offline (security incident) |
+| US | BP + College Scorecard | JSON, free key | Scorecard = institution facts only |
+| NL, ES, IE, IT, SE, CA, JP, KR, rest | BP | webview | National registers are HTML/SPA only; later enrichment |
+| Latin America | later | — | BP has almost nothing (MX 59, BR 4, CO/CL absent). Later: Chile mifuturo, Colombia SNIES, Brazil e-MEC (webview) |
+
+Two transport classes: webview (BP, DAAD) and plain Rust HTTP (everything else). Open-data feeds can be bundled at build time; BP data stays in the user's local cache, never shipped in the app.
+
+## Models
+
+Source: OpenRouter `/api/v1/models` + `/endpoints`, Artificial Analysis index, CommandCode docs (m1 research; prices need a re-check before we commit).
+
+| Job | Pick | Runner-up | Why |
+|---|---|---|---|
+| Extraction (page → JSON facts + quotes) | DeepSeek V4.1 Flash, reasoning off | GLM-5.3 Flash | Best quality under $0.6/M output; ~$0.0004/page |
+| Query planning + ranking | DeepSeek V4.1 Flash | GLM-5.3 Flash | Same client and schema; ~$0.00014/call |
+| Profile notes | DeepSeek V4.1 Flash | Claude Haiku 5.5 | Internal text; cheap is fine |
+| Counselor chat | Claude Haiku 5.5 (from bake-off) | DeepSeek V4.1 Flash | Warm, strong ES/EN, prompt caching; ~$0.007 per 20-turn session |
+
+- Route the cheap jobs through CommandCode GOAT (DeepSeek/GLM at 10× credit, about 3.4× cheaper than OpenRouter). Smoke-test `json_schema` there first.
+- Counselor on OpenRouter. $10 covers about 900 full searches plus 1,000+ counselor sessions.
+- OpenRouter fallback chain `models: [deepseek-v4.1-flash, glm-5.3-flash, gpt-6-luna]`. Budget at list price, not promo price.
+- Final counselor pick by bake-off with the existing `scripts/eval` harness.
+
+## Known problems (file:line at `2ee7f49`)
+
+**Performance**
+- P1 Globe never stops animating: `src/ui/globe/Globe.tsx:257,262-274`.
+- P2 Cap curvature 2 (~6× triangles) + MSAA on: `Globe.tsx:214,222` (10.3 → 3.0 ms/frame measured without AA).
+- P3 Blur over the live canvas: `src/index.css:652-663`, `Finder.tsx:46,529`.
+- P4 11 MB registry parsed on UI thread, 1.45–1.66 s freeze, ~75 MB: `src/core/app.ts:39-57`, `rorStore.ts:101-181`.
+- P5 All 272 flags in the entry chunk: `src/ui/components/Flag.tsx:2`.
+- P6 Full-window route fades: `AppShell.tsx:164-175`, `Onboarding.tsx:189-202`.
+- P7 1.9 MB unused `src/assets/imgA`.
+
+**Finder (why it returns almost nothing)**
+- F1 Page cache never hits: `src/store/pageCache.ts:34-41` vs `webFetch.ts:303`.
+- F2 Empty-text search hits accepted: `finder/index.ts:72`, `ai/openrouter.ts:44-65`.
+- F3 Keywords under 6 chars ignored ("Law", "Art", "AI"): `finder/programme.ts:79-81`.
+- F4 School programme (IB/AP/US) passed as the degree: `ai/prompts.ts:330,343`.
+- F5 Only 7 countries hinted: `webFetch.ts:128-167`, `config.ts:12`.
+- F6 `MIN_VERIFIED_RESULTS=3` dead-ends instead of degrading: `config.ts:23`.
+- F7 Search cache key ignores profile: `store/search.ts:6-14`.
+- F8 Detail failure cached silently: `detail.ts:281-283,315`.
+- F9 `allowedDomains` mixes domains and URLs: `detail.ts:235-241`.
+- F10 Candidates are AI-first; no source-first path: `rank.ts:57`.
+
+**Counselor**
+- C1 Fixed 6-question quiz, not a conversation: `intake.ts:24-89`, `useCounselor.ts:121-127,264-272`.
+- C2 Career gate needs 8 messages, quiz has 6: `config.ts:71` vs `intake.ts:4`.
+- C3 Two serialized LLM calls per turn, notes one answer stale: `counselor/index.ts:106-126`.
+- C4 Counselor never updates the profile, so the finder learns nothing.
+
+**AI plumbing**
+- A1 Notes inside the system prompt break caching: `prompts.ts:150-152,305-310`.
+- A2 `zdr: true` hard-coded, narrows providers: `openrouter.ts:120,149,181,231,275` → `data_collection: "deny"`.
+- A3 `json_object` instead of `json_schema`, no `require_parameters`: `openrouter.ts:122,151`.
+- A4 No `session_id` / cache key.
+- A5 One model setting for every job; no CommandCode provider.
+
+**Platform**
+- X1 No Rust fetch or webview command: `src-tauri/src/lib.rs`.
+- X2 Webview has raw `sql:allow-execute`: `capabilities/default.json:15-16`.
+- X3 No 2D map, no toggle, no performance mode.
+- X4 No `src/core/sources`, no per-source rate limit, cache, or credit line.
+
+## Targets
+
+| Metric | Now | Target |
+|---|---|---|
+| Startup JS | 1,196 KB | ≤ 750 KB |
+| First-search freeze | 1,451 ms | ≤ 50 ms |
+| Idle Finder CPU | always animating | ≤ 3% of a core |
+| JS heap for registry | ~91 MB | ≤ 10 MB |
+| Finder first frame | — | ≤ 400 ms |
+| Globe frame time on weak GPU | 10.3 ms | ≤ 4 ms (3D), ≤ 1 ms (2D) |
+| Search with ≥1 row, BP country | ~0% | 100% |
+| Opened programme with ≥3 Verified facts | — | ≥ 70% |
+
+## Waves
+
+Each task: one m1 builder + one m1 checker, own git worktree, only its listed files. Max 3 in parallel. UI tasks need a screenshot plus frame-time numbers. The planner (main agent) owns `src/core/contracts.ts` and merges.
+
+### W0 — foundation (about 1 day, mostly sequential)
+
+- [ ] W0.1 Contracts (planner): `FactStatus`, `ProgrammeRow`, `SourceAdapter { id, countries, list(query), detail? }`, `Money {amount, currency}`, `FetchPort` (http | webview), per-job `ModelConfig`. Write `.plans/42-contracts.md` + `contracts.ts`.
+- [ ] W0.2 Webview spike (decision gate) on Linux and Windows: a hidden Tauri webview passes Cloudflare, loads a BP listing page and a `/studies/<id>` page, returns text/DOM to Rust; pin currency; DAAD JSON through the same path. Measure: time per page, does it pass the challenge, does it need a visible window. If it fails → BP via the user's opened window or drop to national feeds + official pages.
+  - Filter strategy test: BP's own filters (country + field + tuition) only work by clicking in the page, not through the URL. Test whether the hidden window can apply them by clicking and read the filtered result. If yes → fetch only the filtered rows per search (small and fast). If no → fall back to fetching the whole country listing and filtering locally, cached 30 days; big countries (US ~70k, UK ~21k programmes) then need a one-time background index per country.
+- [ ] W0.3 Quick finder fixes that don't depend on new sources: F1, F2, F3, F4, F7, F8, F9.
+- [ ] W0.4 `AGENTS.md`: conventions, checks (`bun test`, `bun run typecheck`, `bun run check:i18n`, `cargo check`), `WEBKIT_DISABLE_DMABUF_RENDERER=1`, ownership-per-task rule replacing the frozen rule. Restore the product spec `Design.md` (`git show 82a3652:Design.md`) as `PRODUCT.md`.
+
+### W1 — three parallel tracks
+
+- [ ] W1.A Globe performance: P1, P2, P3, P6. Redraw only on interaction or animation, idle = 0 frames, AA off with a cheaper edge treatment so it still looks smooth, lower LOD with no visible loss, blur replaced by a static frosted panel. Frame-time harness.
+- [ ] W1.B Rust fetch layer: plain HTTP + webview fetcher (X1), robots check, ≤1 request per 2 s per site, page cache in SQLite, credit line per source. BP adapter: sitemaps → listing pages → programme pages → `ProgrammeRow`.
+- [ ] W1.C AI plumbing: A1–A5. Per-job model settings, CommandCode provider (OpenAI-compatible), `json_schema`, fallback chain, `data_collection: "deny"`, session caching.
+
+### W2 — three parallel tracks
+
+- [ ] W2.A 2D Equal Earth map (Canvas2D) + 3D/2D toggle (start 3D) + auto-suggest 2D when measured frame time is high (WebKitGTK GPU name is unreliable, so measure).
+- [ ] W2.B Registry to Rust SQLite (P4): ROR + Wikidata + Hipo searched from Rust, no JSON in the UI thread. Build-time open-data importers: France, Australia, Finland, UK Discover Uni, US Scorecard; DAAD through the fetch layer. Country → source routing table.
+- [ ] W2.C Counselor rebuild: C1–C4. Model-led conversation, notes merged into the reply (one call), profile write-back, career ideas when it has enough, not after a fixed count.
+
+### W3 — finder and detail on real data
+
+- [ ] W3.A Finder: source-first candidates (registry → national feed or BP rows → local filtering on country, field, tuition, language, duration) → AI ranking. Always returns rows; "programme unconfirmed" instead of `TOO_FEW` (F5, F6, F10).
+- [ ] W3.B Detail agent: official university pages first (HTTP → webview), extraction with quotes, Verified / Not published / Conflicting, BP and national data shown as "Data from X — check the official page".
+- [ ] W3.C UI weight: P5 (flag sprite or lazy flags), P7, lazy screens, i18n split, StrictMode dev double-mount.
+
+### W4 — quality and shipping
+
+- [ ] W4.1 Counselor model bake-off (Haiku 5.5, DeepSeek V4.1 Flash, GLM-5.3 Flash, GPT-6 Luna) with `scripts/eval`.
+- [ ] W4.2 Finder evals per BP country sample; committed baseline; CI gates for the targets above.
+- [ ] W4.3 X2: move SQL behind Rust commands, remove `sql:allow-execute` from the webview.
+- [ ] W4.4 Installers tested on a weak Windows laptop, Linux, macOS.
+
+### Later
+
+- Latin America sources (Chile, Colombia, Brazil, Mexico, Argentina).
+- AI access for friends without their own key (invite code + per-person key, or shared key with limits).
+- Sales / monetization.
+
+## Open questions
+
+None blocking W0. The BP filter strategy is decided by the W0.2 test.
