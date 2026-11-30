@@ -6,7 +6,7 @@ import { getSetting, setSetting } from '@/store/settings';
 import { useTheme } from '@/app/theme';
 import { cn } from '@/lib/utils';
 import type { ProgrammeRow } from '@/core/contracts';
-import { useTracked } from '@/store/tracked';
+import { useTracked, programmeKeyOf } from '@/store/tracked';
 import { Button } from '@/ui/components/ui/button';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { ErrorNote } from '@/ui/components/ErrorNote';
@@ -421,7 +421,7 @@ export function FinderScreen() {
               aria-busy={!ranked && phase === 'searching'}
             >
               {rows.map((entry, index) => {
-                const key = `${entry.row.source}:${entry.row.sourceKey}`;
+                const key = programmeKeyOf(entry.row);
                 return (
                   <ResultRow
                     key={key}
