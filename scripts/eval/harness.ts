@@ -105,6 +105,9 @@ export async function runPersona(persona: Persona, options: EvalRunOptions): Pro
         break;
       }
       const turn = nextTurn(state, answer, question);
+      // The judge needs the message the reply answers, so the student line goes
+      // in before the reply is graded (the counselor line is appended after).
+      transcript.push(`Student: ${answer}`);
       const systemChars = counselorSystemPrompt(persona.profile, { studentAnswers: index + 1, notes }).length;
       const promptChars = systemChars + transcript.join('\n').length;
 
@@ -167,6 +170,17 @@ export async function runPersona(persona: Persona, options: EvalRunOptions): Pro
           }
         } catch (judgeFailure) {
           judgeError = message(judgeFailure);
+          // Grading that failed was still billed; charge what the judge reported.
+          const billed = (judgeFailure as { usage?: JudgeUsage | null } | null)?.usage ?? null;
+          if (billed) {
+            options.spend.add({
+              model: options.judge.model,
+              kind: 'judge',
+              promptTokens: billed.promptTokens,
+              completionTokens: billed.completionTokens,
+              costUsd: billed.costUsd,
+            });
+          }
         }
       }
 
@@ -188,7 +202,7 @@ export async function runPersona(persona: Persona, options: EvalRunOptions): Pro
         notesMs,
       });
       visible.push(outcome.visible);
-      transcript.push(`Student: ${answer}`, `Counselor: ${outcome.visible}`);
+      transcript.push(`Counselor: ${outcome.visible}`);
       if (outcome.appQuestion) transcript.push(`Counselor: ${outcome.appQuestion}`);
       process.stdout.write('.');
     }

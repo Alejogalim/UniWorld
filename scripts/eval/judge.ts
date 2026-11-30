@@ -38,8 +38,6 @@ export interface JudgeInput {
   reply: string;
   /** What this persona is testing (optional, from personas.ts). */
   focus?: string;
-  /** True for the reply that answers the career-ideas screen. */
-  careers?: boolean;
 }
 
 export function judgePrompt(input: JudgeInput): ChatMessage[] {
@@ -100,8 +98,9 @@ export interface JudgeTransport {
 
 export interface JudgeVerdict {
   score: JudgeScore;
+  /** Usage summed over every attempt, retries included. */
   usage: JudgeUsage | null;
-  /** Token budgets used per attempt, for the report. */
+  /** How many completion calls it took; 1 when the first attempt parsed. */
   attempts: number;
 }
 
@@ -126,7 +125,11 @@ function message(error: unknown): string {
 export async function judgeReply(transport: JudgeTransport, input: JudgeInput): Promise<JudgeVerdict> {
   let maxTokens = JUDGE_INITIAL_TOKENS;
   let lastError: string = 'no attempt made';
-  let usage: JudgeUsage | null = null;
+  let reportedUsage = false;
+  let promptTokens = 0;
+  let completionTokens = 0;
+  let totalTokens = 0;
+  let costUsd: number | null = null;
   const messages = judgePrompt(input);
   for (let attempt = 1; attempt <= JUDGE_ATTEMPTS; attempt++) {
     let completion: JudgeCompletion;
@@ -138,20 +141,36 @@ export async function judgeReply(transport: JudgeTransport, input: JudgeInput): 
       if (attempt < JUDGE_ATTEMPTS) maxTokens = Math.min(JUDGE_MAX_TOKENS, maxTokens * 2);
       continue;
     }
-    if (completion.usage) usage = completion.usage;
+    if (completion.usage) {
+      // Retries cost money too; the spend cap must see every attempt.
+      reportedUsage = true;
+      promptTokens += completion.usage.promptTokens;
+      completionTokens += completion.usage.completionTokens;
+      totalTokens += completion.usage.totalTokens;
+      if (completion.usage.costUsd !== null) costUsd = (costUsd ?? 0) + completion.usage.costUsd;
+    }
     const raw = completion.content;
     try {
       if (!raw.trim()) throw new Error('empty reply');
       const parsed: unknown = JSON.parse(stripFences(raw));
       const result = judgeSchema.safeParse(parsed);
-      if (result.success) return { score: result.data, usage, attempts: attempt };
+      if (result.success) {
+        const usage: JudgeUsage | null = reportedUsage ? { promptTokens, completionTokens, totalTokens, costUsd } : null;
+        return { score: result.data, usage, attempts: attempt };
+      }
       lastError = `schema: ${JSON.stringify(result.error.issues.slice(0, 3))}`;
     } catch (error) {
       lastError = message(error);
     }
     if (attempt < JUDGE_ATTEMPTS) maxTokens = Math.min(JUDGE_MAX_TOKENS, maxTokens * 2);
   }
-  throw new Error(`judge did not return valid JSON after ${JUDGE_ATTEMPTS} attempts (${lastError})`);
+  // The attempts were billed even though grading failed; carry their usage so
+  // the caller can still charge it to the spend cap.
+  const failure = new Error(`judge did not return valid JSON after ${JUDGE_ATTEMPTS} attempts (${lastError})`) as Error & {
+    usage: JudgeUsage | null;
+  };
+  failure.usage = reportedUsage ? { promptTokens, completionTokens, totalTokens, costUsd } : null;
+  throw failure;
 }
 
 interface OpenRouterJudgeOptions {

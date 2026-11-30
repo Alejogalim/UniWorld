@@ -23,7 +23,7 @@ import { renderMarkdown, summariseModels, type PersonaRun, type ReplyRun, type R
 import { estimateTokens, pricingFromCatalogue, SpendTracker } from './budget';
 import type { HttpClient } from '../../src/core/ports';
 import { keychainKeyFor, parseKeychainSearch } from './keys';
-import { judgeMean, judgePrompt, judgeReply, judgeSchema, OpenRouterJudge, type JudgeTransport, type JudgeScore } from './judge';
+import { judgeMean, judgePrompt, judgeReply, judgeSchema, OpenRouterJudge, type JudgeTransport, type JudgeScore, type JudgeUsage } from './judge';
 import { percentile, qualityScore, summarise } from './metrics';
 import {
   baselinePath,
@@ -314,7 +314,9 @@ describe('judge', () => {
     expect(verdict.score.grounded).toBe(4);
     expect(verdict.attempts).toBe(2);
     expect(budgets).toEqual([800, 1600]);
-    expect(verdict.usage?.costUsd).toBeCloseTo(0.0002, 6);
+    // Both attempts were billed, so the spend cap must see both.
+    expect(verdict.usage?.promptTokens).toBe(220);
+    expect(verdict.usage?.costUsd).toBeCloseTo(0.0003, 6);
   });
 
   it('retries a transport failure', async () => {
@@ -331,14 +333,21 @@ describe('judge', () => {
     expect(verdict.attempts).toBe(2);
   });
 
-  it('throws a clear error when every attempt is empty', async () => {
+  it('throws a clear error carrying the usage from every attempt', async () => {
     const transport: JudgeTransport = {
       model: 'judge/model',
-      complete: async () => ({ content: '', finishReason: null, usage: null }),
+      complete: async () => ({
+        content: '',
+        finishReason: null,
+        usage: { promptTokens: 100, completionTokens: 0, totalTokens: 100, costUsd: 0.0001 },
+      }),
     };
-    await expect(judgeReply(transport, { langName: 'English', transcript: '', reply: 'Why?' })).rejects.toThrow(
-      'judge did not return valid JSON',
+    const error = await judgeReply(transport, { langName: 'English', transcript: '', reply: 'Why?' }).then(
+      () => null,
+      (failure: unknown) => failure as Error & { usage: JudgeUsage | null },
     );
+    expect(error?.message).toContain('judge did not return valid JSON');
+    expect(error?.usage?.promptTokens).toBe(300);
   });
 });
 
@@ -637,9 +646,16 @@ describe('harness end to end (offline fake provider)', () => {
     notes: 'fine',
   };
 
+  /** Every request that fell through to the judge branch, for transcript assertions. */
+  const judgeRequests: { messages?: { role: string; content: string }[] }[] = [];
+
   const http: HttpClient = {
     fetch: async (_url, init) => {
-      const body = JSON.parse(init?.body ?? '{}') as { stream?: boolean; max_tokens?: number };
+      const body = JSON.parse(init?.body ?? '{}') as {
+        stream?: boolean;
+        max_tokens?: number;
+        messages?: { role: string; content: string }[];
+      };
       if (body.stream) {
         return {
           ok: true,
@@ -665,6 +681,7 @@ describe('harness end to end (offline fake provider)', () => {
           json: async () => ({ choices: [{ message: { content: JSON.stringify(notesPayload) }, finish_reason: 'stop' }] }),
         };
       }
+      judgeRequests.push(body);
       return {
         ok: true,
         status: 200,
@@ -698,6 +715,10 @@ describe('harness end to end (offline fake provider)', () => {
       expect(run.coverage.interests).toBe(true);
       expect(run.quality.judgedReplies).toBe(8);
       expect(run.quality.score).toBeGreaterThan(0);
+      // Each judge call must carry the student message the reply answers.
+      expect(judgeRequests).toHaveLength(8);
+      expect(judgeRequests[0]?.messages?.[1]?.content).toContain('Student: Mình hay xem video');
+      expect(judgeRequests[7]?.messages?.[1]?.content).toContain('Student: Tuần trước mình sửa cái quạt');
       expect(run.replies[0]?.judgeUsage?.costUsd).toBeCloseTo(0.0002, 6);
       const kinds = new Set(spend.lines.map((line) => line.kind));
       expect([...kinds].sort()).toEqual(['careers', 'chat', 'judge', 'notes']);

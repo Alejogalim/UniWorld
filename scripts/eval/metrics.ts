@@ -64,8 +64,3 @@ export function qualityScore(input: QualityInput): QualityResult {
     judgeRate,
   };
 }
-
-/** Round for display without inventing precision. */
-export function roundMs(value: number | null): number | null {
-  return value === null ? null : Math.round(value);
-}

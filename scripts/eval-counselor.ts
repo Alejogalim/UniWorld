@@ -230,17 +230,29 @@ async function main(): Promise<void> {
   console.log(`JSON: ${jsonFile}\nMarkdown: ${markdownFile}`);
 
   const snapshots = buildBaselines(report);
+  // A model that never produced a reply has no baseline: writing its empty
+  // snapshot (quality 0, null timings) would poison later --compare runs.
+  const modelsWithReplies = new Set(runs.filter((run) => run.replies.length > 0).map((run) => run.model));
   if (args.baseline) {
-    const ran = runs.some((run) => run.replies.length > 0);
-    if (!ran) {
+    if (modelsWithReplies.size === 0) {
       console.error('No reply completed, so no baseline was written.');
       process.exitCode = 1;
     } else {
-      for (const snapshot of snapshots) console.log(`Baseline: ${writeBaseline(snapshot)}`);
+      for (const snapshot of snapshots) {
+        if (!modelsWithReplies.has(snapshot.model)) {
+          console.error(`No reply completed for ${snapshot.model}, so its baseline was not written.`);
+          continue;
+        }
+        console.log(`Baseline: ${writeBaseline(snapshot)}`);
+      }
     }
   }
   if (args.compare) {
     for (const snapshot of snapshots) {
+      if (!modelsWithReplies.has(snapshot.model)) {
+        console.log(`\nNo replies for ${snapshot.model}; baseline comparison skipped.`);
+        continue;
+      }
       try {
         const before = readBaseline(snapshot.model);
         console.log(`\n${formatDeltas(snapshot.model, compareBaseline(before, snapshot))}`);
