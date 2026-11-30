@@ -1,0 +1,1592 @@
+{
+ "source": "bachelorsportal",
+ "note": "Discipline taxonomy extracted from the omnisearch web client (2026-11-30). ids are the API 'di' filter values.",
+ "parents": [
+  {
+   "id": "6",
+   "name": "Law"
+  },
+  {
+   "id": "7",
+   "name": "Engineering & Technology"
+  },
+  {
+   "id": "9",
+   "name": "Humanities"
+  },
+  {
+   "id": "10",
+   "name": "Medicine & Health"
+  },
+  {
+   "id": "11",
+   "name": "Natural Sciences & Mathematics"
+  },
+  {
+   "id": "12",
+   "name": "Applied Sciences & Professions"
+  },
+  {
+   "id": "13",
+   "name": "Social Sciences"
+  },
+  {
+   "id": "23",
+   "name": "Business & Management"
+  },
+  {
+   "id": "24",
+   "name": "Computer Science & IT"
+  },
+  {
+   "id": "54",
+   "name": "Agriculture & Forestry"
+  },
+  {
+   "id": "58",
+   "name": "Journalism & Media"
+  },
+  {
+   "id": "64",
+   "name": "Hospitality, Leisure & Sports"
+  },
+  {
+   "id": "117",
+   "name": "Environmental Studies & Earth Sciences"
+  },
+  {
+   "id": "258",
+   "name": "Arts, Design & Architecture"
+  },
+  {
+   "id": "289",
+   "name": "Education & Training"
+  }
+ ],
+ "disciplines": [
+  {
+   "id": "4",
+   "name": "Economics",
+   "parentId": "13"
+  },
+  {
+   "id": "8",
+   "name": "Education",
+   "parentId": "289"
+  },
+  {
+   "id": "20",
+   "name": "Architecture",
+   "parentId": "258"
+  },
+  {
+   "id": "25",
+   "name": "Project Management",
+   "parentId": "23"
+  },
+  {
+   "id": "26",
+   "name": "Industrial & Systems Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "28",
+   "name": "Environmental Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "29",
+   "name": "Civil Engineering & Construction",
+   "parentId": "7"
+  },
+  {
+   "id": "30",
+   "name": "Bio & Biomedical Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "31",
+   "name": "Biomedical Science",
+   "parentId": "10"
+  },
+  {
+   "id": "32",
+   "name": "Chemical Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "33",
+   "name": "Materials Science",
+   "parentId": "7"
+  },
+  {
+   "id": "34",
+   "name": "Electrical Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "37",
+   "name": "Aerospace Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "38",
+   "name": "Physics",
+   "parentId": "11"
+  },
+  {
+   "id": "39",
+   "name": "Mechanical Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "40",
+   "name": "Mathematics",
+   "parentId": "11"
+  },
+  {
+   "id": "45",
+   "name": "Business Administration",
+   "parentId": "23"
+  },
+  {
+   "id": "46",
+   "name": "Chemistry",
+   "parentId": "11"
+  },
+  {
+   "id": "47",
+   "name": "Earth Sciences",
+   "parentId": "117"
+  },
+  {
+   "id": "48",
+   "name": "European Law",
+   "parentId": "6"
+  },
+  {
+   "id": "49",
+   "name": "Patent & Intellectual Property Law",
+   "parentId": "6"
+  },
+  {
+   "id": "52",
+   "name": "Applied Mathematics",
+   "parentId": "11"
+  },
+  {
+   "id": "53",
+   "name": "Industrial Design",
+   "parentId": "258"
+  },
+  {
+   "id": "56",
+   "name": "Family & Consumer Science",
+   "parentId": "12"
+  },
+  {
+   "id": "59",
+   "name": "Library Science",
+   "parentId": "12"
+  },
+  {
+   "id": "60",
+   "name": "Military Science",
+   "parentId": "12"
+  },
+  {
+   "id": "62",
+   "name": "Social Work",
+   "parentId": "12"
+  },
+  {
+   "id": "63",
+   "name": "Design",
+   "parentId": "258"
+  },
+  {
+   "id": "67",
+   "name": "Area & Cultural Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "68",
+   "name": "Visual Arts",
+   "parentId": "258"
+  },
+  {
+   "id": "69",
+   "name": "Film Studies",
+   "parentId": "258"
+  },
+  {
+   "id": "70",
+   "name": "Archaeology",
+   "parentId": "13"
+  },
+  {
+   "id": "71",
+   "name": "Communication Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "72",
+   "name": "Anthropology",
+   "parentId": "13"
+  },
+  {
+   "id": "73",
+   "name": "Ethnic Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "74",
+   "name": "History",
+   "parentId": "9"
+  },
+  {
+   "id": "75",
+   "name": "Geography",
+   "parentId": "13"
+  },
+  {
+   "id": "76",
+   "name": "Gender & Sexuality Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "77",
+   "name": "Language Studies",
+   "parentId": "9"
+  },
+  {
+   "id": "78",
+   "name": "International Relations",
+   "parentId": "13"
+  },
+  {
+   "id": "79",
+   "name": "Psychology",
+   "parentId": "13"
+  },
+  {
+   "id": "80",
+   "name": "Sociology",
+   "parentId": "13"
+  },
+  {
+   "id": "81",
+   "name": "Biology",
+   "parentId": "11"
+  },
+  {
+   "id": "82",
+   "name": "Astronomy & Space Sciences",
+   "parentId": "11"
+  },
+  {
+   "id": "83",
+   "name": "Electronics & Embedded Technology",
+   "parentId": "7"
+  },
+  {
+   "id": "84",
+   "name": "Philosophy",
+   "parentId": "9"
+  },
+  {
+   "id": "85",
+   "name": "International Law",
+   "parentId": "6"
+  },
+  {
+   "id": "86",
+   "name": "Entrepreneurship",
+   "parentId": "23"
+  },
+  {
+   "id": "87",
+   "name": "Finance",
+   "parentId": "23"
+  },
+  {
+   "id": "88",
+   "name": "Marketing",
+   "parentId": "23"
+  },
+  {
+   "id": "89",
+   "name": "Management Studies",
+   "parentId": "23"
+  },
+  {
+   "id": "90",
+   "name": "Public Health",
+   "parentId": "10"
+  },
+  {
+   "id": "92",
+   "name": "Medicine",
+   "parentId": "10"
+  },
+  {
+   "id": "93",
+   "name": "Accounting",
+   "parentId": "23"
+  },
+  {
+   "id": "94",
+   "name": "Energy Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "97",
+   "name": "Special Education",
+   "parentId": "289"
+  },
+  {
+   "id": "98",
+   "name": "Educational Research",
+   "parentId": "289"
+  },
+  {
+   "id": "99",
+   "name": "Theology and Religious Studies",
+   "parentId": "9"
+  },
+  {
+   "id": "100",
+   "name": "Dentistry",
+   "parentId": "10"
+  },
+  {
+   "id": "101",
+   "name": "Public Administration",
+   "parentId": "23"
+  },
+  {
+   "id": "102",
+   "name": "International Development",
+   "parentId": "13"
+  },
+  {
+   "id": "103",
+   "name": "Organisational Behaviour",
+   "parentId": "13"
+  },
+  {
+   "id": "104",
+   "name": "Music",
+   "parentId": "258"
+  },
+  {
+   "id": "105",
+   "name": "Physiotherapy",
+   "parentId": "10"
+  },
+  {
+   "id": "106",
+   "name": "Pharmacy",
+   "parentId": "10"
+  },
+  {
+   "id": "107",
+   "name": "Veterinary Medicine",
+   "parentId": "10"
+  },
+  {
+   "id": "108",
+   "name": "Information Technology (IT)",
+   "parentId": "24"
+  },
+  {
+   "id": "109",
+   "name": "Criminal Law",
+   "parentId": "6"
+  },
+  {
+   "id": "110",
+   "name": "Econometrics",
+   "parentId": "13"
+  },
+  {
+   "id": "111",
+   "name": "Human Resource Management",
+   "parentId": "23"
+  },
+  {
+   "id": "112",
+   "name": "Forensic Science",
+   "parentId": "12"
+  },
+  {
+   "id": "113",
+   "name": "Nursing",
+   "parentId": "10"
+  },
+  {
+   "id": "114",
+   "name": "Civil & Private Law",
+   "parentId": "6"
+  },
+  {
+   "id": "115",
+   "name": "Public Law",
+   "parentId": "6"
+  },
+  {
+   "id": "118",
+   "name": "Biotechnology",
+   "parentId": "11"
+  },
+  {
+   "id": "119",
+   "name": "Toxicology",
+   "parentId": "117"
+  },
+  {
+   "id": "122",
+   "name": "Soil Science",
+   "parentId": "117"
+  },
+  {
+   "id": "123",
+   "name": "Geology",
+   "parentId": "117"
+  },
+  {
+   "id": "124",
+   "name": "Hydrology & Water Management",
+   "parentId": "117"
+  },
+  {
+   "id": "125",
+   "name": "Climate Studies & Meteorology",
+   "parentId": "117"
+  },
+  {
+   "id": "126",
+   "name": "Biodiversity & Conservation",
+   "parentId": "117"
+  },
+  {
+   "id": "127",
+   "name": "Sustainable Development",
+   "parentId": "117"
+  },
+  {
+   "id": "128",
+   "name": "Environmental Economics & Policy",
+   "parentId": "117"
+  },
+  {
+   "id": "130",
+   "name": "Geographical Information Systems (GIS)",
+   "parentId": "24"
+  },
+  {
+   "id": "131",
+   "name": "Nutrition & Dietetics",
+   "parentId": "10"
+  },
+  {
+   "id": "132",
+   "name": "Fashion, Textiles and Luxury Goods",
+   "parentId": "12"
+  },
+  {
+   "id": "133",
+   "name": "Supply Chain Management & Logistics",
+   "parentId": "23"
+  },
+  {
+   "id": "134",
+   "name": "Sports Management",
+   "parentId": "64"
+  },
+  {
+   "id": "219",
+   "name": "Business Law",
+   "parentId": "6"
+  },
+  {
+   "id": "220",
+   "name": "Legal Studies",
+   "parentId": "6"
+  },
+  {
+   "id": "221",
+   "name": "Master of Laws (LLM)",
+   "parentId": "6"
+  },
+  {
+   "id": "222",
+   "name": "Natural Sciences",
+   "parentId": "11"
+  },
+  {
+   "id": "223",
+   "name": "Financial Mathematics",
+   "parentId": "11"
+  },
+  {
+   "id": "224",
+   "name": "Microbiology",
+   "parentId": "11"
+  },
+  {
+   "id": "225",
+   "name": "Molecular Sciences",
+   "parentId": "11"
+  },
+  {
+   "id": "226",
+   "name": "Neuroscience",
+   "parentId": "11"
+  },
+  {
+   "id": "227",
+   "name": "Statistics",
+   "parentId": "11"
+  },
+  {
+   "id": "228",
+   "name": "Complementary & Alternative Medicine",
+   "parentId": "10"
+  },
+  {
+   "id": "229",
+   "name": "Healthcare Administration",
+   "parentId": "10"
+  },
+  {
+   "id": "230",
+   "name": "Health Sciences",
+   "parentId": "10"
+  },
+  {
+   "id": "231",
+   "name": "Midwifery",
+   "parentId": "10"
+  },
+  {
+   "id": "232",
+   "name": "Agribusiness",
+   "parentId": "23"
+  },
+  {
+   "id": "233",
+   "name": "Auditing",
+   "parentId": "23"
+  },
+  {
+   "id": "234",
+   "name": "Business Intelligence",
+   "parentId": "23"
+  },
+  {
+   "id": "235",
+   "name": "Commerce",
+   "parentId": "23"
+  },
+  {
+   "id": "236",
+   "name": "Corporate Communication",
+   "parentId": "23"
+  },
+  {
+   "id": "237",
+   "name": "Corporate Social Responsibility",
+   "parentId": "23"
+  },
+  {
+   "id": "238",
+   "name": "Executive MBA",
+   "parentId": "23"
+  },
+  {
+   "id": "239",
+   "name": "Forensic Accounting",
+   "parentId": "23"
+  },
+  {
+   "id": "240",
+   "name": "Innovation Management",
+   "parentId": "23"
+  },
+  {
+   "id": "241",
+   "name": "International Business",
+   "parentId": "23"
+  },
+  {
+   "id": "242",
+   "name": "Master in Business Administration (MBA)",
+   "parentId": "23"
+  },
+  {
+   "id": "243",
+   "name": "Master in Management (MIM)",
+   "parentId": "23"
+  },
+  {
+   "id": "244",
+   "name": "Retail Management",
+   "parentId": "23"
+  },
+  {
+   "id": "245",
+   "name": "Risk Management",
+   "parentId": "23"
+  },
+  {
+   "id": "246",
+   "name": "Strategic Management",
+   "parentId": "23"
+  },
+  {
+   "id": "247",
+   "name": "Taxation",
+   "parentId": "23"
+  },
+  {
+   "id": "248",
+   "name": "Engineering Management",
+   "parentId": "23"
+  },
+  {
+   "id": "249",
+   "name": "Transport Management",
+   "parentId": "23"
+  },
+  {
+   "id": "250",
+   "name": "Automotive Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "251",
+   "name": "General Engineering & Technology",
+   "parentId": "7"
+  },
+  {
+   "id": "252",
+   "name": "Marine Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "253",
+   "name": "Mechatronics",
+   "parentId": "7"
+  },
+  {
+   "id": "254",
+   "name": "Mining, Oil & Gas",
+   "parentId": "7"
+  },
+  {
+   "id": "255",
+   "name": "Robotics",
+   "parentId": "7"
+  },
+  {
+   "id": "256",
+   "name": "Sustainable Energy",
+   "parentId": "7"
+  },
+  {
+   "id": "257",
+   "name": "Transportation Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "259",
+   "name": "Art History",
+   "parentId": "258"
+  },
+  {
+   "id": "260",
+   "name": "Fashion Design",
+   "parentId": "258"
+  },
+  {
+   "id": "261",
+   "name": "Graphic Design",
+   "parentId": "258"
+  },
+  {
+   "id": "262",
+   "name": "Interior Design",
+   "parentId": "258"
+  },
+  {
+   "id": "263",
+   "name": "Landscape Architecture",
+   "parentId": "258"
+  },
+  {
+   "id": "264",
+   "name": "Musicology",
+   "parentId": "258"
+  },
+  {
+   "id": "265",
+   "name": "User Experience Design",
+   "parentId": "24"
+  },
+  {
+   "id": "266",
+   "name": "Ancient History",
+   "parentId": "9"
+  },
+  {
+   "id": "267",
+   "name": "Christian Studies",
+   "parentId": "9"
+  },
+  {
+   "id": "268",
+   "name": "Creative Writing",
+   "parentId": "9"
+  },
+  {
+   "id": "269",
+   "name": "General Studies",
+   "parentId": "9"
+  },
+  {
+   "id": "270",
+   "name": "Islamic Studies",
+   "parentId": "9"
+  },
+  {
+   "id": "271",
+   "name": "Liberal Arts",
+   "parentId": "9"
+  },
+  {
+   "id": "272",
+   "name": "Literature",
+   "parentId": "9"
+  },
+  {
+   "id": "273",
+   "name": "Modern History",
+   "parentId": "9"
+  },
+  {
+   "id": "274",
+   "name": "American and Australasian studies",
+   "parentId": "13"
+  },
+  {
+   "id": "275",
+   "name": "Cognitive Science",
+   "parentId": "13"
+  },
+  {
+   "id": "276",
+   "name": "Criminology",
+   "parentId": "13"
+  },
+  {
+   "id": "277",
+   "name": "European Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "278",
+   "name": "Public Policy",
+   "parentId": "13"
+  },
+  {
+   "id": "279",
+   "name": "Business Information Systems",
+   "parentId": "24"
+  },
+  {
+   "id": "280",
+   "name": "Game Design",
+   "parentId": "24"
+  },
+  {
+   "id": "281",
+   "name": "Computer Sciences",
+   "parentId": "24"
+  },
+  {
+   "id": "282",
+   "name": "Data Science & Big Data",
+   "parentId": "24"
+  },
+  {
+   "id": "283",
+   "name": "Health Informatics",
+   "parentId": "24"
+  },
+  {
+   "id": "284",
+   "name": "Human Computer Interaction",
+   "parentId": "24"
+  },
+  {
+   "id": "286",
+   "name": "Web Technologies & Cloud Computing",
+   "parentId": "24"
+  },
+  {
+   "id": "287",
+   "name": "Environmental Management",
+   "parentId": "117"
+  },
+  {
+   "id": "288",
+   "name": "Natural Resource Management",
+   "parentId": "117"
+  },
+  {
+   "id": "290",
+   "name": "Adult Education",
+   "parentId": "289"
+  },
+  {
+   "id": "291",
+   "name": "Coaching",
+   "parentId": "289"
+  },
+  {
+   "id": "292",
+   "name": "School Counselling",
+   "parentId": "289"
+  },
+  {
+   "id": "293",
+   "name": "Educational Psychology",
+   "parentId": "289"
+  },
+  {
+   "id": "295",
+   "name": "Teaching",
+   "parentId": "289"
+  },
+  {
+   "id": "297",
+   "name": "Emergency & Disaster Management",
+   "parentId": "12"
+  },
+  {
+   "id": "298",
+   "name": "Food Science",
+   "parentId": "12"
+  },
+  {
+   "id": "299",
+   "name": "Museum Studies",
+   "parentId": "12"
+  },
+  {
+   "id": "300",
+   "name": "Agriculture",
+   "parentId": "54"
+  },
+  {
+   "id": "301",
+   "name": "Animal Science",
+   "parentId": "54"
+  },
+  {
+   "id": "302",
+   "name": "Marine Science",
+   "parentId": "54"
+  },
+  {
+   "id": "303",
+   "name": "Forestry",
+   "parentId": "54"
+  },
+  {
+   "id": "304",
+   "name": "Horticulture and Crop Science",
+   "parentId": "54"
+  },
+  {
+   "id": "305",
+   "name": "Botany",
+   "parentId": "11"
+  },
+  {
+   "id": "306",
+   "name": "Journalism",
+   "parentId": "58"
+  },
+  {
+   "id": "307",
+   "name": "Media Management",
+   "parentId": "58"
+  },
+  {
+   "id": "308",
+   "name": "Media Studies & Mass Media",
+   "parentId": "58"
+  },
+  {
+   "id": "309",
+   "name": "Public Relations",
+   "parentId": "58"
+  },
+  {
+   "id": "310",
+   "name": "Translation & Interpreting",
+   "parentId": "58"
+  },
+  {
+   "id": "311",
+   "name": "Hospitality Management",
+   "parentId": "64"
+  },
+  {
+   "id": "312",
+   "name": "Culinary Arts",
+   "parentId": "64"
+  },
+  {
+   "id": "313",
+   "name": "Event Management",
+   "parentId": "64"
+  },
+  {
+   "id": "314",
+   "name": "Ecology",
+   "parentId": "117"
+  },
+  {
+   "id": "315",
+   "name": "Environmental Sciences",
+   "parentId": "117"
+  },
+  {
+   "id": "316",
+   "name": "Political Science",
+   "parentId": "13"
+  },
+  {
+   "id": "317",
+   "name": "Sport and Exercise Science",
+   "parentId": "64"
+  },
+  {
+   "id": "318",
+   "name": "Drama",
+   "parentId": "258"
+  },
+  {
+   "id": "319",
+   "name": "Tourism & Leisure",
+   "parentId": "64"
+  },
+  {
+   "id": "320",
+   "name": "Terrorism & Security",
+   "parentId": "13"
+  },
+  {
+   "id": "321",
+   "name": "Real Estate & Property Management",
+   "parentId": "12"
+  },
+  {
+   "id": "322",
+   "name": "Digital Media",
+   "parentId": "23"
+  },
+  {
+   "id": "323",
+   "name": "Cyber Security",
+   "parentId": "24"
+  },
+  {
+   "id": "324",
+   "name": "Digital Marketing",
+   "parentId": "23"
+  },
+  {
+   "id": "325",
+   "name": "Actuarial Science",
+   "parentId": "23"
+  },
+  {
+   "id": "326",
+   "name": "Bioinformatics & Biostatistics",
+   "parentId": "11"
+  },
+  {
+   "id": "327",
+   "name": "Biochemistry",
+   "parentId": "11"
+  },
+  {
+   "id": "328",
+   "name": "Urban Planning",
+   "parentId": "258"
+  },
+  {
+   "id": "329",
+   "name": "Software Engineering",
+   "parentId": "24"
+  },
+  {
+   "id": "330",
+   "name": "Artificial Intelligence",
+   "parentId": "24"
+  },
+  {
+   "id": "331",
+   "name": "Machine Learning",
+   "parentId": "24"
+  },
+  {
+   "id": "332",
+   "name": "Linguistics",
+   "parentId": "9"
+  },
+  {
+   "id": "333",
+   "name": "Early Childhood Education",
+   "parentId": "289"
+  },
+  {
+   "id": "334",
+   "name": "Genetics",
+   "parentId": "11"
+  },
+  {
+   "id": "335",
+   "name": "Clinical Psychology",
+   "parentId": "10"
+  },
+  {
+   "id": "339",
+   "name": "Counselling Psychology",
+   "parentId": "13"
+  },
+  {
+   "id": "340",
+   "name": "Communications Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "341",
+   "name": "Criminal Justice",
+   "parentId": "6"
+  },
+  {
+   "id": "342",
+   "name": "Construction Management",
+   "parentId": "23"
+  },
+  {
+   "id": "343",
+   "name": "Kinesiology",
+   "parentId": "10"
+  },
+  {
+   "id": "344",
+   "name": "Speech Pathology",
+   "parentId": "10"
+  },
+  {
+   "id": "345",
+   "name": "STEM Education",
+   "parentId": "289"
+  },
+  {
+   "id": "346",
+   "name": "Medical Imaging",
+   "parentId": "10"
+  },
+  {
+   "id": "347",
+   "name": "Childhood Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "348",
+   "name": "Primary Education",
+   "parentId": "289"
+  },
+  {
+   "id": "349",
+   "name": "Educational Leadership",
+   "parentId": "289"
+  },
+  {
+   "id": "350",
+   "name": "Sound Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "351",
+   "name": "Occupational Health and Safety",
+   "parentId": "10"
+  },
+  {
+   "id": "352",
+   "name": "Management of Creative Industries",
+   "parentId": "23"
+  },
+  {
+   "id": "353",
+   "name": "IT Management",
+   "parentId": "23"
+  },
+  {
+   "id": "354",
+   "name": "Pharmacology",
+   "parentId": "11"
+  },
+  {
+   "id": "355",
+   "name": "Instructional Design",
+   "parentId": "289"
+  },
+  {
+   "id": "356",
+   "name": "Operations and Quality Management",
+   "parentId": "23"
+  },
+  {
+   "id": "357",
+   "name": "Nanoscience and Nanotechnology",
+   "parentId": "11"
+  },
+  {
+   "id": "358",
+   "name": "Teaching English as a Foreign Language",
+   "parentId": "289"
+  },
+  {
+   "id": "359",
+   "name": "Secondary Education",
+   "parentId": "289"
+  },
+  {
+   "id": "360",
+   "name": "Art Education",
+   "parentId": "289"
+  },
+  {
+   "id": "361",
+   "name": "Gerontology",
+   "parentId": "10"
+  },
+  {
+   "id": "362",
+   "name": "Banking",
+   "parentId": "23"
+  },
+  {
+   "id": "363",
+   "name": "Higher Education",
+   "parentId": "289"
+  },
+  {
+   "id": "364",
+   "name": "Community Development",
+   "parentId": "13"
+  },
+  {
+   "id": "365",
+   "name": "ESL",
+   "parentId": "9"
+  },
+  {
+   "id": "366",
+   "name": "Leadership",
+   "parentId": "23"
+  },
+  {
+   "id": "367",
+   "name": "Nuclear Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "368",
+   "name": "Epidemiology",
+   "parentId": "10"
+  },
+  {
+   "id": "369",
+   "name": "Physiology",
+   "parentId": "10"
+  },
+  {
+   "id": "370",
+   "name": "Literacy Education",
+   "parentId": "289"
+  },
+  {
+   "id": "371",
+   "name": "Health Education",
+   "parentId": "289"
+  },
+  {
+   "id": "372",
+   "name": "Immunology",
+   "parentId": "10"
+  },
+  {
+   "id": "373",
+   "name": "Marketing Management",
+   "parentId": "23"
+  },
+  {
+   "id": "374",
+   "name": "Music Composition",
+   "parentId": "258"
+  },
+  {
+   "id": "375",
+   "name": "Music Performance",
+   "parentId": "258"
+  },
+  {
+   "id": "376",
+   "name": "Fine Arts",
+   "parentId": "258"
+  },
+  {
+   "id": "377",
+   "name": "Information Systems",
+   "parentId": "24"
+  },
+  {
+   "id": "378",
+   "name": "Optometry",
+   "parentId": "10"
+  },
+  {
+   "id": "379",
+   "name": "Social Policy",
+   "parentId": "13"
+  },
+  {
+   "id": "380",
+   "name": "Financial Technology",
+   "parentId": "23"
+  },
+  {
+   "id": "381",
+   "name": "Italian studies",
+   "parentId": "13"
+  },
+  {
+   "id": "382",
+   "name": "Fashion Management",
+   "parentId": "23"
+  },
+  {
+   "id": "383",
+   "name": "Occupational Therapy",
+   "parentId": "10"
+  },
+  {
+   "id": "384",
+   "name": "Pathology",
+   "parentId": "10"
+  },
+  {
+   "id": "385",
+   "name": "Forensic Psychology",
+   "parentId": "13"
+  },
+  {
+   "id": "386",
+   "name": "Asian Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "387",
+   "name": "Developmental Psychology",
+   "parentId": "13"
+  },
+  {
+   "id": "388",
+   "name": "Social Psychology",
+   "parentId": "13"
+  },
+  {
+   "id": "389",
+   "name": "Food Technology",
+   "parentId": "54"
+  },
+  {
+   "id": "390",
+   "name": "Slavic Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "391",
+   "name": "Diplomacy",
+   "parentId": "13"
+  },
+  {
+   "id": "392",
+   "name": "Art Therapy",
+   "parentId": "13"
+  },
+  {
+   "id": "393",
+   "name": "African Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "394",
+   "name": "Middle Eastern Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "395",
+   "name": "Publishing",
+   "parentId": "58"
+  },
+  {
+   "id": "396",
+   "name": "Financial Management",
+   "parentId": "23"
+  },
+  {
+   "id": "397",
+   "name": "Production and Manufacturing Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "398",
+   "name": "Anatomy",
+   "parentId": "11"
+  },
+  {
+   "id": "399",
+   "name": "Structural Engineering",
+   "parentId": "7"
+  },
+  {
+   "id": "400",
+   "name": "French Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "401",
+   "name": "German and Scandinavian Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "402",
+   "name": "Advertising",
+   "parentId": "23"
+  },
+  {
+   "id": "403",
+   "name": "Computational Mathematics",
+   "parentId": "11"
+  },
+  {
+   "id": "404",
+   "name": "Zoology",
+   "parentId": "11"
+  },
+  {
+   "id": "405",
+   "name": "Operations Research",
+   "parentId": "11"
+  },
+  {
+   "id": "406",
+   "name": "Insurance",
+   "parentId": "23"
+  },
+  {
+   "id": "407",
+   "name": "Prosthetics and Orthotics",
+   "parentId": "10"
+  },
+  {
+   "id": "408",
+   "name": "Oceanography",
+   "parentId": "11"
+  },
+  {
+   "id": "409",
+   "name": "Aviation Studies",
+   "parentId": "12"
+  },
+  {
+   "id": "410",
+   "name": "Iberian Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "411",
+   "name": "Ceramics and Sculpture",
+   "parentId": "258"
+  },
+  {
+   "id": "412",
+   "name": "British Studies",
+   "parentId": "13"
+  },
+  {
+   "id": "413",
+   "name": "Painting & Drawing",
+   "parentId": "258"
+  },
+  {
+   "id": "414",
+   "name": "Art and Craft",
+   "parentId": "258"
+  },
+  {
+   "id": "415",
+   "name": "Classics",
+   "parentId": "9"
+  },
+  {
+   "id": "416",
+   "name": "Investment",
+   "parentId": "23"
+  },
+  {
+   "id": "417",
+   "name": "Dance",
+   "parentId": "258"
+  },
+  {
+   "id": "418",
+   "name": "Animation",
+   "parentId": "24"
+  },
+  {
+   "id": "419",
+   "name": "Photography",
+   "parentId": "258"
+  },
+  {
+   "id": "420",
+   "name": "Ethics",
+   "parentId": "9"
+  },
+  {
+   "id": "421",
+   "name": "Data Analytics",
+   "parentId": "24"
+  }
+ ],
+ "aliases": {
+  "computer science": "24",
+  "computer sciences": "281",
+  "cs": "24",
+  "it": "24",
+  "information technology": "24",
+  "software engineering": "281",
+  "software": "24",
+  "programming": "24",
+  "data science": "282",
+  "artificial intelligence": "281",
+  "ai": "281",
+  "machine learning": "281",
+  "cyber security": "24",
+  "cybersecurity": "24",
+  "business": "23",
+  "business administration": "23",
+  "management": "23",
+  "economics": "4",
+  "finance": "4",
+  "accounting": "4",
+  "engineering": "7",
+  "mechanical engineering": "7",
+  "electrical engineering": "7",
+  "civil engineering": "29",
+  "medicine": "10",
+  "health": "10",
+  "nursing": "10",
+  "law": "6",
+  "psychology": "13",
+  "biology": "11",
+  "chemistry": "11",
+  "physics": "11",
+  "mathematics": "11",
+  "math": "11",
+  "architecture": "20",
+  "design": "258",
+  "art": "258",
+  "arts": "258",
+  "media": "58",
+  "journalism": "58",
+  "education": "289",
+  "teaching": "295",
+  "environment": "117",
+  "environmental science": "117",
+  "agriculture": "54",
+  "hospitality": "64",
+  "tourism": "64",
+  "sports": "64",
+  "social sciences": "13",
+  "political science": "13",
+  "international relations": "13",
+  "sociology": "13",
+  "history": "9",
+  "philosophy": "9",
+  "literature": "272",
+  "languages": "9",
+  "music": "258",
+  "film": "258",
+  "animation": "418",
+  "photography": "419",
+  "fashion": "258",
+  "marketing": "23",
+  "entrepreneurship": "23",
+  "supply chain": "23",
+  "logistics": "23",
+  "project management": "25",
+  "human resources": "23",
+  "public health": "10",
+  "pharmacy": "10",
+  "dentistry": "10",
+  "veterinary": "54",
+  "biotechnology": "10",
+  "biomedical": "31",
+  "neuroscience": "10",
+  "geology": "11",
+  "geography": "117",
+  "statistics": "11",
+  "actuarial science": "11",
+  "robotics": "7",
+  "mechatronics": "7",
+  "aerospace engineering": "7",
+  "chemical engineering": "32",
+  "industrial engineering": "26",
+  "materials science": "7",
+  "nanotechnology": "11",
+  "energy": "7",
+  "renewable energy": "7",
+  "sustainability": "117",
+  "urban planning": "20",
+  "interior design": "258",
+  "graphic design": "258",
+  "game design": "280",
+  "ux": "284",
+  "hci": "284",
+  "web development": "286",
+  "cloud computing": "286",
+  "networking": "24",
+  "database": "24",
+  "information systems": "279",
+  "business information systems": "279",
+  "health informatics": "283",
+  "cognitive science": "275",
+  "criminology": "276",
+  "liberal arts": "271",
+  "european studies": "277",
+  "public policy": "278",
+  "international business": "23"
+ }
+}

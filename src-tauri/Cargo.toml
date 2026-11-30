@@ -28,6 +28,9 @@ keyring = "4.2.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"
+# Shared outbound HTTP for the source adapters and, later, AI streaming. rustls avoids a system
+# OpenSSL dependency; gzip/brotli keep listing payloads small.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "gzip", "brotli"] }
 # Used by `webview_fetch`: request pacing and the per-eval callback timeout. Tauri already
 # pulls tokio in, so this adds no new compile unit.
 tokio = { version = "1", features = ["time", "sync"] }

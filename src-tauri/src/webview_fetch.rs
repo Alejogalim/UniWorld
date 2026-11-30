@@ -18,12 +18,12 @@
 //!
 //! Requests are serialised (one hidden window) and rate limited to one navigation per host per 2 s.
 
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Url, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, State, Url, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry};
 use tokio::sync::{oneshot, Mutex as AsyncMutex};
 
 /// Label of the single, reusable hidden window.
@@ -33,23 +33,24 @@ pub const WINDOW_LABEL: &str = "webfetch";
 pub const HOST_MIN_GAP: Duration = Duration::from_millis(2_000);
 /// How long a page may spend loading / behind a challenge before the script gives up.
 const DEFAULT_READY_TIMEOUT_MS: u64 = 30_000;
-/// Hard ceiling for one fetch, including navigation and extraction.
+/// Hard ceiling for a spike run, including navigation and extraction. Debug builds only.
+#[cfg(debug_assertions)]
 const DEFAULT_HARD_TIMEOUT_S: u64 = 60;
 
-/// Dev knobs so a spike run can be shortened without recompiling.
+/// Dev knobs so a spike run can be shortened without recompiling. Debug builds only.
+#[cfg(debug_assertions)]
 fn env_u64(key: &str, fallback: u64) -> u64 {
     std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(fallback)
 }
 
-fn ready_timeout_ms() -> u64 {
-    env_u64("UNIWORLD_SPIKE_READY_MS", DEFAULT_READY_TIMEOUT_MS)
-}
-
+#[cfg(debug_assertions)]
 fn hard_timeout() -> Duration {
     Duration::from_secs(env_u64("UNIWORLD_SPIKE_HARD_S", DEFAULT_HARD_TIMEOUT_S))
 }
 /// Poll interval while waiting for the page.
 const POLL: Duration = Duration::from_millis(400);
+/// Bound on cancels that arrive before their request is registered; see `HiddenBrowser::cancel`.
+const MAX_EARLY_CANCELS: usize = 256;
 /// A single `eval_with_callback` that does not answer within this window is considered lost
 /// (the document was replaced by a navigation while the script was in flight).
 const EVAL_TIMEOUT: Duration = Duration::from_secs(3);
@@ -258,12 +259,15 @@ const VALUE_JS: &str = r#"
 
 /// Dev knob: create the fetch window mapped (but far offscreen) so the page gets a real layout
 /// and IntersectionObserver fires. `UNIWORLD_SPIKE_VISIBLE=1`.
+#[cfg(debug_assertions)]
 fn want_visible() -> bool {
     std::env::var("UNIWORLD_SPIKE_VISIBLE").map(|v| v == "1").unwrap_or(false)
 }
 
+/// Poll logging exists only in debug builds; a release binary never reads this env var.
 fn verbose() -> bool {
-    std::env::var("UNIWORLD_SPIKE_VERBOSE").map(|v| v == "1").unwrap_or(false)
+    cfg!(debug_assertions)
+        && std::env::var("UNIWORLD_SPIKE_VERBOSE").map(|v| v == "1").unwrap_or(false)
 }
 
 fn boot_js(id: u64, extract: &str, ready_ms: u64, expected_url: &str) -> String {
@@ -284,6 +288,7 @@ pub struct FetchOutcome {
     /// Milliseconds spent inside `fetch` (navigation + waiting + extraction + rate limit).
     pub total_ms: u64,
     pub timed_out: bool,
+    pub cancelled: bool,
     pub error: Option<String>,
     pub value: Option<serde_json::Value>,
     pub page: Option<serde_json::Value>,
@@ -319,6 +324,9 @@ struct Probe {
 pub struct HiddenBrowser {
     window: AsyncMutex<Option<WebviewWindow<Wry>>>,
     last_hit: Mutex<HashMap<String, Instant>>,
+    cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Cancels that arrived while their `invoke` was still in flight; consumed by `begin`.
+    early_cancels: Mutex<HashSet<String>>,
     next_id: AtomicU64,
 }
 
@@ -327,6 +335,8 @@ impl Default for HiddenBrowser {
         Self {
             window: AsyncMutex::new(None),
             last_hit: Mutex::new(HashMap::new()),
+            cancels: Mutex::new(HashMap::new()),
+            early_cancels: Mutex::new(HashSet::new()),
             // Seed from the pid so request ids (and the sessionStorage markers that survive a
             // navigation inside the page) never collide with a previous process run.
             next_id: AtomicU64::new(std::process::id() as u64 * 1_000_000),
@@ -335,7 +345,56 @@ impl Default for HiddenBrowser {
 }
 
 impl HiddenBrowser {
-    /// Navigates `url` in the hidden window (unless it is already there) and runs `extract`.
+    /// Registers the cancellation flag for `request_id` before the request starts, so a cancel
+    /// that arrives while the request is queued for the shared window still works.
+    pub fn begin(&self, request_id: &str) -> Arc<AtomicBool> {
+        // A cancel that beat the IPC message here starts the request already cancelled.
+        let cancelled_early = match self.early_cancels.lock() {
+            Ok(mut early) => early.remove(request_id),
+            Err(_) => false,
+        };
+        let flag = Arc::new(AtomicBool::new(cancelled_early));
+        if let Ok(mut cancels) = self.cancels.lock() {
+            cancels.insert(request_id.to_string(), flag.clone());
+        }
+        flag
+    }
+
+    pub fn cancel(&self, request_id: &str) -> bool {
+        let flagged = match self.cancels.lock() {
+            Ok(cancels) => match cancels.get(request_id) {
+                Some(flag) => {
+                    flag.store(true, Ordering::Relaxed);
+                    true
+                }
+                None => false,
+            },
+            Err(_) => false,
+        };
+        if flagged {
+            return true;
+        }
+        // Nothing registered yet: remember it so the request stops the moment it starts.
+        match self.early_cancels.lock() {
+            Ok(mut early) => {
+                if early.len() >= MAX_EARLY_CANCELS {
+                    early.clear();
+                }
+                early.insert(request_id.to_string());
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    pub fn end(&self, request_id: &str) {
+        if let Ok(mut cancels) = self.cancels.lock() {
+            cancels.remove(request_id);
+        }
+    }
+
+    /// Spike-only convenience wrapper: hidden window, one minute ceiling, no cancellation.
+    #[cfg(debug_assertions)]
     pub async fn fetch(
         &self,
         app: &AppHandle<Wry>,
@@ -343,11 +402,51 @@ impl HiddenBrowser {
         extract: &str,
         force_navigate: bool,
     ) -> FetchOutcome {
+        self.fetch_with(
+            app,
+            url,
+            extract,
+            force_navigate,
+            hard_timeout(),
+            want_visible(),
+            Arc::new(AtomicBool::new(false)),
+        )
+        .await
+    }
+
+    /// Navigates `url` in the hidden window (unless it is already there) and runs `extract`.
+    ///
+    /// `timeout` is the hard ceiling for the whole call, including navigation and extraction; it
+    /// also caps how long the page may spend loading. `cancel` makes the call return promptly and
+    /// frees the window (the next request creates a fresh one).
+    pub async fn fetch_with(
+        &self,
+        app: &AppHandle<Wry>,
+        url: &str,
+        extract: &str,
+        force_navigate: bool,
+        timeout: Duration,
+        visible: bool,
+        cancel: Arc<AtomicBool>,
+    ) -> FetchOutcome {
         let started = Instant::now();
         let mut out = FetchOutcome { url: url.to_string(), ..Default::default() };
+        let timeout_ms = timeout.as_millis().min(u64::MAX as u128) as u64;
+
+        if cancel.load(Ordering::Relaxed) {
+            out.cancelled = true;
+            out.error = Some("cancelled".to_string());
+            return out;
+        }
 
         // One request at a time: a single hidden window is shared by every caller.
         let mut slot = self.window.lock().await;
+        if cancel.load(Ordering::Relaxed) {
+            out.cancelled = true;
+            out.error = Some("cancelled".to_string());
+            out.total_ms = started.elapsed().as_millis() as u64;
+            return out;
+        }
 
         let parsed = match Url::parse(url) {
             Ok(u) => u,
@@ -362,18 +461,20 @@ impl HiddenBrowser {
         if let Some(host) = parsed.host_str() {
             let host = host.to_string();
             let wait = {
-                let last = self.last_hit.lock().unwrap();
-                last.get(&host).map(|t| HOST_MIN_GAP.saturating_sub(t.elapsed()))
+                let last = self.last_hit.lock().map(|l| l.get(&host).copied()).unwrap_or(None);
+                last.map(|t| HOST_MIN_GAP.saturating_sub(t.elapsed()))
             };
             if let Some(wait) = wait {
-                if !wait.is_zero() {
-                    tokio::time::sleep(wait).await;
+                if !wait.is_zero() && sleep_cancellable(&cancel, wait).await {
+                    out.cancelled = true;
+                    out.error = Some("cancelled".to_string());
+                    out.total_ms = started.elapsed().as_millis() as u64;
+                    return out;
                 }
             }
-            self.last_hit
-                .lock()
-                .unwrap()
-                .insert(host, Instant::now());
+            if let Ok(mut last) = self.last_hit.lock() {
+                last.insert(host, Instant::now());
+            }
         }
 
         let id = self.next_id.fetch_add(1, Ordering::Relaxed) + 1;
@@ -385,16 +486,12 @@ impl HiddenBrowser {
             let builder = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::External(parsed.clone()))
                 .title("UniWorld fetch")
                 .inner_size(1280.0, 900.0)
-                .visible(want_visible())
-                .position(if want_visible() { -24000.0 } else { 0.0 }, if want_visible() { -24000.0 } else { 0.0 })
+                .visible(visible)
+                .position(if visible { -24000.0 } else { 0.0 }, if visible { -24000.0 } else { 0.0 })
                 .focused(false)
                 .skip_taskbar(true)
                 .resizable(false)
                 .initialization_script(NET_HOOK);
-            let builder = match std::env::var("UNIWORLD_SPIKE_UA") {
-                Ok(ua) if !ua.is_empty() => builder.user_agent(&ua),
-                _ => builder,
-            };
             match builder.build() {
                 Ok(w) => {
                     out.window_created = true;
@@ -412,7 +509,12 @@ impl HiddenBrowser {
         if out.window_created {
             // `WebviewUrl::External` on creation often never commits (the document stays on
             // about:blank), so navigate explicitly as well.
-            tokio::time::sleep(Duration::from_millis(250)).await;
+            if sleep_cancellable(&cancel, Duration::from_millis(250)).await {
+                out.cancelled = true;
+                out.error = Some("cancelled".to_string());
+                *slot = None;
+                return out;
+            }
             if let Err(e) = window.navigate(parsed.clone()) {
                 out.error = Some(format!("navigate failed: {e}"));
                 out.total_ms = started.elapsed().as_millis() as u64;
@@ -432,12 +534,23 @@ impl HiddenBrowser {
             }
         }
 
-        let boot = boot_js(id, extract, ready_timeout_ms(), url);
+        let boot = boot_js(id, extract, timeout_ms, url);
         let mut nav_attempts: u32 = 0;
         let mut last_nav = Instant::now();
 
         loop {
-            if started.elapsed() > hard_timeout() {
+            if cancel.load(Ordering::Relaxed) {
+                out.cancelled = true;
+                out.error = Some("cancelled".to_string());
+                // Stop the in-flight navigation and drop the window so the next caller starts on
+                // a clean document; aborting must free the resource promptly.
+                if let Ok(blank) = Url::parse("about:blank") {
+                    let _ = window.navigate(blank);
+                }
+                *slot = None;
+                break;
+            }
+            if started.elapsed() > timeout {
                 out.timed_out = true;
                 out.error.get_or_insert_with(|| "hard timeout".to_string());
                 break;
@@ -506,7 +619,9 @@ impl HiddenBrowser {
             // Keep the boot script present: the document may have been replaced by a redirect.
             let _ = window.as_ref().eval(boot.clone());
             out.window_visible = window.is_visible().unwrap_or(false);
-            tokio::time::sleep(POLL).await;
+            if sleep_cancellable(&cancel, POLL).await {
+                continue; // the top of the loop handles the cancelled state
+            }
         }
 
         out.nav_attempts = nav_attempts;
@@ -516,6 +631,21 @@ impl HiddenBrowser {
         out.window_visible = window.is_visible().unwrap_or(false);
         out.total_ms = started.elapsed().as_millis() as u64;
         out
+    }
+}
+
+/// Sleeps for `dur`, returning `true` as soon as `cancel` flips.
+async fn sleep_cancellable(cancel: &AtomicBool, dur: Duration) -> bool {
+    if cancel.load(Ordering::Relaxed) {
+        return true;
+    }
+    tokio::select! {
+        _ = tokio::time::sleep(dur) => false,
+        _ = async {
+            while !cancel.load(Ordering::Relaxed) {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        } => true,
     }
 }
 
@@ -536,6 +666,48 @@ async fn eval_cb(window: &WebviewWindow<Wry>, js: &str) -> Option<String> {
         Ok(Ok(v)) => Some(v),
         _ => None,
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Commands.
+// ---------------------------------------------------------------------------------------------
+
+/// Navigates the hidden window and returns the JSON value `script` resolves to.
+#[tauri::command]
+pub async fn webview_fetch(
+    app: AppHandle<Wry>,
+    browser: State<'_, HiddenBrowser>,
+    url: String,
+    script: String,
+    timeout_ms: Option<u64>,
+    request_id: String,
+) -> Result<FetchOutcome, String> {
+    // The window is a real page; only public https documents may load in it, so the command
+    // cannot be used to read `file:` URLs or reach a service on the user's machine.
+    let parsed = Url::parse(&url).map_err(|e| format!("bad url: {e}"))?;
+    if parsed.scheme() != "https" {
+        return Err("only https pages can be fetched".to_string());
+    }
+    if parsed.host_str().map(crate::net::blocked_host).unwrap_or(true) {
+        return Err("local and private addresses are not allowed".to_string());
+    }
+    let timeout = Duration::from_millis(
+        timeout_ms
+            .unwrap_or(DEFAULT_READY_TIMEOUT_MS)
+            .clamp(1_000, 120_000),
+    );
+    let cancel = browser.begin(&request_id);
+    let out = browser
+        .fetch_with(&app, &url, &script, false, timeout, false, cancel)
+        .await;
+    browser.end(&request_id);
+    Ok(out)
+}
+
+/// Aborts the request with this id. Safe to call for an unknown id (returns false).
+#[tauri::command]
+pub fn webview_cancel(browser: State<'_, HiddenBrowser>, request_id: String) -> bool {
+    browser.cancel(&request_id)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1383,4 +1555,32 @@ fn script_daad_api() -> &'static str {
   out.net = (window.__uniworld_net || []).slice(-3);
   return out;
 }"#
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cancel_before_begin_flags_the_request() {
+        let browser = HiddenBrowser::default();
+        // The cancel can arrive while the `invoke` is still in flight.
+        assert!(browser.cancel("early"));
+        let flag = browser.begin("early");
+        assert!(flag.load(Ordering::Relaxed));
+        browser.end("early");
+        // The tombstone is consumed once, so a later request with the same id starts clean.
+        let next = browser.begin("early");
+        assert!(!next.load(Ordering::Relaxed));
+        browser.end("early");
+    }
+
+    #[test]
+    fn cancel_of_a_live_request_flags_it() {
+        let browser = HiddenBrowser::default();
+        let flag = browser.begin("live");
+        assert!(browser.cancel("live"));
+        assert!(flag.load(Ordering::Relaxed));
+        browser.end("live");
+    }
 }
