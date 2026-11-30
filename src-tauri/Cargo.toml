@@ -34,6 +34,10 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 # Used by `webview_fetch`: request pacing and the per-eval callback timeout. Tauri already
 # pulls tokio in, so this adds no new compile unit.
 tokio = { version = "1", features = ["time", "sync"] }
+# Read-only access to the bundled university registry (data/registry.sqlite). Bundled so the
+# app does not depend on the host's libsqlite3; pinned to the libsqlite3-sys 0.30 that
+# tauri-plugin-sql already links, so only one SQLite is compiled into the binary.
+rusqlite = { version = "0.32", features = ["bundled"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

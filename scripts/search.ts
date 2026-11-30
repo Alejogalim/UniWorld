@@ -11,7 +11,6 @@
  * fetches the university's own pages and still verifies every quote.
  * Optional: UNIFINDER_MODEL, UNIFINDER_DEFAULT_PROVIDER.
  */
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
   Continent,
@@ -22,6 +21,7 @@ import type {
   SearchInput,
   UniResult,
 } from '../src/core/contracts';
+import { openBunRegistry } from '../src/core/adapters/bunRegistry';
 import { FetchHttpClient } from '../src/core/adapters/fetchHttp';
 import { EnvSecretStore, StaticProfile, StaticSettings } from '../src/core/adapters/env';
 import {
@@ -215,10 +215,11 @@ function createPrinter(json: boolean): (event: FinderEvent) => void {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  const dataPath = path.resolve(import.meta.dir, '..', 'data', 'universities.json');
-  const data = JSON.parse(await readFile(dataPath, 'utf8')) as unknown;
-  const ror = RorStore.fromJson(data);
-  console.log(`Loaded ${ror.size} universities from data/universities.json`);
+  // data/registry.sqlite is generated from data/universities.json by
+  // `bun run scripts/build-registry-db.ts`; the app reads it through Rust.
+  const dbPath = path.resolve(import.meta.dir, '..', 'data', 'registry.sqlite');
+  const ror = new RorStore(openBunRegistry(dbPath));
+  console.log(`Loaded ${await ror.size()} universities from data/registry.sqlite`);
 
   const cacheDir = path.resolve(import.meta.dir, '..', '.cache');
   const deps = {

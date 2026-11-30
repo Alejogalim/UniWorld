@@ -1,44 +1,73 @@
 import { describe, expect, it } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { splitByContinent } from '../../../scripts/build-ror';
+import {
+  createRegistryFromRecords,
+  openBunRegistry,
+  writeRegistryDb,
+} from '../adapters/bunRegistry';
 import type { Continent } from '../contracts';
 import { FIXTURE_RECORDS, record } from './fixtures';
+import { mergeRegistryParts } from './registryBuild';
 import { RorStore } from './rorStore';
 
 const FIRST_HALF = FIXTURE_RECORDS.slice(0, Math.ceil(FIXTURE_RECORDS.length / 2));
 const SECOND_HALF = FIXTURE_RECORDS.slice(Math.ceil(FIXTURE_RECORDS.length / 2));
 
 // Fixture records grouped into fake "continent" parts; a duplicate ror_id
-// across parts must resolve first-wins, same as fromJson over the concat.
+// across parts must resolve first-wins, same as loading the concatenation.
 const SPLIT_PARTS = [
   { continent: 'europe', data: FIRST_HALF },
   { continent: 'asia', data: SECOND_HALF },
   { continent: 'other', data: [FIRST_HALF[0]!] },
 ];
 
-function matchesOf(store: RorStore): string[] {
-  return FIXTURE_RECORDS.map(
-    (record) => store.byRorId(record.ror_id)?.name ?? `MISSING:${record.ror_id}`,
-  );
+async function namesOf(store: RorStore): Promise<string[]> {
+  const names: string[] = [];
+  for (const fixture of FIXTURE_RECORDS) {
+    names.push((await store.byRorId(fixture.ror_id))?.name ?? `MISSING:${fixture.ror_id}`);
+  }
+  return names;
 }
 
-describe('RorStore.fromParts', () => {
-  it('builds the same index as fromJson over the concatenation', () => {
-    const fromParts = RorStore.fromParts(SPLIT_PARTS);
-    const fromJson = RorStore.fromJson([...FIRST_HALF, ...SECOND_HALF, FIRST_HALF[0]]);
-    // fromParts dedupes the repeated record; fromJson keeps both in its list,
-    // so compare the indexes (byRorId/match), not the raw record count.
-    expect(fromParts.size).toBe(FIXTURE_RECORDS.length);
-    expect(matchesOf(fromParts)).toEqual(matchesOf(fromJson));
+describe('registry parts', () => {
+  it('dedupes by ROR id first-wins, like the old concatenation load', async () => {
+    const fromParts = new RorStore(createRegistryFromRecords(mergeRegistryParts(SPLIT_PARTS)));
+    const fromJson = new RorStore(
+      createRegistryFromRecords([...FIRST_HALF, ...SECOND_HALF, FIRST_HALF[0]!]),
+    );
+    expect(await fromParts.size()).toBe(FIXTURE_RECORDS.length);
+    expect(await namesOf(fromParts)).toEqual(await namesOf(fromJson));
 
     for (const fixture of FIXTURE_RECORDS) {
-      expect(fromParts.findByName(fixture.name, fixture.country_code)?.ror_id).toBe(
-        fromJson.findByName(fixture.name, fixture.country_code)?.ror_id,
+      expect((await fromParts.findByName(fixture.name, fixture.country_code))?.ror_id).toBe(
+        (await fromJson.findByName(fixture.name, fixture.country_code))?.ror_id,
       );
     }
   });
 
   it('rejects a part that is not an array', () => {
-    expect(() => RorStore.fromParts([{ continent: 'europe', data: { nope: true } }])).toThrow();
+    expect(() => mergeRegistryParts([{ continent: 'europe', data: { nope: true } }])).toThrow();
+  });
+
+  it('reopens the written database with the same lookups', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'uniworld-registry-'));
+    const file = path.join(dir, 'registry.sqlite');
+    try {
+      writeRegistryDb(FIXTURE_RECORDS, file);
+      const opened = new RorStore(openBunRegistry(file));
+      expect(await opened.size()).toBe(FIXTURE_RECORDS.length);
+      expect(await namesOf(opened)).toEqual(FIXTURE_RECORDS.map((entry) => entry.name));
+      const byDomain = await opened.match({ name: 'X', sourceUrls: ['https://www.ub.edu/study'] });
+      expect(byDomain?.record.name).toBe('University of Barcelona');
+      expect(byDomain?.reason).toBe('domain');
+      const byTypo = await opened.match({ name: 'Univeristy of Bologna', country: 'IT' });
+      expect(byTypo?.record.name).toBe('University of Bologna');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

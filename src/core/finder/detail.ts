@@ -215,11 +215,11 @@ export async function loadDetail(
   if (signal?.aborted) throw abortError(signal);
   const now = deps.now?.() ?? new Date();
   const checkedAt = now.toISOString();
-  const record = ror.byRorId(rorId);
+  const record = await ror.byRorId(rorId);
   if (!record) {
     throw new Error(
-      `Unknown ROR id: ${rorId}. Only active organizations with types: education are ` +
-        'bundled in data/universities.json; use an ID from Finder results.',
+      `Unknown ROR id: ${rorId}. Only active education organizations are ` +
+        'in the bundled registry (data/registry.sqlite); use an ID from Finder results.',
     );
   }
 

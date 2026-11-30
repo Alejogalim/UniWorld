@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
+import { writeRegistryDb } from '../src/core/adapters/bunRegistry';
 import { continentFromCode, countryName } from '../src/core/grounding/countries';
 import type { UniversityRecord } from '../src/core/grounding/types';
 import { nameSimilarity, normalizedName, tokens } from '../src/core/normalize';
@@ -26,6 +27,7 @@ const DATA_DIR = path.resolve(import.meta.dir, '..', 'data');
 const ZIP_PATH = path.join(DATA_DIR, `ror-${ROR_VERSION}.zip`);
 const OUTPUT_PATH = path.join(DATA_DIR, 'universities.json');
 const META_PATH = path.join(DATA_DIR, 'universities.meta.json');
+const REGISTRY_PATH = path.join(DATA_DIR, 'registry.sqlite');
 
 // Continent keys used for the per-continent split files. The app fetches these
 // in parallel (see src/core/app.ts loadRor) instead of parsing the monolithic
@@ -315,8 +317,8 @@ async function main(): Promise<void> {
   mapped.sort((a, b) => a.ror_id.localeCompare(b.ror_id));
   await writeFile(OUTPUT_PATH, JSON.stringify(mapped), 'utf8');
 
-  // The monolithic file stays: scripts/search.ts and the eval harness read it.
-  // The app itself loads only the per-continent splits below.
+  // The monolithic file is the build input for data/registry.sqlite (written
+  // below). The app reads the database, never this JSON.
   const splits = splitByContinent(mapped);
   const splitFiles: Record<string, { file: string; records: number }> = {};
   for (const part of splits) {
@@ -349,9 +351,16 @@ async function main(): Promise<void> {
   log(`  with lat/lng: ${withGeo}`);
   log(`  size: ${(size / 1024 / 1024).toFixed(1)} MB`);
   log(`Wrote ${path.relative(process.cwd(), META_PATH)}`);
+
+  writeRegistryDb(mapped, REGISTRY_PATH);
+  const registrySize = (await stat(REGISTRY_PATH)).size;
+  log(`Wrote ${path.relative(process.cwd(), REGISTRY_PATH)}`);
+  log(`  size: ${(registrySize / 1024 / 1024).toFixed(1)} MB`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (import.meta.main) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
