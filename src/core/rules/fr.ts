@@ -130,7 +130,7 @@ function unknownRecognition(
 
 // ---------- fees ----------
 
-function isQuebecResident(profile: Profile, ctx: FranceContext): boolean {
+function isQuebecResident(_profile: Profile, ctx: FranceContext): boolean {
   if (ctx.quebecResident === true) return true;
   if (ctx.region && /qu[eé]bec/i.test(ctx.region)) return true;
   return false;

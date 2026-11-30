@@ -7,7 +7,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import type { UniversityRecord } from '../grounding/types';
-import type { RegistryNameEntry, RegistryPort } from '../ports';
+import type { RegistryCandidate, RegistryNameEntry, RegistryPort } from '../ports';
 
 interface RegistryEntryDto {
   reason: string;
@@ -40,17 +40,17 @@ export class TauriRegistryStore implements RegistryPort {
     return rows.map((row) => ({ record: row.record, reason: reasonOf(row.reason) }));
   }
 
-  async domainRecords(candidates: string[]): Promise<UniversityRecord[]> {
+  async domainRecords(candidates: string[]): Promise<RegistryCandidate[]> {
     if (candidates.length === 0) return [];
-    return invoke<UniversityRecord[]>('registry_domain_records', { candidates });
+    return invoke<RegistryCandidate[]>('registry_domain_records', { candidates });
   }
 
-  async tokenRecords(tokens: string[]): Promise<UniversityRecord[]> {
+  async tokenRecords(tokens: string[]): Promise<RegistryCandidate[]> {
     if (tokens.length === 0) return [];
-    return invoke<UniversityRecord[]>('registry_token_records', { tokens });
+    return invoke<RegistryCandidate[]>('registry_token_records', { tokens });
   }
 
-  async countryRecords(countryCode: string): Promise<UniversityRecord[]> {
-    return invoke<UniversityRecord[]>('registry_country_records', { code: countryCode });
+  async countryRecords(countryCode: string): Promise<RegistryCandidate[]> {
+    return invoke<RegistryCandidate[]>('registry_country_records', { code: countryCode });
   }
 }

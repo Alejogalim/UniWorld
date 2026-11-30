@@ -319,7 +319,7 @@ mod tests {
                     .query_row(["https://ror.org/00003ef66"], record_from_row)
                     .map_err(|error| error.to_string())
             })
-            .expect("University of Barcelona is bundled");
+            .expect("the record for https://ror.org/00003ef66 is bundled");
         assert_eq!(by_id.name, "All India Institute of Ayurveda, New Delhi");
 
         let entries = state
