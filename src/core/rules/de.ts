@@ -223,7 +223,7 @@ function feeVerdicts(
     return {
       feeStatus: {
         value: 'eu',
-        reason: `EU/EEA/Swiss nationals pay no tuition at public HEIs; ${contributionNote}.`,
+        reason: `EU/EEA nationals pay no tuition at public HEIs; Swiss nationals are treated the same under the Freizügigkeitsabkommen, subject to its conditions. ${contributionNote}.`,
         citation: citation('fees'),
       },
       defaultFee: {
@@ -238,7 +238,7 @@ function feeVerdicts(
     return {
       feeStatus: {
         value: 'international',
-        reason: `Non-EU/EEA students at Baden-Württemberg public HEIs pay €${bwNonEuTuition} per semester (exemptions apply under LHGebG); ${contributionNote}.`,
+        reason: `Non-EU/EEA students at Baden-Württemberg public HEIs pay €${bwNonEuTuition} per semester (LHGebG exemptions apply; Swiss nationals fall under the Freizügigkeitsabkommen, subject to its conditions); ${contributionNote}.`,
         citation: citation('bwFees'),
       },
       defaultFee: {
@@ -269,15 +269,24 @@ function unknownRecognition(reason: string, needs: ProfileField[]): RuleVerdict<
   return { value: 'unknown', reason, citation: citation('recognition'), needs };
 }
 
-function isLanguageSubject(name: string): boolean {
+/** IB's own title tells us whether a language subject is Language A or B. */
+function ibLanguageKind(name: string): 'A' | 'B' | null {
   const value = normalizeText(name);
-  if (/\bab initio\b/.test(value)) return true;
-  if (/\blanguage (a|b)\b/.test(value)) return true;
   const language =
+    /\blanguage (a|b)\b/.test(value) ||
+    /\bab initio\b/.test(value) ||
     /\b(english|spanish|french|german|italian|japanese|chinese|russian|arabic|latin|portuguese|korean|hindi)\b/.test(
       value,
     );
-  return language && /\b(a|b)\b/.test(value);
+  if (!language) return null;
+  if (/\bab initio\b/.test(value)) return 'B';
+  if (/\blanguage a\b/.test(value) || /\ba (language|literature)\b/.test(value)) return 'A';
+  if (/\blanguage b\b/.test(value) || /\bb (language|literature)\b/.test(value)) return 'B';
+  return /\ba\b/.test(value) ? 'A' : 'B';
+}
+
+function isLanguageSubject(name: string): boolean {
+  return ibLanguageKind(name) !== null;
 }
 
 function ibRecognition(
@@ -302,6 +311,12 @@ function ibRecognition(
     ),
   );
   const higherLevel = subjects.filter((subject) => subject.level === 'HL');
+  const languageSubjects = subjects.filter((subject) => isLanguageSubject(subject.name));
+  const advancedLanguage = languageSubjects.some(
+    (subject) =>
+      ibLanguageKind(subject.name) === 'A' ||
+      (ibLanguageKind(subject.name) === 'B' && subject.level === 'HL'),
+  );
 
   const below = subjects.filter((subject) => subject.score < rules.minGrade);
   let gradesOk = below.length === 0;
@@ -320,6 +335,9 @@ function ibRecognition(
   const missing: string[] = [];
   if (subjects.length < rules.subjects) missing.push(`${rules.subjects} subjects (you listed ${subjects.length})`);
   if (languages < rules.languages) missing.push('two languages (A or B)');
+  if (languages >= rules.languages && !advancedLanguage) {
+    missing.push('an advanced language (Language A or Language B HL)');
+  }
   if (!maths.length) missing.push('mathematics');
   if (!sciences.length) missing.push('a natural science (Biology, Chemistry or Physics)');
   if (!social.length) missing.push('a social science');
@@ -386,14 +404,22 @@ function usRecognition(profile: Profile): RuleVerdict<RecognitionClass> {
   const hasLanguage = qualifying.some((exam) =>
     /french|spanish|latin|german|english literature|english language/i.test(exam.name),
   );
-  const apCase = hsd.g.find((kase) => kase.id === 'USA-BV07') ?? hsd.g.find((kase) => kase.id === 'USA-BV08');
+  const years = profile.universityYearsCompleted ?? 0;
+  if (years >= 2) {
+    return {
+      value: 'direct',
+      reason:
+        'US High School Diploma plus two completed college years (or an Associate degree): anabin USA-BV02 and USA-BV09 give direct access to all subjects.',
+      citation: citation('recognition', 'anabin USA-BV02 and USA-BV09'),
+    };
+  }
 
   if (qualifying.length >= 4 && hasMaths && hasScience && hasLanguage) {
     return {
       value: 'subject_restricted',
       reason:
         'US High School Diploma plus four AP exams with grade ≥3 covering mathematics, a natural science and a language: anabin USA-BV07 grants subject-restricted direct access. Verify the score report and the fourth subject group.',
-      citation: citation('recognition', `anabin USA-BV07${apCase?.id === 'USA-BV08' ? ' / USA-BV08' : ''}`),
+      citation: citation('recognition', 'anabin USA-BV07'),
     };
   }
 
@@ -427,36 +453,28 @@ function colombiaRecognition(
   }
 
   const exam = diploma.nationalExam;
-  const hasSaber = exam ? /saber/i.test(exam.name) : false;
-  const threshold = diploma.examYear !== undefined && diploma.examYear <= 2013 ? 40 : 200;
-  const score = hasSaber ? exam?.value : undefined;
-  const examNote = hasSaber
-    ? `Saber 11 score ${score} (threshold ${threshold} on this scale)`
-    : 'Saber 11 score not recorded (post-2014 threshold: 200)';
-  const caseGroup = certificate.g.find((kase) => kase.id === 'COL-BV01') ?? certificate.g[0];
-
+  const saberTaken = exam ? /saber|examen de estado/i.test(exam.name) : false;
   const years = profile.universityYearsCompleted;
-  if (years !== undefined && years >= 1 && score !== undefined && score >= threshold) {
+  const caseGroup = certificate.g.find((kase) => kase.id === 'COL-BV01') ?? certificate.g[0];
+  const condition = caseGroup ? caseCondition(caseGroup) : null;
+  const conditionNote = condition ? ` Anabin adds: ${clamp(condition)}` : '';
+  const needs: ProfileField[] = [];
+  if (years === undefined) needs.push('universityYearsCompleted');
+  if (!saberTaken) needs.push('diploma');
+
+  if (years !== undefined && years >= 1 && saberTaken) {
     return {
       value: 'subject_restricted',
-      reason: `anabin COL-BV01: ${examNote} and ${years} completed year(s) of university study, so the Bachiller gives subject-restricted direct access (FZG, previous subject area).`,
-      citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
-    };
-  }
-
-  if (score !== undefined && score < threshold) {
-    return {
-      value: 'foundation_year',
-      reason: `anabin COL-BV01: ${examNote} is below the threshold, so the direct route is closed. The school-leaver route is the Feststellungsprüfung/Studienkolleg (FSP).`,
+      reason: `anabin COL-BV01: Bachiller plus the Examen de Estado (Saber 11) plus one completed university year, so subject-restricted direct access in the previous subject area (FZG).${conditionNote}`,
       citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
     };
   }
 
   return {
     value: 'foundation_year',
-    reason: `anabin COL-BV01: ${examNote}. As a school leaver the route is the Feststellungsprüfung/Studienkolleg; with Saber 11 ≥200 and one completed year of university the same case gives subject-restricted direct access.`,
+    reason: `anabin COL-BV01: as a school leaver the route is the Feststellungsprüfung/Studienkolleg; with the Examen de Estado (Saber 11) and one completed university year the same case gives subject-restricted direct access.${conditionNote}`,
     citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
-    ...(years === undefined ? { needs: ['universityYearsCompleted' as ProfileField] } : {}),
+    ...(needs.length ? { needs } : {}),
   };
 }
 
@@ -505,37 +523,98 @@ const CASE_RANK: Record<RecognitionClass, number> = {
 const DEGREE_CERTIFICATE =
   /associate degree|bachelor|licenciado|título profesional|maestr[ií]a|master|doctorado|diplomado|ingeniero|t[eé]cnico superior|postgrado|studienabschluss|degree/i;
 
+/** Everything anabin says about a case, lowercased, for requirement matching. */
+function caseText(kase: DeCase): string {
+  return [kase.t ?? '', ...kase.i.map((involved) => `${involved.n} ${involved.t ?? ''}`), ...kase.rules.map((rule) => rule.t ?? '')]
+    .join('\n')
+    .toLowerCase();
+}
+
+/**
+ * An exam the case needs beyond the certificate itself, when the profile does
+ * not record it. Returns the human label of the missing exam, or null.
+ */
+function missingExam(kase: DeCase, diploma: NonNullable<Profile['diploma']>): string | null {
+  const text = caseText(kase);
+  const examName = diploma.nationalExam?.name ?? '';
+  const examValue = diploma.nationalExam?.value;
+  if (/joint entrance examination/.test(text) && !/jee|joint entrance/i.test(examName)) {
+    return 'the JEE Main and Advanced';
+  }
+  if (/pruebas de acceso a la universidad|evaluaci[oó]n de bachillerato/.test(text)) {
+    const label = /evaluaci[oó]n de bachillerato/.test(text) ? 'the EvAU' : 'the PAU';
+    return /pau|evau|selectividad|evaluaci[oó]n de bachillerato/i.test(examName) ? null : label;
+  }
+  if (text.includes('gaokao')) {
+    if (!/gaokao/i.test(examName)) return 'the gaokao';
+    const percent = text.match(/(\d+)\s*%/);
+    if (percent && typeof examValue === 'number' && examValue < Number(percent[1])) {
+      return `a gaokao score of at least ${percent[1]}%`;
+    }
+  }
+  return null;
+}
+
+/** A "key-university" / 211 enrolment cannot be read from the profile, so such cases are not claimed. */
+function requiresKeyUniversity(kase: DeCase): boolean {
+  const text = caseText(kase);
+  return /key-university|211-hochschule/.test(text) && !/nicht\s+"?key-university/.test(text);
+}
+
+/** Class a case would give this student, ignoring exam/document requirements. */
+function projectedClass(kase: DeCase, yearsCompleted: number): RecognitionClass {
+  if (kase.rules.some((rule) => rule.c === 'direct' && rule.y === 0)) return 'direct';
+  if (kase.rules.some((rule) => rule.c === 'subject_restricted' && rule.y === 0)) {
+    return 'subject_restricted';
+  }
+  const done = kase.rules.filter(
+    (rule) => (rule.c === 'direct' || rule.c === 'subject_restricted') && rule.y > 0 && yearsCompleted >= rule.y,
+  );
+  if (done.some((rule) => rule.c === 'direct')) return 'direct';
+  if (done.length) return 'subject_restricted';
+  if (kase.rules.some((rule) => rule.c === 'foundation_year')) return 'foundation_year';
+  if (kase.rules.some((rule) => rule.c === 'direct' || rule.c === 'subject_restricted')) {
+    return 'one_year_study';
+  }
+  return 'unknown';
+}
+
+interface CaseSearch {
+  /** Best case whose requirements the profile meets. */
+  outcome: CaseOutcome | null;
+  /** Better case blocked by a missing exam or an unverifiable requirement. */
+  unlock: { cls: RecognitionClass; kase: DeCase; label: string } | null;
+  /** Case to quote when nothing is eligible. */
+  fallback: DeCase | null;
+}
+
 /**
  * Best case anabin offers for this certificate, given how much university study
- * the student already has (some rules need one or two completed years).
+ * the student has and which exam their diploma records.
  */
 function bestCase(
   certificate: DeCertificate,
   hasDegree: boolean,
   yearsCompleted: number,
-): CaseOutcome | null {
+  diploma: NonNullable<Profile['diploma']>,
+): CaseSearch {
   let best: CaseOutcome | null = null;
+  let blocked: { cls: RecognitionClass; kase: DeCase; label: string } | null = null;
   for (const kase of certificate.g) {
     if (!hasDegree && kase.i.some((involved) => DEGREE_CERTIFICATE.test(involved.n))) continue;
-    const directNow = kase.rules.some((rule) => rule.c === 'direct' && rule.y === 0);
-    const subjectNow = kase.rules.some((rule) => rule.c === 'subject_restricted' && rule.y === 0);
-    const studyRules = kase.rules.filter(
-      (rule) => (rule.c === 'subject_restricted' || rule.c === 'direct') && rule.y > 0,
-    );
-    const studyDone = studyRules.some((rule) => yearsCompleted >= rule.y);
-    const foundation = kase.rules.some((rule) => rule.c === 'foundation_year');
-
-    let cls: RecognitionClass;
-    if (directNow) cls = 'direct';
-    else if (subjectNow) cls = 'subject_restricted';
-    else if (studyDone) cls = 'subject_restricted';
-    else if (foundation) cls = 'foundation_year';
-    else if (studyRules.length) cls = 'one_year_study';
-    else cls = 'unknown';
-
+    const cls = projectedClass(kase, yearsCompleted);
+    const label = requiresKeyUniversity(kase)
+      ? 'enrolment at a key/211 university'
+      : missingExam(kase, diploma);
+    if (label) {
+      if (!blocked || CASE_RANK[cls] < CASE_RANK[blocked.cls]) blocked = { cls, kase, label };
+      continue;
+    }
     if (!best || CASE_RANK[cls] < CASE_RANK[best.cls]) best = { cls, kase };
   }
-  return best;
+  const unlock =
+    blocked && (!best || CASE_RANK[blocked.cls] < CASE_RANK[best.cls]) ? blocked : null;
+  return { outcome: best, unlock, fallback: unlock?.kase ?? best?.kase ?? certificate.g[0] ?? null };
 }
 
 /** The anabin class behind an `unknown` outcome: KZG means no access, EZLF an individual decision. */
@@ -588,26 +667,47 @@ function genericRecognition(
     );
   }
 
-  const outcome = bestCase(
+  const search = bestCase(
     certificate,
     profile.priorDegree === true,
     profile.universityYearsCompleted ?? 0,
+    diploma,
   );
-  if (!outcome) {
-    return unknownRecognition(`anabin ${certificate.n} has no case groups.`, ['diploma']);
+  const unlockLabel = search.unlock
+    ? `${search.unlock.label.charAt(0).toUpperCase()}${search.unlock.label.slice(1)}`
+    : '';
+  const unlockNote = search.unlock
+    ? ` ${unlockLabel} would unlock case ${search.unlock.kase.id} (${search.unlock.cls}).`
+    : '';
+
+  if (!search.outcome) {
+    const fallback = search.fallback;
+    if (!fallback) {
+      return unknownRecognition(`anabin ${certificate.n} has no case groups.`, ['diploma']);
+    }
+    const condition = caseCondition(fallback);
+    const detail = condition ? `: ${clamp(condition)}` : '.';
+    return {
+      value: 'foundation_year',
+      reason: `anabin ${certificate.n}, case ${fallback.id}${detail} No case whose requirements the profile records is published.${unlockNote} The school-leaver route is the Feststellungsprüfung/Studienkolleg.`,
+      citation: citation('recognition', `anabin ${certificate.n}, ${fallback.id}`),
+      needs: ['diploma'],
+    };
   }
 
+  const outcome = search.outcome;
   const condition = caseCondition(outcome.kase);
-  const detail = condition ? `: ${clamp(condition)}` : '.';
+  const detail = condition ? `: ${clamp(condition)}` : '. Anabin publishes no further condition text.';
   const reason =
     outcome.cls === 'unknown'
-      ? `anabin ${certificate.n}, case ${outcome.kase.id}${detail}${noAccessNote(outcome.kase)}`
-      : `anabin ${certificate.n}, case ${outcome.kase.id}${detail}`;
+      ? `anabin ${certificate.n}, case ${outcome.kase.id}${detail}${noAccessNote(outcome.kase)}${unlockNote}`
+      : `anabin ${certificate.n}, case ${outcome.kase.id}${detail}${unlockNote}`;
 
   return {
     value: outcome.cls,
     reason,
     citation: citation('recognition', `anabin ${certificate.n}, ${outcome.kase.id}`),
+    ...(search.unlock ? { needs: ['diploma' as ProfileField] } : {}),
   };
 }
 

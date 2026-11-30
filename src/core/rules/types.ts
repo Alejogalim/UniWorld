@@ -40,12 +40,10 @@ export interface DeSources {
   recognition: DeSource;
   fees: DeSource;
   bwFees: DeSource;
-  bavariaFees: DeSource;
   ib: DeSource;
   visa: DeSource;
   funds: DeSource;
   language: DeSource;
-  deadlines: DeSource;
   uniAssist: DeSource;
   hochschulstart: DeSource;
   directApplication: DeSource;

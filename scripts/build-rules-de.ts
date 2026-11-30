@@ -89,11 +89,6 @@ const SOURCES: DeSources = {
     effectiveYear: EFFECTIVE_YEAR,
     note: 'Baden-Württemberg Ministry of Science: €1,500/semester for non-EU/EEA students since WS 2017/18, exemptions under LHGebG',
   },
-  bavariaFees: {
-    url: 'https://www.daad.de/en/studying-in-germany/living-in-germany/finances/',
-    effectiveYear: EFFECTIVE_YEAR,
-    note: 'Bavaria: some universities (e.g. TUM) may charge non-EU students; the HEI decides',
-  },
   ib: {
     url: 'https://www.kmk.org/fileadmin/Dateien/pdf/ZAB/Hochschulzugang_Beschluesse_der_KMK/283_IB_Diploma_2022_03_24_Unofficial_Translation.pdf',
     effectiveYear: 2022,
@@ -113,11 +108,6 @@ const SOURCES: DeSources = {
     url: 'https://www.daad.de/en/study-and-research-in-germany/plan-your-studies/the-german-language',
     effectiveYear: EFFECTIVE_YEAR,
     note: 'DAAD: most programmes teach in German; international programmes set their own proof',
-  },
-  deadlines: {
-    url: 'https://www.daad.de/de/in-deutschland-studieren/voraussetzungen/bewerbung/',
-    effectiveYear: EFFECTIVE_YEAR,
-    note: 'DAAD: winter applications from early May to 15 July; summer from early December to 15 January',
   },
   uniAssist: {
     url: 'https://www.uni-assist.de/en/how-to-apply/plan-your-application/',

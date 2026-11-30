@@ -112,8 +112,23 @@ describe('German recognition', () => {
       }),
     );
     expect(result.recognition.value).toBe('foundation_year');
-    expect(result.recognition.reason).toContain('312');
+    expect(result.recognition.reason).toContain('Saber 11');
+    expect(result.recognition.reason).not.toMatch(/threshold \d+ on this scale/);
     expect(result.recognition.needs).toContain('universityYearsCompleted');
+  });
+
+  it('never gates the Colombian year rule on an invented Saber 11 score', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        universityYearsCompleted: 1,
+        diploma: {
+          ...COLOMBIAN_DIPLOMA,
+          nationalExam: { name: 'Saber 11', value: 10 },
+        },
+      }),
+    );
+    expect(result.recognition.value).toBe('subject_restricted');
   });
 
   it('gives a Colombian after one completed university year subject-restricted access', () => {
@@ -128,6 +143,19 @@ describe('German recognition', () => {
       }),
     );
     expect(result.recognition.value).toBe('subject_restricted');
+  });
+
+  it('gives direct access to a US HSD plus two completed college years', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['US'],
+        program: 'US',
+        universityYearsCompleted: 2,
+        diploma: { kind: 'US_HSD', country: 'US' },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+    expect(result.recognition.reason).toContain('USA-BV02');
   });
 
   it('treats a US High School Diploma alone as foundation year', () => {
@@ -228,6 +256,27 @@ describe('German recognition', () => {
     expect(result.recognition.reason).toContain('natural science');
   });
 
+  it('rejects two Language B Standard Level subjects (needs Language A or B HL)', () => {
+    const subjects = [
+      { name: 'English B', level: 'SL' as const, score: 5 },
+      { name: 'Spanish B', level: 'SL' as const, score: 5 },
+      { name: 'Mathematics: Analysis and Approaches', level: 'HL' as const, score: 6 },
+      { name: 'Biology', level: 'HL' as const, score: 5 },
+      { name: 'History', level: 'HL' as const, score: 5 },
+      { name: 'Economics', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.reason).toContain('advanced language');
+  });
+
   it('asks for IB subjects when grades are missing', () => {
     const result = evaluateGermany(
       student({
@@ -285,6 +334,83 @@ describe('German recognition', () => {
       }),
     );
     expect(result.recognition.value).toBe('direct');
+  });
+});
+
+describe('anabin case requirements', () => {
+  const INDIA_DIPLOMA = {
+    kind: 'NATIONAL' as const,
+    country: 'IN',
+    name: 'Sekundarschulabschlusszeugnis - nach 12 Klassen -',
+  };
+
+  it('falls back to the Indian Studienkolleg case and names the JEE as the unlock', () => {
+    const result = evaluateGermany(
+      student({ nationalities: ['IN'], diploma: INDIA_DIPLOMA }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.reason).toContain('IND-BV01');
+    expect(result.recognition.reason).toContain('JEE');
+    expect(result.recognition.needs).toContain('diploma');
+  });
+
+  it('takes the Indian JEE case when the diploma records the exam', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['IN'],
+        diploma: {
+          ...INDIA_DIPLOMA,
+          nationalExam: { name: 'JEE Main and Advanced', value: 250 },
+        },
+      }),
+    );
+    expect(result.recognition.value).toBe('subject_restricted');
+    expect(result.recognition.reason).toContain('IND-BV02');
+  });
+
+  it('does not claim Spanish direct access without the PAU/EvAU', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['ES'],
+        diploma: { kind: 'NATIONAL', country: 'ES', name: 'Título de Bachiller' },
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.reason).toContain('PAU');
+    expect(result.recognition.needs).toContain('diploma');
+  });
+
+  it('gives Spanish direct access when the PAU is recorded', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['ES'],
+        diploma: {
+          kind: 'NATIONAL',
+          country: 'ES',
+          name: 'Título de Bachiller',
+          nationalExam: { name: 'Pruebas de Acceso a la Universidad (PAU)', value: 9 },
+        },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+  });
+
+  it('picks China CHN-BV16 (any recognised HEI) after one year, never the key/211 case', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CN'],
+        universityYearsCompleted: 1,
+        diploma: {
+          kind: 'NATIONAL',
+          country: 'CN',
+          name: 'Abschlusszeugnis der oberen Mittelschule nach 12 Schuljahren',
+          nationalExam: { name: 'Gaokao', value: 65 },
+        },
+      }),
+    );
+    expect(result.recognition.value).toBe('subject_restricted');
+    expect(result.recognition.reason).toContain('CHN-BV16');
+    expect(result.recognition.reason).not.toContain('CHN-BV09');
   });
 });
 
