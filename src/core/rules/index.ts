@@ -4,6 +4,8 @@
  * Add a country by importing its evaluator and extending the switch.
  */
 import type { CountryRulesResult, Profile } from '../contracts';
+import { evaluateAustralia, type AustraliaContext } from './au';
+import { evaluateCanada, type CanadaContext } from './ca';
 import { evaluateGermany, type GermanyContext } from './de';
 import { evaluateFrance } from './fr';
 import { evaluateFinland } from './fi';
@@ -13,7 +15,10 @@ import { evaluateIreland, type IrelandContext } from './ie';
 import { evaluateNetherlands, type NetherlandsContext } from './nl';
 import { evaluateSweden } from './se';
 import { evaluateUnitedKingdom, type UnitedKingdomContext } from './uk';
+import { evaluateUnitedStates, type UnitedStatesContext } from './us';
 
+export type { AustraliaContext } from './au';
+export type { CanadaContext } from './ca';
 export type { GermanyContext } from './de';
 export type { FinlandContext } from './fi';
 export type { FranceContext } from './fr';
@@ -23,6 +28,9 @@ export type { IrelandContext } from './ie';
 export type { NetherlandsContext } from './nl';
 export type { SwedenContext } from './se';
 export type { UnitedKingdomContext } from './uk';
+export type { UnitedStatesContext } from './us';
+export { evaluateAustralia } from './au';
+export { evaluateCanada } from './ca';
 export { GERMANY_DATA, evaluateGermany } from './de';
 export { evaluateFinland } from './fi';
 export { evaluateFrance } from './fr';
@@ -32,6 +40,7 @@ export { evaluateIreland } from './ie';
 export { evaluateNetherlands } from './nl';
 export { evaluateSweden } from './se';
 export { evaluateUnitedKingdom } from './uk';
+export { evaluateUnitedStates } from './us';
 
 /**
  * Shared context: `region` narrows the UK nation (or "London" for maintenance
@@ -40,12 +49,15 @@ export { evaluateUnitedKingdom } from './uk';
  * in tests. `quebecResident` is France's differentiated-fee exemption flag.
  */
 export interface CountryRulesContext
-  extends GermanyContext,
+  extends AustraliaContext,
+    CanadaContext,
+    GermanyContext,
     IrelandContext,
     ItalyContext,
     NetherlandsContext,
     SpainContext,
-    UnitedKingdomContext {
+    UnitedKingdomContext,
+    UnitedStatesContext {
   quebecResident?: boolean;
 }
 
@@ -102,6 +114,15 @@ export function evaluateCountryRules(
   }
   if (code === 'IT' || code === 'ITA' || code === 'ITALY' || code === 'ITALIA') {
     return evaluateItaly(profile, ctx);
+  }
+  if (code === 'CA' || code === 'CAN' || code === 'CANADA') {
+    return evaluateCanada(profile, ctx);
+  }
+  if (code === 'US' || code === 'USA' || code === 'UNITED STATES' || code === 'UNITED STATES OF AMERICA') {
+    return evaluateUnitedStates(profile, ctx);
+  }
+  if (code === 'AU' || code === 'AUS' || code === 'AUSTRALIA') {
+    return evaluateAustralia(profile, ctx);
   }
   return null;
 }
