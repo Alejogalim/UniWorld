@@ -362,7 +362,15 @@ export const useCounselor = create<CounselorState>((set, get) => ({
   async generateCareers() {
     const { sessionId, status, careers, latestBatchIds, weights } = get();
     if (sessionId === null || status !== 'idle') return;
-    if (!counselorCoverage(useProfile.getState().profile).complete) return;
+    const coverage = counselorCoverage(useProfile.getState().profile);
+    if (!coverage.complete) {
+      // Never a silent no-op: say which core areas the counselor still needs.
+      const areas = coverage.missing.map((area) => tc(`profile.areas.${area}`)).join(', ');
+      set({
+        error: { scope: 'careers', missingKey: false, message: tc('errors.gateClosed', { areas }) },
+      });
+      return;
+    }
 
     const previous = latestBatchIds
       ? careers.filter((card) => latestBatchIds.includes(card.id))

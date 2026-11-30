@@ -78,7 +78,8 @@
     "openSettings": "Abrir ajustes",
     "noReply": "Brújula no respondió. Inténtalo otra vez para seguir.",
     "tryAgain": "Reintentar",
-    "switchAndRetry": "Cambiar a {{provider}} y reintentar"
+    "switchAndRetry": "Cambiar a {{provider}} y reintentar",
+    "gateClosed": "Las ideas de carrera necesitan que la Brújula escuche sobre: {{areas}}."
   },
   "noProfile": {
     "title": "Termina tu perfil primero",
