@@ -150,19 +150,22 @@ W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-groundi
   - Filter strategy test: BP's own filters (country + field + tuition) only work by clicking in the page, not through the URL. Test whether the hidden window can apply them by clicking and read the filtered result. If yes → fetch only the filtered rows per search (small and fast). If no → fall back to fetching the whole country listing and filtering locally, cached 30 days; big countries (US ~70k, UK ~21k programmes) then need a one-time background index per country.
 - [x] W0.3 Fixes: page cache, self-grounding hole, `allowedDomains` (+ OpenRouter `include_domains`), search cache key, cancel on leave.
 - [x] W0.4 `AGENTS.md`: conventions, checks (`bun test`, `bun run typecheck`, `bun run check:i18n`, `cargo check`), `WEBKIT_DISABLE_DMABUF_RENDERER=1`, ownership-per-task rule replacing the frozen rule. Restore the product spec `Design.md` (`git show 82a3652:Design.md`) as `PRODUCT.md`.
-- [ ] W0.5 Counselor eval harness v2 (`43-counselor.md`): built and merged; baseline run still needs an OpenRouter key.
+- [x] W0.5 Counselor eval harness v2 (`43-counselor.md`). Baseline (DeepSeek V4.1 Flash, 12 personas × 16 turns): quality 76.1, TTFT p50 1,457 ms / p95 3,206 ms, 50/192 empty replies, careers p50 14.4 s.
 
 ### W1 — three parallel tracks
 
-- [ ] W1.A Globe performance: P1, P2, P3, P6. Redraw only on interaction or animation, idle = 0 frames, AA off with a cheaper edge treatment so it still looks smooth, lower LOD with no visible loss, blur replaced by a static frosted panel. Frame-time harness.
+- [x] W1.A Globe performance. Idle Finder 0 frames (was 288 in 5 s), main thread 3% idle (was 37%), drag p95 4.4 ms (4× CPU throttle p95 14.8 ms), first frame ~560 ms, visual parity checked. Report `.plans/w1-a-perf-report.md`.
 - [ ] W1.B Fetch layer + Bachelorsportal source. Rust: one shared keep-alive HTTP client (also for AI streaming), per-host pacing, hidden-webview fetcher from the spike made production-ready (cancellation, no env knobs). BP via its search API, rules agreed 2026-11-30: only on a student's search, never background indexing; all the student's filters sent to the API; first 20 rows shown at once (~1 s), the rest loaded at 1 request/s up to 100 rows, ranked by us (ignore BP's "featured" order); > 100 matches → say so and suggest narrowing; listings cached 7 days; tuition normalized to EUR with BP's rate table (original kept). Programme pages through the webview at 1 per 2 s, JSON-LD first. Credit: one "Programme data from Bachelorsportal" line per results page, one "View on Bachelorsportal" link on the programme page, full thanks in Settings → About / Data sources.
-- [ ] W1.C AI plumbing + counselor speed: A1–A5, per-job model settings (routine jobs → DeepSeek V4.1 Flash on CommandCode GOAT; counselor chat → OpenRouter, Haiku 5.5, reasoning off), CommandCode provider (OpenAI-compatible), `json_schema`, fallback chain, `data_collection: "deny"`, session caching. Counselor speed tasks in `43-counselor.md`. Switching AI transport onto the Rust shared client happens right after W1.B merges (small follow-up).
+- [x] W1.B done: BP Germany + Computer Science → 98 rows, first 20 in ~0.3 s, all in ~4.2 s, cached repeat 0 ms. Rust net layer blocks private/loopback hosts.
+- [x] W1.C AI plumbing + counselor speed: chat on Haiku 5.5 → TTFT p50 577 ms / p95 729 ms, 0 empty replies, quality 83.8 (3 personas), careers 4.4–5.7 s.
+- [ ] W1.C2 follow-ups (needs the user's CommandCode key): AI transport onto the Rust shared client (`net_stream`, with a body cap), CommandCode reasoning really off/low (verify live), finder plan/rank/extract on `JOB_MODELS`, `jobClients` cleared on reset.
 
 ### W2 — three parallel tracks
 
 - [ ] W2.A 2D Equal Earth map (Canvas2D) + 3D/2D toggle (start 3D) + auto-suggest 2D when measured frame time is high (WebKitGTK GPU name is unreliable, so measure).
-- [ ] W2.B Registry to Rust SQLite (P4): ROR + Wikidata + Hipo searched from Rust, no JSON in the UI thread. Build-time open-data importers: France, Australia, Finland, UK Discover Uni, US Scorecard, O*NET + ESCO career facts; DAAD through the fetch layer. Country → source routing table.
-- [ ] W2.D `CountryRules` (fee status, diploma recognition incl. anabin, routes, national deadlines, visa) + profile additions. See `44-programme-detail.md`. Germany done (`src/core/rules/`, `data/rules/de.json`, 51 tests, fact-checked against anabin/KMK); other countries pending.
+- [x] W2.B1 Registry in Rust SQLite: startup registry work 2.0–2.2 s → ~2–9 ms, query p95 ~1.2 ms, 0 parity mismatches over 31,392 records; `data/registry.sqlite` 19.4 MB.
+- [ ] W2.B2 National sources (FR, AU, FI, UK Discover Uni, DAAD) + country → source routing. O*NET + ESCO career facts table (data track).
+- [ ] W2.D `CountryRules` + profile additions. See `44-programme-detail.md`. Done and fact-checked: DE, NL, UK, IE, SE, FI, FR. Next: US, CA, AU, ES, IT, then the rest of the BP countries (route + visa basics).
 - [ ] W2.C Counselor quality rebuild: C1–C4 and everything in `43-counselor.md` (no stepper, coverage gate, anti-sycophancy rules, one call per turn, editable profile, careers v2, career → finder).
 
 ### W3 — finder and detail on real data
