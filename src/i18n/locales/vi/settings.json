@@ -29,7 +29,7 @@
     },
     "openrouter": {
       "title": "OpenRouter",
-      "finderNeedsKey": "Bản đồ cần khóa OpenRouter."
+      "finderNeedsKey": "Việc xếp hạng và giải thích kết quả cần khóa AI; bản thân tìm kiếm vẫn chạy khi không có khóa."
     },
     "opencode": {
       "title": "OpenCode Go"
@@ -50,7 +50,7 @@
     "connected": "Kết nối hoạt động",
     "testFailed": "Kết nối thất bại",
     "removeKey": "Xóa khóa",
-    "removeOpenrouterConfirm": "Xóa khóa OpenRouter khỏi máy tính này? Bản đồ sẽ không tìm kiếm cho đến khi bạn thêm lại khóa.",
+    "removeOpenrouterConfirm": "Xóa khóa OpenRouter khỏi máy này? Việc xếp hạng và La Bàn sẽ dùng khóa tiếp theo bạn thêm.",
     "removeOpencodeConfirm": "Xóa khóa OpenCode Go khỏi máy tính này? La bàn sẽ dùng OpenRouter.",
     "removeYes": "Có, xóa khóa",
     "cancel": "Hủy",
@@ -78,7 +78,7 @@
   "data": {
     "clear": "Xóa toàn bộ dữ liệu",
     "delete": "Xóa…",
-    "clearConfirm": "Thao tác này xóa khỏi máy tính này: hồ sơ, các cuộc trò chuyện, nghề nghiệp, tìm kiếm, chi tiết đã lưu, danh sách trường và cả hai khóa AI.",
+    "clearConfirm": "Thao tác này xóa hồ sơ, cuộc trò chuyện, nghề nghiệp, dữ liệu chương trình đã lưu đệm, danh sách trường và cả hai khóa AI khỏi máy này.",
     "deleteEverything": "Xóa tất cả",
     "deleting": "Đang xóa…",
     "deleteFailed": "Một số dữ liệu chưa xóa được. {{error}} Hãy thử lại.",

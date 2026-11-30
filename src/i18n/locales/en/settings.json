@@ -29,7 +29,7 @@
     },
     "openrouter": {
       "title": "OpenRouter",
-      "finderNeedsKey": "Atlas needs an OpenRouter key."
+      "finderNeedsKey": "Ranking and explaining results needs an AI key; the search itself works without one."
     },
     "opencode": {
       "title": "OpenCode Go"
@@ -50,7 +50,7 @@
     "connected": "Connection works",
     "testFailed": "Connection failed",
     "removeKey": "Remove key",
-    "removeOpenrouterConfirm": "Remove the OpenRouter key from this computer? Atlas will not search until you add a key again.",
+    "removeOpenrouterConfirm": "Remove the OpenRouter key from this computer? Ranking and Compass will use the next key you add.",
     "removeOpencodeConfirm": "Remove the OpenCode Go key from this computer? Compass will use OpenRouter instead.",
     "removeYes": "Yes, remove key",
     "cancel": "Cancel",
@@ -78,7 +78,7 @@
   "data": {
     "clear": "Delete all data",
     "delete": "Delete…",
-    "clearConfirm": "This deletes your profile, chats, careers, searches, cached details, your university list and both AI keys from this computer.",
+    "clearConfirm": "This deletes your profile, chats, careers, cached programme data, your university list and both AI keys from this computer.",
     "deleteEverything": "Delete everything",
     "deleting": "Deleting…",
     "deleteFailed": "Some data could not be deleted. {{error}} Try again.",

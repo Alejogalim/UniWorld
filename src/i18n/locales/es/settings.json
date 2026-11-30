@@ -29,7 +29,7 @@
     },
     "openrouter": {
       "title": "OpenRouter",
-      "finderNeedsKey": "Atlas necesita una clave de OpenRouter."
+      "finderNeedsKey": "Ordenar y explicar los resultados necesita una clave de IA; la búsqueda funciona sin ella."
     },
     "opencode": {
       "title": "OpenCode Go"
@@ -50,7 +50,7 @@
     "connected": "La conexión funciona",
     "testFailed": "La conexión falló",
     "removeKey": "Quitar clave",
-    "removeOpenrouterConfirm": "¿Quitar la clave de OpenRouter de esta computadora? Atlas no buscará hasta que añadas otra clave.",
+    "removeOpenrouterConfirm": "¿Quitar la clave de OpenRouter de este equipo? El orden y Brújula usarán la siguiente clave que añadas.",
     "removeOpencodeConfirm": "¿Quitar la clave de OpenCode Go de esta computadora? Brújula usará OpenRouter.",
     "removeYes": "Sí, quitar clave",
     "cancel": "Cancelar",
@@ -78,7 +78,7 @@
   "data": {
     "clear": "Borrar todos los datos",
     "delete": "Borrar…",
-    "clearConfirm": "Esto elimina de esta computadora tu perfil, tus chats, carreras, búsquedas, detalles guardados, tu lista de universidades y las dos claves de IA.",
+    "clearConfirm": "Esto borra tu perfil, conversaciones, carreras, datos de programas en caché, tu lista de universidades y ambas claves de IA de este equipo.",
     "deleteEverything": "Borrar todo",
     "deleting": "Borrando…",
     "deleteFailed": "No se pudieron borrar algunos datos. {{error}} Inténtalo de nuevo.",
