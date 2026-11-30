@@ -56,7 +56,21 @@ export function AboutSection() {
       <SettingsRow label={t('about.version')}>
         <span className="font-mono text-[0.8125rem] font-medium tabular-nums text-chart-grey">{version ?? '—'}</span>
       </SettingsRow>
-      <SettingsRow label={t('about.sources')} below={error ? <ErrorNote message={error} /> : undefined}>
+      <SettingsRow
+        label={t('about.sources')}
+        below={
+          <>
+            {error && <ErrorNote message={error} />}
+            <ul className="flex flex-col gap-1">
+              {SOURCES.map((source) => (
+                <li key={source.url} className="text-xs leading-snug text-chart-grey">
+                  {t(source.text)}
+                </li>
+              ))}
+            </ul>
+          </>
+        }
+      >
         {SOURCES.map((source) => (
           <Button key={source.url} variant="quiet" size="sm" className="px-2" title={t(source.text)} onClick={() => open(source.url)}>
             {t(source.name)}
