@@ -1,9 +1,46 @@
+import type { AiJob, ModelChoice } from './contracts';
+
 export const DEFAULT_MODEL = 'deepseek/deepseek-v4.1-flash';
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const OPENCODE_BASE_URL = 'https://opencode.ai/inference/go/openai/v1';
 export const OPENCODE_MODELS_URL = 'https://opencode.ai/inference/go/v1/models';
 export const OPENCODE_MODEL = 'deepseek-v4.1-flash';
 export const OPENCODE_USER_AGENT = 'unifinder/1.0';
+
+/** CommandCode GOAT gateway: OpenAI-compatible chat completions with ZDR enforced per request. */
+export const COMMANDCODE_BASE_URL = 'https://api.commandcode.ai/provider/v1';
+export const COMMANDCODE_MODELS_URL = `${COMMANDCODE_BASE_URL}/models`;
+export const COMMANDCODE_MODEL = 'deepseek/deepseek-v4.1-flash';
+export const COMMANDCODE_USER_AGENT = 'unifinder/1.0';
+
+/** Chat model (plan 43): fast, reasoning off; DeepSeek is the fallback chain. */
+export const CHAT_MODEL = 'anthropic/claude-haiku-5.5';
+export const CHAT_FALLBACK_MODEL = 'deepseek/deepseek-v4.1-flash';
+/** The counselor's answer budget: three short sentences, capped well below a runaway reply. */
+export const CHAT_MAX_TOKENS = 800;
+/** A stream that sends nothing for this long is dead; the caller gets an error instead of a hang. */
+export const STREAM_IDLE_TIMEOUT_MS = 20_000;
+
+/**
+ * Per-job model defaults (plan 43). Chat goes to the fast OpenRouter model with
+ * reasoning off and a fallback chain; every JSON job goes to CommandCode when a
+ * key exists (see `resolveJobChoice`) and to OpenRouter with the same model when
+ * it does not. GLM-5.3 Flash is never a chat model: its thinking is mandatory.
+ */
+export const JOB_MODELS: Record<AiJob, ModelChoice> = {
+  chat: {
+    provider: 'openrouter',
+    model: CHAT_MODEL,
+    reasoning: 'off',
+    fallbacks: [CHAT_FALLBACK_MODEL],
+  },
+  careers: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'low' },
+  notes: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'off' },
+  plan: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'low' },
+  rank: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'off' },
+  extract: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'off' },
+  judge: { provider: 'openrouter', model: CHAT_MODEL, reasoning: 'off' },
+};
 
 /**
  * Countries whose Finder coverage has been tested end-to-end with the

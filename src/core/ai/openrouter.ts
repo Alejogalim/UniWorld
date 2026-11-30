@@ -4,12 +4,14 @@ import {
   OPENROUTER_BASE_URL,
   SEARCH_MAX_CHARACTERS,
   SEARCH_MAX_RESULTS_PER_QUERY,
+  STREAM_IDLE_TIMEOUT_MS,
 } from '../config';
 import { canonicalJson, normalizeUrl } from '../normalize';
 import type { HttpClient } from '../ports';
 import {
-  consumeSse,
+  consumeSseDetailed,
   extractContent,
+  extractUsage,
   ProviderError,
   readError,
   withRetry,
@@ -85,6 +87,39 @@ function markdownLinks(text: string): SearchHit[] {
   return hits;
 }
 
+/**
+ * Routing preferences (plan 43). `data_collection: "deny"` is the new home of
+ * the old `zdr: true`; `sort: "latency"` picks the fastest healthy provider
+ * instead of whichever the router likes today.
+ */
+function providerPrefs(requireParameters = false): Record<string, unknown> {
+  return {
+    data_collection: 'deny',
+    sort: 'latency',
+    ...(requireParameters ? { require_parameters: true } : {}),
+  };
+}
+
+function reasoningPref(effort: ChatOptions['reasoning']): Record<string, unknown> | null {
+  if (!effort) return null;
+  return { effort: effort === 'off' ? 'none' : effort };
+}
+
+function responseFormat(options: ChatOptions): Record<string, unknown> | undefined {
+  if (options.jsonSchema) {
+    return {
+      type: 'json_schema',
+      json_schema: {
+        name: options.jsonSchema.name,
+        strict: true,
+        schema: options.jsonSchema.schema,
+      },
+    };
+  }
+  if (options.json) return { type: 'json_object' };
+  return undefined;
+}
+
 export class OpenRouterClient implements AiClient {
   readonly provider: Provider = 'openrouter';
   private readonly http: HttpClient;
@@ -117,28 +152,82 @@ export class OpenRouterClient implements AiClient {
     });
   }
 
+  /** The request body for one call; shared by chat and stream. */
+  private body(
+    messages: ChatMessage[],
+    options: ChatOptions,
+    stream: boolean,
+  ): Record<string, unknown> {
+    const body: Record<string, unknown> = {
+      model: options.model ?? this.model,
+      messages: this.requestMessages(messages, options),
+      temperature: options.temperature ?? (stream ? 0.6 : 0.2),
+      max_tokens: options.maxTokens ?? (stream ? 1200 : 2000),
+      provider: providerPrefs(Boolean(options.jsonSchema)),
+    };
+    if (options.models?.length) body.models = options.models;
+    const reasoning = reasoningPref(options.reasoning);
+    if (reasoning) body.reasoning = reasoning;
+    if (options.sessionId !== undefined) body.session_id = String(options.sessionId);
+    const format = responseFormat(options);
+    if (format) body.response_format = format;
+    if (stream) {
+      body.stream = true;
+      body.stream_options = { include_usage: true };
+    }
+    return body;
+  }
+
+  /**
+   * Marks the stable system prefix cacheable (Anthropic `cache_control`).
+   * Other providers ignore the part, so this never breaks a fallback.
+   */
+  private requestMessages(messages: ChatMessage[], options: ChatOptions): unknown[] {
+    if (!options.cacheSystem || messages[0]?.role !== 'system') return messages;
+    return messages.map((message, index) =>
+      index === 0
+        ? {
+            role: 'system',
+            content: [
+              { type: 'text', text: message.content, cache_control: { type: 'ephemeral' } },
+            ],
+          }
+        : message,
+    );
+  }
+
+  /** Downgrades structured output when a model cannot honour it: json_schema → json_object → plain. */
+  private downgradeFormat(body: Record<string, unknown>): boolean {
+    const format = body.response_format as { type?: string } | undefined;
+    if (!format) return false;
+    if (format.type === 'json_schema') body.response_format = { type: 'json_object' };
+    else delete body.response_format;
+    // A schema-bound route also asked for parameter matching; drop it with the schema.
+    const provider = body.provider as Record<string, unknown> | undefined;
+    if (provider) delete provider.require_parameters;
+    return true;
+  }
+
   async chat(messages: ChatMessage[], options: ChatOptions = {}): Promise<string> {
     if (options.onToken) return this.stream(messages, options);
 
-    const base: Record<string, unknown> = {
-      model: options.model ?? this.model,
-      messages,
-      temperature: options.temperature ?? 0.2,
-      max_tokens: options.maxTokens ?? 2000,
-      provider: { zdr: true },
-    };
-    if (options.json) base.response_format = { type: 'json_object' };
-
-    let response = await this.post(base, withTimeoutSignal(options.signal ?? this.signal));
-    if (!response.ok && response.status === 400 && options.json) {
-      delete base.response_format;
-      response = await this.post(base, withTimeoutSignal(options.signal ?? this.signal));
+    const body = this.body(messages, options, false);
+    let response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
+    // Some models reject json_schema (or any response_format) with 400; step down, never swallow the call.
+    const rejectable = (status: number) => status === 400 || status === 404 || status === 422;
+    for (let attempt = 0; !response.ok && rejectable(response.status) && attempt < 2; attempt++) {
+      if (!this.downgradeFormat(body)) break;
+      response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
     }
     if (!response.ok) {
       throw new ProviderError(await readError(response), response.status);
     }
     const payload: unknown = await response.json();
-    return extractContent(payload).content;
+    const extracted = extractContent(payload);
+    const usage = extractUsage(payload);
+    if (usage) options.onUsage?.(usage);
+    options.onFinish?.({ finishReason: extracted.finishReason, usage });
+    return extracted.content;
   }
 
   async stream(messages: ChatMessage[], options: ChatOptions = {}): Promise<string> {
@@ -148,19 +237,18 @@ export class OpenRouterClient implements AiClient {
       return this.chat(messages, rest);
     }
 
-    const body: Record<string, unknown> = {
-      model: options.model ?? this.model,
-      messages,
-      temperature: options.temperature ?? 0.6,
-      max_tokens: options.maxTokens ?? 1200,
-      stream: true,
-      provider: { zdr: true },
-    };
-    if (options.json) body.response_format = { type: 'json_object' };
-    // No wall-clock timeout for streaming: only the caller can abort it.
+    const body = this.body(messages, options, true);
+    // No wall-clock cap for streaming: the idle watchdog and the caller's abort end it.
     const response = await this.post(body, options.signal ?? this.signal);
     if (!response.ok) throw new ProviderError(await readError(response), response.status);
-    return consumeSse(response, onToken);
+    const completion = await consumeSseDetailed(response, {
+      onToken,
+      idleTimeoutMs: STREAM_IDLE_TIMEOUT_MS,
+      signal: options.signal ?? this.signal,
+      onUsage: options.onUsage,
+    });
+    options.onFinish?.({ finishReason: completion.finishReason, usage: completion.usage });
+    return completion.content;
   }
 
   private async searchOne(query: string, options: SearchOptions): Promise<SearchHit[]> {
@@ -188,7 +276,7 @@ export class OpenRouterClient implements AiClient {
       temperature: 0,
       max_tokens: 300,
       plugins: [plugin],
-      provider: { zdr: true },
+      provider: providerPrefs(),
     };
     if (options.maxCharacters ?? SEARCH_MAX_CHARACTERS) {
       base.web_search_options = {
@@ -237,7 +325,7 @@ export class OpenRouterClient implements AiClient {
           },
         },
       ],
-      provider: { zdr: true },
+      provider: providerPrefs(),
     };
     const toolResponse = await this.post(toolBody, withTimeoutSignal(options.signal ?? this.signal));
     if (!toolResponse.ok) {
@@ -281,7 +369,7 @@ export class OpenRouterClient implements AiClient {
           model: this.model,
           messages: [{ role: 'user', content: 'ping' }],
           max_tokens: 1,
-          provider: { zdr: true },
+          provider: providerPrefs(),
         });
         return fallback.ok ? { ok: true } : { ok: false, error: await readError(fallback) };
       }

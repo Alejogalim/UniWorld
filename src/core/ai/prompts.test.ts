@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import type { CounselorNotes, Profile } from '../contracts';
-import { careersPrompt, counselorSystemPrompt, detailPrompt, extractionPrompt, notesPrompt, promptRules } from './prompts';
+import {
+  careersPrompt,
+  counselorContextMessage,
+  counselorSystemPrompt,
+  detailPrompt,
+  extractionPrompt,
+  notesPrompt,
+  promptRules,
+} from './prompts';
 
 const en: Profile = { name: 'Ana', primaryLang: 'en', uiLang: 'en', languages: [{ lang: 'en', level: 'C1' }], program: 'IB' };
 const es: Profile = { name: 'Lucía', primaryLang: 'es', uiLang: 'es', languages: [{ lang: 'es', level: 'native' }], program: 'IB' };
@@ -31,9 +39,11 @@ describe('counselorSystemPrompt', () => {
     expect(counselorSystemPrompt(vi)).toContain('"Xem gợi ý nghề nghiệp của tôi"');
   });
 
-  it('carries the answer count for the wrap-up', () => {
-    expect(counselorSystemPrompt(en)).toContain('Student answers so far: 0.');
-    expect(counselorSystemPrompt(en, { studentAnswers: 7 })).toContain('Student answers so far: 7.');
+  it('points the wrap-up at the context note that carries the answer count', () => {
+    expect(counselorSystemPrompt(en)).toContain('The context note says how many answers');
+    expect(counselorSystemPrompt(en)).not.toContain('Student answers so far:');
+    expect(counselorContextMessage(null, 0).content).toContain('Student answers so far: 0.');
+    expect(counselorContextMessage(null, 7).content).toContain('Student answers so far: 7.');
   });
 
   it('has the checklist, the safety override and the intake rule', () => {
@@ -58,12 +68,20 @@ describe('notes', () => {
   };
   const weights = { passions: 5, strengths: 5, goals: 5, earning: 5 };
 
-  it('puts the notes and gaps into the counselor prompt', () => {
+  it('puts the notes and gaps into the trailing context message, not the system prompt', () => {
     const system = counselorSystemPrompt(en, { studentAnswers: 3, notes });
-    expect(system).toContain('Interests: draws comics');
-    expect(system).toContain('Strengths: (nothing yet)');
-    expect(system).toContain('Still unknown: strengths, work style');
-    expect(counselorSystemPrompt(en)).toContain('No notes yet: rely on the messages.');
+    // The prefix must be identical every turn so it can be cached.
+    expect(system).not.toContain('draws comics');
+    expect(system).not.toContain('Student answers so far');
+    expect(counselorSystemPrompt(en)).toBe(system);
+
+    const context = counselorContextMessage(notes, 3);
+    expect(context.role).toBe('user');
+    expect(context.content).toContain('Interests: draws comics');
+    expect(context.content).toContain('Strengths: (nothing yet)');
+    expect(context.content).toContain('Still unknown: strengths, work style');
+    expect(context.content).toContain('Student answers so far: 3.');
+    expect(counselorContextMessage(null, 0).content).toContain('No notes yet: rely on the messages.');
   });
 
   it('builds a note-taker request with the previous notes', () => {

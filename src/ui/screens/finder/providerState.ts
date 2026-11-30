@@ -5,6 +5,7 @@ import { getSetting } from '@/store/settings';
 export const PROVIDER_NAME: Record<Provider, string> = {
   openrouter: 'OpenRouter',
   opencode: 'OpenCode Go',
+  commandcode: 'CommandCode',
 };
 
 export interface FinderProviderState {
@@ -23,6 +24,7 @@ export async function loadFinderProviderState(): Promise<FinderProviderState> {
   ]);
   const hasOpenRouter = Boolean(openrouterKey?.trim());
   const hasOpenCode = Boolean(opencodeKey?.trim());
+  // Finder search needs OpenRouter or OpenCode Go; CommandCode has no web search.
   const preferred = setting === 'openrouter' || setting === 'opencode' ? setting : null;
   return {
     used: chooseFinderProvider({ preferred, hasOpenRouter, hasOpenCode }),

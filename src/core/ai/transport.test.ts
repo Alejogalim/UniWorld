@@ -197,3 +197,52 @@ describe('withTimeoutSignal', () => {
     }
   });
 });
+
+describe('consumeSse guard rails (plan 43)', () => {
+  function streamResponse(body: ReadableStream<Uint8Array>): HttpResponseLike {
+    return {
+      ok: true,
+      status: 200,
+      text: async () => '',
+      json: async () => ({}),
+      body,
+    };
+  }
+
+  it('raises an in-stream error frame instead of returning a silent reply', async () => {
+    const text = 'data: {"error":{"message":"quota exceeded"}}\n\n';
+    const response = streamResponse(new Response(text).body!);
+    const seen: string[] = [];
+    await expect(consumeSse(response, (token) => seen.push(token))).rejects.toBeInstanceOf(
+      ProviderError,
+    );
+    expect(seen).toEqual([]);
+  });
+
+  it('fails an idle stream instead of hanging', async () => {
+    const response = streamResponse(
+      new ReadableStream<Uint8Array>({
+        start() {
+          // never enqueues and never closes: the watchdog must win.
+        },
+      }),
+    );
+    const started = performance.now();
+    await expect(
+      consumeSse(response, () => undefined, { idleTimeoutMs: 20 }),
+    ).rejects.toBeInstanceOf(ProviderError);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('reports usage from a usage-only chunk', async () => {
+    const text =
+      'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n' +
+      'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":9,"completion_tokens":1}}\n\n';
+    const usage: number[] = [];
+    const reply = await consumeSse(streamResponse(new Response(text).body!), () => undefined, {
+      onUsage: (value) => usage.push(value.promptTokens ?? 0),
+    });
+    expect(reply).toBe('Hi');
+    expect(usage).toEqual([9]);
+  });
+});

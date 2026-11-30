@@ -1,3 +1,4 @@
+import type { ChatMessage } from '../ai/types';
 import type { StoredMessage } from '../ports';
 import { stripReplyTags } from './replyTag';
 
@@ -21,6 +22,20 @@ export function readStudentMessage(content: string): StudentTurn {
   const legacy = head[3] === 'Question';
   const firstTopic = head[1] === '1' && head[2] === undefined;
   return { answer, appQuestion: legacy || firstTopic ? question : null };
+}
+
+/**
+ * The conversation as chat messages, with intake frames and control tags
+ * stripped: the model sees plain answers, so the history is append-only and its
+ * prefix stays cacheable (plan 43, "Prompt layout for caching").
+ */
+export function toChatHistory(messages: StoredMessage[]): ChatMessage[] {
+  return messages.map((message) => {
+    if (message.role === 'assistant') {
+      return { role: 'assistant' as const, content: stripReplyTags(message.content) };
+    }
+    return { role: 'user' as const, content: readStudentMessage(message.content).answer };
+  });
 }
 
 /** "Student: …" / "Counselor: …" lines without intake frames or control tags. */

@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Eye, EyeOff, ExternalLink } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCore } from "@/app/useCore";
 import type { Provider } from "@/core/contracts";
-import { setSecret } from "@/store/secrets";
+import { getSecret, setSecret } from "@/store/secrets";
 import { Badge } from "@/ui/components/Chip";
 import { ErrorNote } from "@/ui/components/ErrorNote";
 import { Field } from "@/ui/components/Field";
@@ -17,13 +17,23 @@ import { StepHeading, StepSection, useErrorText } from "./StepParts";
 const KEYS_PAGE = "https://openrouter.ai/keys";
 
 /**
+ * CommandCode is optional and lives only in this step, so its typed value is
+ * remembered here until Finish (the draft store has no field for it).
+ */
+let pendingCommandCodeKey = "";
+
+/**
  * The only place the onboarding touches the keychain. Keys go to the OS keychain
- * (never SQLite, never the profile). An empty OpenCode field removes its stored key.
+ * (never SQLite, never the profile). An empty field keeps what is stored; keys
+ * are removed in Settings, not by emptying a field.
  */
 export async function saveProviderKeys(keys: { openrouter: string; opencode: string }): Promise<void> {
-  // An empty field keeps what is stored. Keys are removed in Settings, not by emptying a field.
   if (keys.openrouter) await setSecret("openrouter", keys.openrouter);
   if (keys.opencode) await setSecret("opencode", keys.opencode);
+  if (pendingCommandCodeKey) {
+    await setSecret("commandcode", pendingCommandCodeKey);
+    pendingCommandCodeKey = "";
+  }
 }
 
 type TestState = { status: "idle" } | { status: "testing" } | { status: "ok" } | { status: "fail"; message: string };
@@ -102,15 +112,37 @@ export function AiKeyStep({ errors }: { errors: Errors }) {
   const openrouterKey = useOnboardingDraft((s) => s.openrouterKey);
   const opencodeKey = useOnboardingDraft((s) => s.opencodeKey);
   const set = useOnboardingDraft((s) => s.set);
+  const [commandcodeKey, setCommandcodeKey] = useState(pendingCommandCodeKey);
+  const [storedCommandcode, setStoredCommandcode] = useState(false);
   const [tests, setTests] = useState<Record<Provider, TestState>>({
     openrouter: { status: "idle" },
     opencode: { status: "idle" },
+    commandcode: { status: "idle" },
   });
   const [openError, setOpenError] = useState<string | null>(null);
 
-  const keyOf = (p: Provider) => (p === "openrouter" ? openrouterKey : opencodeKey);
+  // Presence only; the value never leaves the keychain for display.
+  useEffect(() => {
+    let cancelled = false;
+    getSecret("commandcode")
+      .then((key) => {
+        if (!cancelled) setStoredCommandcode(Boolean(key?.trim()));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const keyOf = (p: Provider) =>
+    p === "openrouter" ? openrouterKey : p === "opencode" ? opencodeKey : commandcodeKey;
   const setKey = (p: Provider, value: string) => {
-    set(p === "openrouter" ? { openrouterKey: value } : { opencodeKey: value });
+    if (p === "openrouter") set({ openrouterKey: value });
+    else if (p === "opencode") set({ opencodeKey: value });
+    else {
+      pendingCommandCodeKey = value;
+      setCommandcodeKey(value);
+    }
     setTests((s) => ({ ...s, [p]: { status: "idle" } }));
   };
 
@@ -184,6 +216,16 @@ export function AiKeyStep({ errors }: { errors: Errors }) {
           test={tests.opencode}
           onTest={() => void test("opencode")}
           stored={useOnboardingDraft((s) => s.storedKeys.opencode)}
+        />
+        <KeyField
+          provider="commandcode"
+          label={t("ai.commandcode.label")}
+          hint={t("ai.commandcode.optional")}
+          value={commandcodeKey}
+          onChange={(v) => setKey("commandcode", v)}
+          test={tests.commandcode}
+          onTest={() => void test("commandcode")}
+          stored={storedCommandcode}
         />
       </div>
 

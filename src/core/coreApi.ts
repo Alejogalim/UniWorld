@@ -39,8 +39,12 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
     listModels: (provider: Provider) => listProviderModels(provider, deps),
     counselor: {
       start: () => counselor.start(),
-      send: (sessionId: number, text: string, onToken?: (token: string) => void) =>
-        counselor.send(sessionId, text, onToken),
+      send: (
+        sessionId: number,
+        text: string,
+        onToken?: (token: string) => void,
+        opts?: { signal?: AbortSignal },
+      ) => counselor.send(sessionId, text, onToken, opts),
       careers: (sessionId: number, weights: CounselorWeights) =>
         counselor.careers(sessionId, weights),
       updateNotes: (sessionId: number) => counselor.updateNotes(sessionId),
