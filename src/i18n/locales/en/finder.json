@@ -219,7 +219,7 @@
       "other": "Also published"
     },
     "evidence": {
-      "open": "Show the evidence",
+      "open": "Show source {{index}}",
       "marker": "src",
       "checked": "Checked {{date}}"
     },
@@ -253,6 +253,56 @@
       "A_LEVELS": "A-Levels",
       "EUROPEAN_BAC": "European Baccalaureate",
       "NATIONAL": "National diploma"
+    },
+    "verdictText": {
+      "info": "Info",
+      "recognition": {
+        "direct": "Your diploma is recognised for direct entry.",
+        "subjectRestricted": "Recognition depends on the subjects you took.",
+        "foundationYear": "You would first need a foundation year (Studienkolleg).",
+        "oneYear": "You would first need one year of university study.",
+        "unknown": "Recognition cannot be decided from the published rules yet."
+      },
+      "grades": {
+        "need": "The programme asks for {{points}} IB points.",
+        "meets": "Your predicted {{predicted}} points meet the published {{points}}.",
+        "notYet": "Your predicted {{predicted}} points are below the published {{points}}."
+      },
+      "subjects": {
+        "need": "Add your IB subjects and levels.",
+        "check": "Check your subject list against the published requirement."
+      },
+      "language": {
+        "sameMeets": "Your {{kind}} {{score}} meets the published {{min}} minimum.",
+        "sameNotYet": "Your {{kind}} {{score}} is below the published {{min}} minimum.",
+        "convertedMeets": "Your {{kind}} {{score}} ({{cefr}}) meets the {{reqKind}} {{min}} minimum ({{reqCefr}}).",
+        "convertedNotYet": "Your {{kind}} {{score}} ({{cefr}}) is below the {{reqKind}} {{min}} minimum ({{reqCefr}}).",
+        "needTest": "Add your English test and score.",
+        "needLevel": "Add your English level.",
+        "floorMeets": "Your English {{level}} meets the {{floor}} national floor.",
+        "floorNotYet": "Your English {{level}} is below the {{floor}} national floor."
+      },
+      "fees": {
+        "need": "Tell us your nationality and residence to find your fee status.",
+        "info": {
+          "home": "You pay the home fee.",
+          "eu": "You pay the EU fee.",
+          "statutory": "You pay the statutory fee.",
+          "international": "You pay the international fee.",
+          "exempt": "You pay no tuition fee.",
+          "unknown": "Your fee status is not published yet."
+        }
+      },
+      "visa": {
+        "required": "You will need a student visa.",
+        "requiredFunds": "You will need a student visa; proof of funds: {{funds}}.",
+        "notRequired": "You do not need a student visa.",
+        "need": "Tell us your nationality to check the visa requirement."
+      },
+      "deadline": {
+        "upcoming": "{{intake}} deadline: {{date}}.",
+        "passed": "The {{intake}} deadline ({{date}}) has passed."
+      }
     }
   }
 }
