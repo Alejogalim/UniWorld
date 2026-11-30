@@ -1,0 +1,67 @@
+{
+  "v": 1,
+  "country": "FR",
+  "effectiveYear": 2026,
+  "retrievedAt": "2026-11-30",
+  "sources": {
+    "fees": {
+      "url": "https://www.campusfrance.org/en/tuition-fees-France",
+      "effectiveYear": 2026,
+      "note": "Campus France (updated 25 June 2026): 2026-27 fees at public HEIs under the higher-education ministry; EU/EEA/CH EUR 178 bachelor, non-EU differentiated EUR 2,902; exemptions by right (Quebec residents, long-term residents, French tax household over two years, refugees, doctoral, CPGE); automatic and discretionary waivers"
+    },
+    "deadlines": {
+      "url": "https://www.parcoursup.gouv.fr/calendrier",
+      "effectiveYear": 2027,
+      "note": "Parcoursup 2027: catalogue 17 Dec 2026; wishes 18 Jan-11 Mar 2027; confirmation 1 Apr 2027; main admission 1 Jun-10 Jul 2027; complementary phase to 9 Sep 2027"
+    },
+    "dap": {
+      "url": "https://www.enseignementsup-recherche.gouv.fr/fr/dossier-blanc-demande-d-admission-prealable-dap-pour-une-premiere-inscription-dans-une-universite-46452",
+      "effectiveYear": 2027,
+      "note": "Ministry of Higher Education: DAP dossier blanc 2027-28 mandatory for non-EU/EEA/Swiss nationals holding a foreign secondary diploma; 1 Oct-15 Dec 2026; universities reply by 30 Apr 2027; student reply by 31 May 2027; EU/EEA/Swiss and French/European bac holders use Parcoursup; language test unless exempt"
+    },
+    "recognition": {
+      "url": "https://www.france-education-international.fr/article/les-procedures-devaluation-des-diplomes-au-centre-enic-naric-france",
+      "effectiveYear": 2026,
+      "note": "ENIC-NARIC France: attestation de comparabilite under the Lisbon Recognition Convention; advisory only, not legally binding; the institution decides admission"
+    },
+    "visa": {
+      "url": "https://france-visas.gouv.fr/etudiant",
+      "effectiveYear": 2026,
+      "note": "France-Visas: long-stay VLS-TS for courses over three months; visa fee EUR 50 in Etudes en France countries, EUR 99 elsewhere"
+    },
+    "funds": {
+      "url": "https://uk.diplomatie.gouv.fr/en/france-visas-french-student-visa-important-announcement",
+      "effectiveYear": 2026,
+      "note": "French Embassy (28 July 2026, updated 10 Aug 2026): minimum proof of financial resources for a student visa is EUR 877.50 per month from 1 Aug 2026, replacing EUR 615 (Decret 2026-526)"
+    },
+    "language": {
+      "url": "https://www.enseignementsup-recherche.gouv.fr/fr/dossier-blanc-demande-d-admission-prealable-dap-pour-une-premiere-inscription-dans-une-universite-46452",
+      "effectiveYear": 2027,
+      "note": "DAP applicants must normally sit a paid language test unless exempt; French-taught programmes set their own French requirement"
+    }
+  },
+  "curated": {
+    "fees": {
+      "bachelorEu": 178,
+      "bachelorNonEu": 2902,
+      "masterEu": 255,
+      "masterNonEu": 3950,
+      "engineeringEu": 630,
+      "doctoralEu": 397,
+      "doctoralNonEu": 398,
+      "privateMin": 6000,
+      "privateMax": 18000
+    },
+    "visa": {
+      "fundsMonth": 877.5,
+      "fundsMonthPrevious": 615,
+      "visaFeeEef": 50,
+      "visaFeeOther": 99
+    },
+    "taxHouseholdYears": 2,
+    "deadlines": {
+      "parcoursup": { "catalogue": "12-17", "wishes": "01-18", "wishesClose": "03-11", "confirm": "04-01", "admissionEnd": "07-10" },
+      "dap": { "opens": "10-01", "close": "12-15", "universityReply": "04-30", "studentReply": "05-31" }
+    }
+  }
+}
