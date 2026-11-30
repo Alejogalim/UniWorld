@@ -433,20 +433,14 @@ export async function discoverPages(row: ProgrammeRow, options: DiscoveryOptions
     const found = await options.search(query, officialDomains, options.signal);
     searches = 1;
     const seen = new Set(hits.map((hit) => normalizeUrl(hit.url)));
-    let hydrated = 0;
-    for (const hit of found) {
-      if (seen.has(normalizeUrl(hit.url))) continue;
-      seen.add(normalizeUrl(hit.url));
+    // A search result carries a provider highlight, not the page. Only text we
+    // fetched ourselves may become evidence, so a result that cannot be fetched
+    // is dropped instead of being quoted from its snippet.
+    const fresh = found.filter((hit) => !seen.has(normalizeUrl(hit.url))).slice(0, 2);
+    for (const hit of fresh) {
       options.signal?.throwIfAborted();
-      if (hydrated < 1 && officialDomains.length > 0) {
-        const full = await hydrateHit(options.deps.http, hit, options.signal);
-        if (full) {
-          hits.push(full);
-          hydrated += 1;
-          continue;
-        }
-      }
-      hits.push(hit);
+      const full = await hydrateHit(options.deps.http, hit, options.signal);
+      if (full) hits.push(full);
     }
   }
 
