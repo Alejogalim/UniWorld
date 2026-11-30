@@ -8,7 +8,7 @@ const KEYCHAIN_SERVICE: &str = "com.uniworld.app";
 /// The only keychain entries the app may touch. Anything else is refused, so a script in the
 /// webview cannot read other entries under the same service.
 fn is_allowed_account(account: &str) -> bool {
-    matches!(account, "openrouter" | "opencode") || (cfg!(test) && account == "__uniworld_selftest__")
+    matches!(account, "openrouter" | "opencode" | "commandcode") || (cfg!(test) && account == "__uniworld_selftest__")
 }
 
 fn entry(account: &str) -> Result<Entry, String> {

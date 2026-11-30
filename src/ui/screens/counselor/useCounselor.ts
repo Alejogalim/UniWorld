@@ -102,8 +102,12 @@ interface CounselorState {
   error: CounselorError | null;
   pending: Pending | null;
   loaded: boolean;
+  /** Aborts the reply in flight; the partial text stays on screen. */
+  abort: AbortController | null;
   ensureLoaded(): Promise<void>;
   sendAnswer(text: string): Promise<void>;
+  /** Stops the reply in flight, keeping whatever text already arrived. */
+  stop(): void;
   retry(): Promise<void>;
   switchProviderAndRetry(): Promise<void>;
   generateCareers(): Promise<void>;
@@ -171,15 +175,23 @@ async function failureFrom(
 }
 
 /**
- * Points the session at the provider the user chose in Settings, so it applies to the existing chat.
- * Only switches when the chosen provider has a key; otherwise the session keeps its provider.
+ * The provider sync runs once per session in memory: the setting and the keys
+ * are read together, and the UPDATE only runs when the choice changes. This is
+ * the pre-send chatter plan 43 removes (no unconditional write every turn).
  */
+let appliedProvider: { sessionId: number; provider: Provider | null } | null = null;
+
 async function syncSessionProvider(sessionId: number): Promise<void> {
-  const setting = await getSetting('default_provider');
-  const [openrouter, opencode] = await Promise.all([getSecret('openrouter'), getSecret('opencode')]);
-  const provider = chooseSessionProvider(setting, (p) =>
-    Boolean((p === 'openrouter' ? openrouter : opencode)?.trim()),
-  );
+  if (appliedProvider?.sessionId === sessionId) return;
+  const [setting, openrouter, opencode, commandcode] = await Promise.all([
+    getSetting('default_provider'),
+    getSecret('openrouter'),
+    getSecret('opencode'),
+    getSecret('commandcode'),
+  ]);
+  const keys: Record<Provider, string | null> = { openrouter, opencode, commandcode };
+  const provider = chooseSessionProvider(setting, (p) => Boolean(keys[p]?.trim()));
+  appliedProvider = { sessionId, provider };
   if (!provider) return;
   const db = await getDb();
   await db.execute('UPDATE counselor_session SET provider = $1 WHERE id = $2', [provider, sessionId]);
@@ -189,15 +201,6 @@ let persistence: Promise<SqlCounselorStore> | null = null;
 function store(): Promise<SqlCounselorStore> {
   persistence ??= createTauriSqlClient().then((sql) => new SqlCounselorStore(sql));
   return persistence;
-}
-
-async function countStudentMessages(sessionId: number): Promise<number> {
-  const db = await getDb();
-  const rows = await db.select<{ n: number }[]>(
-    "SELECT COUNT(*) AS n FROM counselor_message WHERE session_id = $1 AND role = 'user'",
-    [sessionId],
-  );
-  return Number(rows[0]?.n ?? 0);
 }
 
 /**
@@ -238,27 +241,53 @@ function refreshNotes(sessionId: number): void {
   });
 }
 
+/** One paint per animation frame: a token burst never re-renders the log per token. */
+function scheduleFrame(callback: () => void): number {
+  if (typeof requestAnimationFrame === 'function') return requestAnimationFrame(callback);
+  return setTimeout(callback, 16) as unknown as number;
+}
+
+function cancelFrame(handle: number): void {
+  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(handle);
+  else clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
+}
+
 /** Streams one exchange with the AI and records what it means for the intake. */
 async function runSend(pending: Pending): Promise<void> {
   const counselorId = uid();
+  const abort = new AbortController();
   useCounselor.setState((s) => ({
     status: 'sending',
     pending,
     error: null,
+    abort,
     messages: [...s.messages, { id: counselorId, role: 'counselor', text: '', streaming: true }],
   }));
+
+  let raw = '';
+  let frame: number | null = null;
+  const paint = () => {
+    frame = null;
+    const text = visibleReply(raw);
+    useCounselor.setState((s) => ({
+      messages: s.messages.map((m) => (m.id === counselorId ? { ...m, text } : m)),
+    }));
+  };
+  const onToken = (token: string) => {
+    raw += token;
+    if (frame === null) frame = scheduleFrame(paint);
+  };
 
   try {
     const sessionId = await ensureSession();
     await syncSessionProvider(sessionId);
-    let raw = '';
-    const reply = await useCore().counselor.send(sessionId, pending.encoded, (token) => {
-      raw += token;
-      const text = visibleReply(raw);
-      useCounselor.setState((s) => ({
-        messages: s.messages.map((m) => (m.id === counselorId ? { ...m, text } : m)),
-      }));
+    const reply = await useCore().counselor.send(sessionId, pending.encoded, onToken, {
+      signal: abort.signal,
     });
+    if (frame !== null) {
+      cancelFrame(frame);
+      frame = null;
+    }
 
     useCounselor.setState((s) => {
       const outcome = intakeOutcome(pending, reply, s.intakeStep);
@@ -273,10 +302,29 @@ async function runSend(pending: Pending): Promise<void> {
         followUp: outcome.followUp,
         status: 'idle' as const,
         pending: null,
+        // Counted here, not with a COUNT query after every turn.
+        studentCount: s.studentCount + 1,
       };
     });
     refreshNotes(sessionId);
   } catch (err) {
+    if (frame !== null) {
+      cancelFrame(frame);
+      frame = null;
+    }
+    // A stopped reply is not a failure: keep the partial text and clear the spinner.
+    if (abort.signal.aborted) {
+      useCounselor.setState((s) => ({
+        status: 'idle',
+        error: null,
+        messages: s.messages.flatMap((m) => {
+          if (m.id !== counselorId) return [m];
+          if (m.text === '') return [];
+          return [{ ...m, streaming: false }];
+        }),
+      }));
+      return;
+    }
     const failure = await failureFrom(err, 'chat', useCounselor.getState().sessionId);
     useCounselor.setState((s) => ({
       status: 'idle',
@@ -288,12 +336,7 @@ async function runSend(pending: Pending): Promise<void> {
       }),
     }));
   } finally {
-    // The core stores the student's message before the AI call, so the DB count is the truth.
-    const sessionId = useCounselor.getState().sessionId;
-    if (sessionId !== null) {
-      const studentCount = await countStudentMessages(sessionId);
-      useCounselor.setState({ studentCount });
-    }
+    useCounselor.setState({ abort: null });
   }
 }
 
@@ -311,6 +354,7 @@ export const useCounselor = create<CounselorState>((set, get) => ({
   error: null,
   pending: null,
   loaded: false,
+  abort: null,
 
   ensureLoaded() {
     if (get().loaded) return Promise.resolve();
@@ -340,6 +384,10 @@ export const useCounselor = create<CounselorState>((set, get) => ({
       messages: [...s.messages, { id: uid(), role: 'student', text }],
     }));
     await runSend({ encoded, intakeN, followUp: asFollowUp });
+  },
+
+  stop() {
+    get().abort?.abort();
   },
 
   async retry() {
@@ -413,6 +461,7 @@ export const useCounselor = create<CounselorState>((set, get) => ({
       const db = await getDb();
       await db.execute("UPDATE counselor_session SET status = 'closed' WHERE id = $1", [sessionId]);
     }
+    appliedProvider = null;
     set({
       sessionId: null,
       messages: [questionBubble(1)],
@@ -424,6 +473,7 @@ export const useCounselor = create<CounselorState>((set, get) => ({
       latestBatchIds: null,
       error: null,
       pending: null,
+      abort: null,
     });
     clearLatestBatch();
   },
@@ -434,6 +484,7 @@ let loadPromise: Promise<void> | null = null;
 /** Forgets the counselor on this screen (used when all local data is deleted). */
 export function resetCounselorState(): void {
   clearLatestBatch();
+  appliedProvider = null;
   useCounselor.setState({
     sessionId: null,
     messages: [],
@@ -448,6 +499,7 @@ export function resetCounselorState(): void {
     error: null,
     pending: null,
     loaded: false,
+    abort: null,
   });
 }
 

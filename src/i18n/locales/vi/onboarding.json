@@ -111,7 +111,11 @@
     "connected": "Kết nối hoạt động",
     "failedTitle": "Kết nối thất bại",
     "noDetail": "Nhà cung cấp không nêu lý do. Kiểm tra khóa và thử lại.",
-    "savedInKeychain": "Đã lưu trong chuỗi khóa của máy. Nhập khóa mới để thay thế."
+    "savedInKeychain": "Đã lưu trong chuỗi khóa của máy. Nhập khóa mới để thay thế.",
+    "commandcode": {
+      "label": "Khóa CommandCode",
+      "optional": "Tùy chọn. Dùng cho ý tưởng nghề nghiệp và ghi chú."
+    }
   },
   "actions": {
     "next": "Tiếp",

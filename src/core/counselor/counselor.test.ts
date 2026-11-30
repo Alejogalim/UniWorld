@@ -4,7 +4,7 @@ import { StaticProfile, StaticSettings } from '../adapters/env';
 import { InMemoryCounselorStore } from '../adapters/memory';
 import type { HttpClient, HttpRequestInit, HttpResponseLike } from '../ports';
 import { NOTES_RECENT_MESSAGES } from '../config';
-import { Counselor, recentTurns } from './index';
+import { Counselor, NO_REPLY_MESSAGE, recentTurns } from './index';
 
 const profile: Profile = {
   name: 'Ana',
@@ -49,19 +49,33 @@ const notesJson = JSON.stringify({
   gaps: ['values', 'money'],
 });
 
+/** The text of a message whose content may be a string or cacheable text parts. */
+function contentText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (!Array.isArray(value)) return '';
+  return value
+    .map((part) => (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string'
+      ? (part as { text: string }).text
+      : ''))
+    .join('');
+}
+
 class FakeHttp implements HttpClient {
   calls = 0;
   systems: string[] = [];
   requests: { system: string; user: string }[] = [];
+  /** Every request's messages, for prefix/history assertions. */
+  histories: { role: string; content: unknown }[][] = [];
 
   async fetch(_url: string, init?: HttpRequestInit): Promise<HttpResponseLike> {
     this.calls++;
     const body = JSON.parse(init?.body ?? '{}') as {
-      messages?: { role: string; content: string }[];
+      messages?: { role: string; content: unknown }[];
     };
-    const system = body.messages?.[0]?.content ?? '';
+    const system = contentText(body.messages?.[0]?.content);
     this.systems.push(system);
-    this.requests.push({ system, user: body.messages?.at(-1)?.content ?? '' });
+    this.histories.push(body.messages ?? []);
+    this.requests.push({ system, user: contentText(body.messages?.at(-1)?.content) });
     const content = system.includes('career synthesizer')
       ? careersJson
       : system.includes('counselor note-taker')
@@ -77,7 +91,7 @@ class FakeHttp implements HttpClient {
   }
 }
 
-function deps(http: FakeHttp, store: InMemoryCounselorStore) {
+function deps(http: HttpClient, store: InMemoryCounselorStore) {
   return {
     http,
     secrets: {
@@ -117,15 +131,37 @@ describe('Counselor', () => {
     ]);
   });
 
-  it('tells the prompt how many answers the student has given', async () => {
+  it('keeps the cached system prefix stable and counts answers in the trailing context', async () => {
     const store = new InMemoryCounselorStore();
     const http = new FakeHttp();
     const counselor = new Counselor(deps(http, store), store);
     const { sessionId } = await counselor.start();
     await counselor.send(sessionId, 'I love building things.');
     await counselor.send(sessionId, 'Mostly robots.');
-    expect(http.systems[0]).toContain('Student answers so far: 1.');
-    expect(http.systems[1]).toContain('Student answers so far: 2.');
+    // Same prefix every turn: this is what makes provider-side caching possible.
+    expect(http.systems[0]).toBe(http.systems[1]);
+    expect(http.requests[0]?.user).toContain('Student answers so far: 1.');
+    expect(http.requests[1]?.user).toContain('Student answers so far: 2.');
+  });
+
+  it('strips older intake frames but keeps the frame of the answer being sent', async () => {
+    const store = new InMemoryCounselorStore();
+    const http = new FakeHttp();
+    const counselor = new Counselor(deps(http, store), store);
+    const { sessionId } = await counselor.start();
+    const frame = (n: number, answer: string) =>
+      `[intake ${n}/6] Topic: "Question ${n}"\nAnswer: ${answer}\n(Follow-up allowed: yes. Next topic: "Question ${n + 1}")`;
+
+    await counselor.send(sessionId, frame(1, 'Video games'));
+    await counselor.send(sessionId, frame(2, 'My grandma'));
+
+    const second = http.histories[1] ?? [];
+    // [system, answer 1, reply 1, answer 2 (framed), context]
+    expect(second).toHaveLength(5);
+    expect(contentText(second[1]!.content)).toBe('Video games');
+    expect(second[2]!.role).toBe('assistant');
+    expect(contentText(second[3]!.content)).toContain('[intake 2/6]');
+    expect(contentText(second[3]!.content)).toContain('My grandma');
   });
 
   it('generates and stores 3-5 career paths with weighted fits', async () => {
@@ -176,7 +212,7 @@ describe('Counselor', () => {
     expect(await store.getNotes(sessionId)).toEqual(notes);
 
     await counselor.send(sessionId, 'Mostly at home.');
-    expect(http.systems.at(-1)).toContain('Interests: builds robots');
+    expect(http.requests.at(-1)?.user).toContain('Interests: builds robots');
   });
 
   it('keeps chatting when the notes cannot be read', async () => {
@@ -242,5 +278,90 @@ describe('recentTurns', () => {
 describe('NOTES_RECENT_MESSAGES', () => {
   it('sees half the chat-history window so corrections reach the notes', () => {
     expect(NOTES_RECENT_MESSAGES).toBe(20);
+  });
+});
+
+class SequenceHttp implements HttpClient {
+  readonly bodies: Record<string, unknown>[] = [];
+
+  constructor(private readonly replies: (() => HttpResponseLike)[]) {}
+
+  async fetch(_url: string, init?: HttpRequestInit): Promise<HttpResponseLike> {
+    this.bodies.push(JSON.parse(init?.body ?? '{}') as Record<string, unknown>);
+    const reply = this.replies[Math.min(this.bodies.length - 1, this.replies.length - 1)]!;
+    return reply();
+  }
+}
+
+function jsonReply(content: string, finishReason = 'stop'): HttpResponseLike {
+  const payload = { choices: [{ message: { content }, finish_reason: finishReason }] };
+  return {
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify(payload),
+    json: async () => payload,
+  };
+}
+
+function streamReply(content: string, finishReason: string): HttpResponseLike {
+  const text = `data: ${JSON.stringify({
+    choices: [{ delta: { content }, finish_reason: finishReason }],
+  })}\n\ndata: [DONE]\n\n`;
+  return {
+    ok: true,
+    status: 200,
+    text: async () => text,
+    json: async () => ({}),
+    body: new Response(text).body,
+  };
+}
+
+describe('Counselor reply guard (plan 43)', () => {
+  it('retries once when the streamed reply is cut off and stores the complete retry', async () => {
+    const store = new InMemoryCounselorStore();
+    const http = new SequenceHttp([
+      () => streamReply('That sounds', 'length'),
+      () => jsonReply('That sounds meaningful. What draws you to it?'),
+    ]);
+    const counselor = new Counselor(deps(http, store), store);
+    const { sessionId } = await counselor.start();
+
+    const tokens: string[] = [];
+    const reply = await counselor.send(sessionId, 'I love building things.', (token) =>
+      tokens.push(token),
+    );
+
+    expect(reply).toBe('That sounds meaningful. What draws you to it?');
+    // The retry is not streamed: the first text is already on screen.
+    expect(tokens).toEqual(['That sounds']);
+    expect(http.bodies).toHaveLength(2);
+    const messages = await store.listMessages(sessionId);
+    expect(messages.at(-1)).toEqual({ role: 'assistant', content: reply });
+  });
+
+  it('never stores an empty reply', async () => {
+    const store = new InMemoryCounselorStore();
+    const http = new SequenceHttp([() => jsonReply(''), () => jsonReply('')]);
+    const counselor = new Counselor(deps(http, store), store);
+    const { sessionId } = await counselor.start();
+
+    await expect(counselor.send(sessionId, 'Hello')).rejects.toThrow(NO_REPLY_MESSAGE);
+    const messages = await store.listMessages(sessionId);
+    expect(messages.some((message) => message.role === 'assistant')).toBe(false);
+  });
+
+  it('surfaces an abort instead of storing a partial reply', async () => {
+    const store = new InMemoryCounselorStore();
+    const http = new SequenceHttp([() => streamReply('Par', 'stop')]);
+    const counselor = new Counselor(deps(http, store), store);
+    const { sessionId } = await counselor.start();
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      counselor.send(sessionId, 'Hello', undefined, { signal: controller.signal }),
+    ).rejects.toBeDefined();
+    const messages = await store.listMessages(sessionId);
+    expect(messages.some((message) => message.role === 'assistant')).toBe(false);
   });
 });

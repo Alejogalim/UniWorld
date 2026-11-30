@@ -98,8 +98,8 @@ export function createAppCore(): CoreApi {
     listModels: async (provider) => (await getReady()).listModels(provider),
     counselor: {
       start: async () => (await getReady()).counselor.start(),
-      send: async (sessionId, text, onToken) =>
-        (await getReady()).counselor.send(sessionId, text, onToken),
+      send: async (sessionId, text, onToken, opts) =>
+        (await getReady()).counselor.send(sessionId, text, onToken, opts),
       careers: async (sessionId, weights) =>
         (await getReady()).counselor.careers(sessionId, weights),
       updateNotes: async (sessionId) => (await getReady()).counselor.updateNotes(sessionId),

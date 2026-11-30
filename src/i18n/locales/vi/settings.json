@@ -68,7 +68,12 @@
       "retry": "Thử lại",
       "saved": "Đã tự động lưu mô hình.",
       "saveFailed": "Không lưu được mô hình: {{error}}"
-    }
+    },
+    "commandcode": {
+      "title": "CommandCode",
+      "hint": "Dùng cho ý tưởng nghề nghiệp, ghi chú và các tác vụ JSON khác. Không cần cho chat."
+    },
+    "removeCommandcodeConfirm": "Xóa khóa CommandCode khỏi máy này? Các tác vụ JSON sẽ dùng OpenRouter thay thế."
   },
   "data": {
     "clear": "Xóa toàn bộ dữ liệu",

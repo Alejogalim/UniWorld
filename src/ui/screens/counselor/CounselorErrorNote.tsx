@@ -11,7 +11,7 @@ interface CounselorErrorNoteProps {
   canRetry: boolean;
 }
 
-const PROVIDER_NAME = { openrouter: "OpenRouter", opencode: "OpenCode Go" } as const;
+const PROVIDER_NAME = { openrouter: "OpenRouter", opencode: "OpenCode Go", commandcode: "CommandCode" } as const;
 
 /** A designed error: says what went wrong, then offers the one action that fixes it. */
 export function CounselorErrorNote({ error, title, canRetry }: CounselorErrorNoteProps) {

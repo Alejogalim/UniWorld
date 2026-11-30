@@ -176,11 +176,16 @@ function KeyRow({ provider, present, title, description, removeConfirm, onChange
 export function AiSection() {
   const { t } = useTranslation('settings');
   const core = useCore();
-  const [present, setPresent] = useState<Presence>({ openrouter: null, opencode: null });
+  const [present, setPresent] = useState<Presence>({
+    openrouter: null,
+    opencode: null,
+    commandcode: null,
+  });
   const [provider, setProvider] = useState<Provider>('openrouter');
   const [savedModels, setSavedModels] = useState<Record<Provider, string>>({
     openrouter: '',
     opencode: '',
+    commandcode: '',
   });
   const [modelsByProvider, setModelsByProvider] = useState<Partial<Record<Provider, AiModel[]>>>({});
   const [modelsBusy, setModelsBusy] = useState(false);
@@ -195,8 +200,16 @@ export function AiSection() {
 
   // Presence only: the key values never leave the keychain for display.
   const refreshPresence = useCallback(async () => {
-    const [openrouter, opencode] = await Promise.all([getSecret('openrouter'), getSecret('opencode')]);
-    setPresent({ openrouter: Boolean(openrouter?.trim()), opencode: Boolean(opencode?.trim()) });
+    const [openrouter, opencode, commandcode] = await Promise.all([
+      getSecret('openrouter'),
+      getSecret('opencode'),
+      getSecret('commandcode'),
+    ]);
+    setPresent({
+      openrouter: Boolean(openrouter?.trim()),
+      opencode: Boolean(opencode?.trim()),
+      commandcode: Boolean(commandcode?.trim()),
+    });
   }, []);
 
   useEffect(() => {
@@ -213,6 +226,7 @@ export function AiSection() {
         setSavedModels({
           openrouter: openrouterModel ?? '',
           opencode: opencodeModel ?? '',
+          commandcode: '',
         });
       })
       .catch((err: unknown) => {
@@ -376,6 +390,15 @@ export function AiSection() {
           removeConfirm={t('ai.removeOpencodeConfirm')}
           onChanged={refreshPresence}
           onRemoved={removeOpencode}
+        />
+        <KeyRow
+          provider="commandcode"
+          present={present.commandcode}
+          title={t('ai.commandcode.title')}
+          description={t('ai.commandcode.hint')}
+          removeConfirm={t('ai.removeCommandcodeConfirm')}
+          onChanged={refreshPresence}
+          onRemoved={refreshPresence}
         />
       </SettingsGroup>
 
