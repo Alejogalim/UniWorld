@@ -69,6 +69,8 @@ export interface Profile {
   intakeYear?: number; // first academic year the student wants to start
   /** Already holds or is studying for a degree at the same level (NL/IE fees). */
   priorDegree?: boolean;
+  /** Completed years of university study (some recognition rules need one year). */
+  universityYearsCompleted?: number;
   budget?: { maxPerYear: Money } | { freeOnly: true };
   // ----- plan 43: what the counselor learned, visible and editable -----
   counselorFacts?: CounselorFacts;
@@ -100,7 +102,7 @@ export interface LanguageTest {
 
 export type ProfileField =
   | 'nationalities' | 'residence' | 'residenceYears' | 'diploma' | 'subjects' | 'grades'
-  | 'languageTests' | 'intakeYear' | 'priorDegree' | 'budget';
+  | 'languageTests' | 'intakeYear' | 'priorDegree' | 'universityYearsCompleted' | 'budget';
 
 // ---------- Counselor ----------
 /** Importance sliders, 1–10 (Design §7.2). */
@@ -314,7 +316,8 @@ export interface CountryRulesResult {
   defaultFee: RuleVerdict<Money | null>;
   recognition: RuleVerdict<RecognitionClass>;
   routes: { name: string; url: string; deadlines: RouteDeadline[] }[];
-  visa: RuleVerdict<{ required: boolean; fundsProof?: Money }>;
+  /** `required: null` when it can't be decided yet (see `needs`). */
+  visa: RuleVerdict<{ required: boolean | null; fundsProof?: Money }>;
   languageFloor: RuleVerdict<string | null>;
 }
 
