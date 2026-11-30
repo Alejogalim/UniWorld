@@ -120,7 +120,27 @@ Source: OpenRouter `/api/v1/models` + `/endpoints`, Artificial Analysis index, C
 
 ## Waves
 
-Each task: one m1 builder + one m1 checker, own git worktree, only its listed files. Max 3 in parallel. UI tasks need a screenshot plus frame-time numbers. The planner (main agent) owns `src/core/contracts.ts` and merges.
+### How we execute
+
+- **Planner (Opus, main session):** writes contracts, one spec per task (files owned, steps, acceptance with numbers), all AI prompts the product depends on (counselor system prompt, extraction schemas), reviews every diff, merges. Never builds big features itself.
+- **Builders (DeepSeek V4.1 Flash, m1):** one per task, own git worktree, only its listed files; runs only its own tests + typecheck.
+- **Checker per task:** a fresh m1 that did not write the code reviews diff vs spec and runs the task's checks. High-risk tasks (W0.2 webview, W1.B fetch layer, W3.B detail, anything touching `Verified`) also get an Opus reviewer pass.
+- **Gates, not opinions:** a task merges only when its acceptance numbers are met (tests, frame time, TTFT, cost per open, screenshots for UI).
+- **Parallel:** 3 code tracks at a time; pure data tasks (`CountryRules` per country, importers) may run as extra tracks because they touch no shared code.
+- **User checkpoints:** after W0.2 (decision), after W1.A/W2.A (look and feel), after W2.C (read counselor transcripts), after W3.B (open real programmes).
+
+### Order
+
+1. **W0.1 contracts + W0.4 AGENTS.md** (planner, first, blocks everything).
+2. In parallel: **W0.2 webview spike**, **W0.3 fixes**, **W0.5 eval harness v2**. Data track starts: **W2.D CountryRules** for Germany (anabin) — it is independent data.
+3. **Decision gate** on W0.2 → finalize the BP adapter spec.
+4. **W1.A globe**, **W1.B fetch layer + BP adapter**, **W1.C AI plumbing + counselor speed**. Data track continues: CountryRules NL, UK, IE, SE, FI.
+5. **W2.A 2D map + toggle**, **W2.B registry + importers**, **W2.C counselor quality**. Data track: CountryRules FR, ES, IT, US, CA, AU, rest.
+6. **W3.A finder**, **W3.B detail**, **W3.C UI weight**.
+7. **W4** bake-off, evals + CI gates, SQL hardening, installers.
+
+W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-grounding hole, `allowedDomains` (F9), search cache key (F7), cancel on leave. F2–F4, F8 live in the AI-first search path that W3.A replaces; skip them unless W3 slips.
+
 
 ### W0 — foundation (about 1 day, mostly sequential)
 
