@@ -3,7 +3,7 @@
  * from the student's own profile; nothing is invented, and no AI is involved.
  */
 import type { Lang, Level, Money, Profile, ProgrammeRow } from '../contracts';
-import { studentLevel, speaksAtB2 } from '../grounding/languages';
+import { levelScore, studentLevel, speaksAtB2 } from '../grounding/languages';
 import { normalizeText } from '../normalize';
 
 export interface FitScores {
@@ -183,8 +183,19 @@ export function templateWhyFits(
 
   const languages = row.languages ?? [];
   if (languages.length > 0) {
-    const language = languageLabel(languages[0], lang);
-    const level: Level | null = profile ? studentLevel(profile, languages[0]) : null;
+    // Name the language the student already speaks when the row offers more than one.
+    let best = languages[0];
+    let bestScore = -1;
+    for (const code of languages) {
+      const level: Level | null = profile ? studentLevel(profile, code) : null;
+      const score = level ? (speaksAtB2(level) ? 100 : levelScore(level)) : 0;
+      if (score > bestScore) {
+        best = code;
+        bestScore = score;
+      }
+    }
+    const language = languageLabel(best, lang);
+    const level: Level | null = profile ? studentLevel(profile, best) : null;
     parts.push(
       level
         ? speaksAtB2(level)

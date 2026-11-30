@@ -203,7 +203,7 @@ export const useFinder = create<FinderState>((set, get) => ({
           set({ phase: 'done', usage: event.usage ?? null, stage: null });
           break;
         case 'error':
-          set({ phase: 'error', error: event.message, stage: null });
+          set({ phase: 'error', error: finderErrorMessage(event.message), stage: null });
           break;
       }
     };
@@ -224,7 +224,7 @@ export const useFinder = create<FinderState>((set, get) => ({
       set({
         phase: 'error',
         stage: null,
-        error: err instanceof Error ? err.message : String(err),
+        error: finderErrorMessage(err instanceof Error ? err.message : String(err)),
       });
     } finally {
       controllerByRun.delete(id);
