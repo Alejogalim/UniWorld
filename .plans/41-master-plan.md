@@ -13,12 +13,20 @@ Research: m1 agents `RepoInventory`, `ModelResearch`, `SourceResearch` (2026-11-
 - Scope: every BP country first. Latin America and other gaps later.
 - Finder filters: country **or** continent, career (field of study), free / not free.
 - The frozen-folders rule is dropped. File ownership is assigned per task instead (see Execution).
+- Bar for everything: highest quality and near-instant. Every wave has a speed gate, not only a feature list.
 
 ## Core idea
 
 The AI never names universities or numbers. Candidates come from data we actually fetched. The AI plans queries, ranks, extracts, and talks.
 Every fact shown is one of: **Verified** (quote + link + date), **Not published** (official link), **Conflicting** (both values + quotes).
 Search always returns rows; facts that cannot be found say so.
+
+## Freshness
+
+- **Finding** (which programmes match) may use cached listings up to 30 days old; if BP filters work by clicking (W0.2), listings are live anyway.
+- **What the student reads** is fetched fresh: opening a programme reloads its BP page and the university's official page if the cached copy is older than 7 days. Every fact shows "checked on <date>" and its link.
+- **Official page wins.** BP or a national feed disagreeing with the university → "Conflicting" with both quotes. Deadlines and intake dates come only from the official page; missing → "Not published" + link.
+- A programme found in a stale listing but gone on the live page is marked "no longer listed".
 
 ## Sources per country
 
@@ -45,7 +53,7 @@ Source: OpenRouter `/api/v1/models` + `/endpoints`, Artificial Analysis index, C
 | Extraction (page → JSON facts + quotes) | DeepSeek V4.1 Flash, reasoning off | GLM-5.3 Flash | Best quality under $0.6/M output; ~$0.0004/page |
 | Query planning + ranking | DeepSeek V4.1 Flash | GLM-5.3 Flash | Same client and schema; ~$0.00014/call |
 | Profile notes | DeepSeek V4.1 Flash | Claude Haiku 5.5 | Internal text; cheap is fine |
-| Counselor chat | Claude Haiku 5.5 (from bake-off) | DeepSeek V4.1 Flash | Warm, strong ES/EN, prompt caching; ~$0.007 per 20-turn session |
+| Counselor chat | Claude Haiku 5.5, reasoning off (from bake-off) | DeepSeek V4.1 Flash, reasoning off | Warm, strong ES/EN, prompt caching, 141–174 tok/s; ~$0.007 per 20-turn session. GLM-5.3 Flash never for chat (thinking cannot be turned off). Details: `43-counselor.md` |
 
 - Route the cheap jobs through CommandCode GOAT (DeepSeek/GLM at 10× credit, about 3.4× cheaper than OpenRouter). Smoke-test `json_schema` there first.
 - Counselor on OpenRouter. $10 covers about 900 full searches plus 1,000+ counselor sessions.
@@ -106,6 +114,8 @@ Source: OpenRouter `/api/v1/models` + `/endpoints`, Artificial Analysis index, C
 | Globe frame time on weak GPU | 10.3 ms | ≤ 4 ms (3D), ≤ 1 ms (2D) |
 | Search with ≥1 row, BP country | ~0% | 100% |
 | Opened programme with ≥3 Verified facts | — | ≥ 70% |
+| Counselor time to first token, p50 / p95 | 1.5–4 s (estimated) | ≤ 0.8 s / ≤ 2 s |
+| Career ideas visible | 15–40 s | first card ≤ 3 s |
 
 ## Waves
 
@@ -118,18 +128,19 @@ Each task: one m1 builder + one m1 checker, own git worktree, only its listed fi
   - Filter strategy test: BP's own filters (country + field + tuition) only work by clicking in the page, not through the URL. Test whether the hidden window can apply them by clicking and read the filtered result. If yes → fetch only the filtered rows per search (small and fast). If no → fall back to fetching the whole country listing and filtering locally, cached 30 days; big countries (US ~70k, UK ~21k programmes) then need a one-time background index per country.
 - [ ] W0.3 Quick finder fixes that don't depend on new sources: F1, F2, F3, F4, F7, F8, F9.
 - [ ] W0.4 `AGENTS.md`: conventions, checks (`bun test`, `bun run typecheck`, `bun run check:i18n`, `cargo check`), `WEBKIT_DISABLE_DMABUF_RENDERER=1`, ownership-per-task rule replacing the frozen rule. Restore the product spec `Design.md` (`git show 82a3652:Design.md`) as `PRODUCT.md`.
+- [ ] W0.5 Counselor eval harness v2 (`43-counselor.md`): measures time to first token and quality; first real baseline.
 
 ### W1 — three parallel tracks
 
 - [ ] W1.A Globe performance: P1, P2, P3, P6. Redraw only on interaction or animation, idle = 0 frames, AA off with a cheaper edge treatment so it still looks smooth, lower LOD with no visible loss, blur replaced by a static frosted panel. Frame-time harness.
-- [ ] W1.B Rust fetch layer: plain HTTP + webview fetcher (X1), robots check, ≤1 request per 2 s per site, page cache in SQLite, credit line per source. BP adapter: sitemaps → listing pages → programme pages → `ProgrammeRow`.
-- [ ] W1.C AI plumbing: A1–A5. Per-job model settings, CommandCode provider (OpenAI-compatible), `json_schema`, fallback chain, `data_collection: "deny"`, session caching.
+- [ ] W1.B Rust fetch layer: plain HTTP + webview fetcher (X1), robots check, ≤1 request per 2 s per site, page cache in SQLite, credit line per source. One shared keep-alive HTTP client, also used for AI calls. BP adapter: sitemaps → listing pages → programme pages → `ProgrammeRow`.
+- [ ] W1.C AI plumbing + counselor speed: A1–A5, per-job model settings, CommandCode provider (OpenAI-compatible), `json_schema`, fallback chain, `data_collection: "deny"`, session caching, reasoning off for chat. Counselor speed tasks in `43-counselor.md`.
 
 ### W2 — three parallel tracks
 
 - [ ] W2.A 2D Equal Earth map (Canvas2D) + 3D/2D toggle (start 3D) + auto-suggest 2D when measured frame time is high (WebKitGTK GPU name is unreliable, so measure).
-- [ ] W2.B Registry to Rust SQLite (P4): ROR + Wikidata + Hipo searched from Rust, no JSON in the UI thread. Build-time open-data importers: France, Australia, Finland, UK Discover Uni, US Scorecard; DAAD through the fetch layer. Country → source routing table.
-- [ ] W2.C Counselor rebuild: C1–C4. Model-led conversation, notes merged into the reply (one call), profile write-back, career ideas when it has enough, not after a fixed count.
+- [ ] W2.B Registry to Rust SQLite (P4): ROR + Wikidata + Hipo searched from Rust, no JSON in the UI thread. Build-time open-data importers: France, Australia, Finland, UK Discover Uni, US Scorecard, O*NET + ESCO career facts; DAAD through the fetch layer. Country → source routing table.
+- [ ] W2.C Counselor quality rebuild: C1–C4 and everything in `43-counselor.md` (no stepper, coverage gate, anti-sycophancy rules, one call per turn, editable profile, careers v2, career → finder).
 
 ### W3 — finder and detail on real data
 
@@ -139,7 +150,7 @@ Each task: one m1 builder + one m1 checker, own git worktree, only its listed fi
 
 ### W4 — quality and shipping
 
-- [ ] W4.1 Counselor model bake-off (Haiku 5.5, DeepSeek V4.1 Flash, GLM-5.3 Flash, GPT-6 Luna) with `scripts/eval`.
+- [ ] W4.1 Counselor model bake-off (Haiku 5.5, DeepSeek V4.1 Flash, GPT-6 Luna; reasoning off) with harness v2.
 - [ ] W4.2 Finder evals per BP country sample; committed baseline; CI gates for the targets above.
 - [ ] W4.3 X2: move SQL behind Rust commands, remove `sql:allow-execute` from the webview.
 - [ ] W4.4 Installers tested on a weak Windows laptop, Linux, macOS.
