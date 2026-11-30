@@ -22,8 +22,8 @@
     "search": "Buscar"
   },
   "careers": {
-    "none": "Todavía no hay carreras guardadas. Guarda una carrera en Brújula o escríbela abajo.",
-    "placeholder": "Escribe una carrera y pulsa Intro"
+    "none": "Todavía no hay carreras guardadas. Guarda una en Brújula o escribe una abajo.",
+    "placeholder": "Escribe una carrera y pulsa Enter"
   },
   "scope": {
     "world": "Todo el mundo",
@@ -56,90 +56,61 @@
     "noCareer": "Elige al menos una carrera para buscar.",
     "newSearch": "Nueva búsqueda",
     "edit": "Editar búsqueda",
-    "tryAgain": "Intentar de nuevo",
-    "switchProvider": "Buscar con {{provider}} en su lugar",
-    "reverify": "Verificar de nuevo",
+    "tryAgain": "Reintentar",
+    "again": "Buscar otra vez",
     "stop": "Detener"
   },
-  "key": {
-    "message": "La búsqueda de universidades necesita una clave de IA. Añade una clave de OpenRouter (la mejor, con búsqueda web verificada) o una clave de OpenCode Go en Configuración.",
-    "openSettings": "Abrir ajustes",
-    "noOpencode": "Falta la clave de OpenCode Go. Añádela en Configuración o busca con OpenRouter."
-  },
   "progress": {
-    "searching": "Buscando en la web…",
-    "cached": "Resultados guardados cargados.",
-    "checking": "Comprobando {{count}} candidatas en el registro de universidades…",
-    "verified": "{{verified}} verificadas, {{removed}} descartadas.",
-    "tooFew": "No se pudieron verificar suficientes resultados. Prueba con un ámbito más reducido.",
-    "suggesting": "Sugiriendo universidades…",
-    "readingPages": "Leyendo las páginas oficiales ({{done}} de {{total}})…",
-    "readingFacts": "Leyendo las páginas para extraer datos…",
-    "usage": "ai {{calls}} llamadas en {{model}}",
-    "candidatePages": "Comprobando {{count}} páginas candidatas…"
+    "sources": "Buscando programas en listados reales…",
+    "ranking": "Ordenándolos para ti…"
   },
-  "warning": {
-    "tooFew": "No se pudieron verificar suficientes resultados. Prueba con un ámbito más reducido."
-  },
-  "admission": {
-    "Reach": "Ambiciosa",
-    "Match": "Equilibrada",
-    "Safety": "Segura",
-    "Unknown": "Desconocida"
+  "results": {
+    "usage": "{{rows}} programas · {{sources}} fuentes · {{calls}} llamadas a IA · {{ms}} ms",
+    "widened": "La búsqueda estrecha no tenía resultados, así que se amplió.",
+    "truncated": "{{source}} encontró más de lo que devolvió ({{total}} en total): acota la búsqueda para ver el resto."
   },
   "row": {
     "rank": "{{rank}}",
+    "free": "Gratis para ti",
+    "notFreeUnknown": "No es gratis; importe no publicado",
     "tuitionUnknown": "Matrícula desconocida",
-    "overviewMissing": "No encontrado — consulta el sitio oficial",
-    "costDepends": "Depende de la ciudadanía",
-    "needToLearn": "Tendrías que aprender {{language}}",
-    "usualLevel": "Nivel habitual {{level}}",
-    "sources": "Fuentes: {{count}}",
-    "why": "Por qué encaja contigo"
+    "why": "Por qué encaja",
+    "alsoOn": "También en {{sources}}",
+    "save": "Guardar en mis universidades",
+    "saved": "Guardada en mis universidades",
+    "oneYear": "1 año",
+    "years": "{{count}} años",
+    "months": "{{count}} meses"
+  },
+  "fee": {
+    "home": "Tasa nacional",
+    "eu": "Tasa UE/EEE",
+    "statutory": "Tasa legal",
+    "international": "Tasa internacional",
+    "exempt": "Exento de la tasa alta"
   },
   "fit": {
+    "career": "Encaje con la carrera",
     "language": "Idioma",
-    "cost": "Costo",
-    "admission": "Admisión",
-    "career": "Afinidad con la carrera"
-  },
-  "empty": {
-    "title": "Ninguna universidad verificada coincide con esta búsqueda",
-    "description": "Prueba con un ámbito más amplio o con otras carreras."
-  },
-  "detail": {
-    "loading": "Leyendo las páginas oficiales de la universidad…",
-    "refresh": "Actualizar",
-    "back": "Volver",
-    "addToList": "Añadir a mi lista",
-    "inList": "En tu lista",
-    "openList": "Abrir mi lista",
-    "lastChecked": "Última revisión",
-    "noProgram": "Abre esta universidad desde Atlas o Preselección. Al enlace le falta el programa.",
-    "addError": "No se pudo añadir la universidad. Inténtalo de nuevo.",
-    "errorTitle": "No se pudo cargar esta página",
-    "tryAgain": "Intentar de nuevo",
-    "missingKey": "Añade una clave de IA en Configuración.",
-    "openSettings": "Abrir ajustes",
-    "sections": {
-      "overview": "Resumen",
-      "language": "Idioma de enseñanza",
-      "tuition": "Matrícula",
-      "scholarships": "Becas",
-      "deadlines": "Fechas límite de solicitud",
-      "nextDeadline": "Próxima fecha límite",
-      "exams": "Exámenes requeridos",
-      "requirements": "Requisitos de admisión",
-      "apply": "Cómo solicitar"
-    },
-    "untitled": "Detalles de la universidad",
-    "addNeedsName": "Abre esta universidad desde Atlas para añadirla a tu lista."
+    "cost": "Coste"
   },
   "source": {
-    "ownPages": "Encontrado en las páginas de las propias universidades. Puede haber menos resultados que con la búsqueda web."
+    "bachelorsportal": "Bachelorsportal",
+    "daad": "DAAD",
+    "cricos": "CRICOS",
+    "parcoursup": "Parcoursup",
+    "studyinfo": "Studyinfo",
+    "discoveruni": "Discover Uni",
+    "scorecard": "College Scorecard"
+  },
+  "empty": {
+    "title": "Ningún programa coincidió con esta búsqueda",
+    "description": "Prueba otro campo de estudio o un lugar más amplio.",
+    "freeOnly": "Ningún programa de esta búsqueda es sin matrícula para ti. El filtro de matrícula gratuita está activo: desactívalo para ver las opciones más cercanas y cuánto cuestan.",
+    "showWithFees": "Ver programas con matrícula"
   },
   "errors": {
-    "onboardFirst": "Termina el perfil antes de buscar."
+    "sourcesFailed": "Ninguna fuente de programas respondió. Comprueba la conexión y vuelve a intentarlo."
   },
   "perf": {
     "message": "La animación va pesada en este dispositivo. Cambia a 2D para que todo vaya más fluido.",

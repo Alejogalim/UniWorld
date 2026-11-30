@@ -21,7 +21,8 @@
     "checkedStale": "Đã kiểm tra {{date}} — hơn một tháng trước",
     "recheck": "Kiểm tra lại",
     "recheckFor": "Kiểm tra lại hạn nộp của {{name}}",
-    "rechecking": "Đang kiểm tra…"
+    "rechecking": "Đang kiểm tra…",
+    "legacyNoRow": "Được lưu trước khi có dữ liệu chương trình: hãy mở từ Atlas để làm mới."
   },
   "page": {
     "recheckList": "Kiểm tra lại danh sách",

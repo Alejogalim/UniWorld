@@ -7,6 +7,7 @@ import {
   tauriProfile,
   tauriSecrets,
 } from './adapters/tauri';
+import { tauriFetchPort } from './adapters/fetchPort';
 import { TauriRegistryStore } from './adapters/tauriRegistry';
 import { RorStore } from './grounding/rorStore';
 import { SqlPageCache } from '@/store/pageCache';
@@ -25,6 +26,8 @@ async function initialize(): Promise<CoreApi> {
   startPruneTimer(() => pruneCaches(sql));
   return createCoreApi({
     ror,
+    fetch: tauriFetchPort,
+    fetchPort: tauriFetchPort,
     deps: {
       http: new TauriHttpClient(),
       secrets: tauriSecrets,
@@ -40,17 +43,6 @@ async function initialize(): Promise<CoreApi> {
   });
 }
 
-function getReady(): Promise<CoreApi> {
-  if (!ready) {
-    ready = initialize().catch((error: unknown) => {
-      ready = null;
-      throw error;
-    });
-  }
-  return ready;
-}
-
-/** Lazy CoreApi for the Tauri app: the first call opens the SQLite handle, later calls reuse it. */
 export function createAppCore(): CoreApi {
   return {
     testConnection: async (provider) => (await getReady()).testConnection(provider),
@@ -64,10 +56,19 @@ export function createAppCore(): CoreApi {
     },
     finder: {
       search: async (input, onEvent, opts) => (await getReady()).finder.search(input, onEvent, opts),
-      detail: async (rorId, program, options) =>
-        (await getReady()).finder.detail(rorId, program, options),
       programme: async (row, onEvent, options) =>
         (await getReady()).finder.programme(row, onEvent, options),
     },
   };
+}
+
+function getReady(): Promise<CoreApi> {
+  if (!ready) {
+    const pending = initialize();
+    ready = pending.catch((error: unknown) => {
+      ready = null;
+      throw error;
+    });
+  }
+  return ready;
 }

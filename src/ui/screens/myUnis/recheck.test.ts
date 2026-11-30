@@ -1,18 +1,22 @@
-import { describe, expect, it, mock } from 'bun:test';
-import type { CoreApi, UniDetail } from '@/core/contracts';
+import { describe, expect, it } from 'bun:test';
+import type { CheckedFact, CoreApi, ProgrammeDetail, ProgrammeRow } from '@/core/contracts';
 import type { TrackedUni } from '@/store/tracked';
+import { deadlineFactOf, nextDeadlineOf, recheckTracked } from './recheck';
 
-mock.module('@/ui/screens/finder/ResultRow', () => ({
-  factValue: (fact: { value: unknown; sourceUrl: unknown }) =>
-    fact.value !== null && fact.sourceUrl !== null ? fact.value : null,
-}));
-
-// Static import cannot work here: the mock above must be registered before recheck.ts binds factValue.
-const { recheckTracked, deadlineFactOf } = await import('./recheck');
+const row: ProgrammeRow = {
+  source: 'bachelorsportal',
+  sourceKey: '123',
+  sourceUrl: 'https://www.bachelorsportal.com/studies/123',
+  title: 'BSc Physics',
+  university: { name: 'Uni' },
+  countryCode: 'DE',
+  fields: ['Physics'],
+  fetchedAt: '2026-11-01T00:00:00.000Z',
+};
 
 const uni = (overrides: Partial<TrackedUni> = {}): TrackedUni => ({
   id: 1,
-  rorId: 'https://ror.org/00abc',
+  rorId: 'bachelorsportal:123',
   name: 'Uni',
   city: null,
   countryCode: 'DE',
@@ -27,38 +31,36 @@ const uni = (overrides: Partial<TrackedUni> = {}): TrackedUni => ({
   notes: '',
   addedAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',
+  row,
+  key: 'bachelorsportal:123',
   ...overrides,
 });
 
-const fact = (value: string | null, sourceUrl: string | null, quote: string | null) => ({
+const checked = (value: string | null, url: string | null = 'https://uni.example/admissions'): CheckedFact<string> => ({
+  status: value && url ? 'verified' : 'not_published',
   value,
-  sourceUrl,
-  quote,
-  sourceKind: 'official' as const,
-  checkedAt: '2026-11-25',
+  source: value && url ? { url, quote: `Deadline: ${value}`, kind: 'official', checkedAt: '2026-11-25' } : null,
+  officialUrl: url,
 });
 
-const detail = (nextDeadline: UniDetail['nextDeadline'], checkedAt = '2026-11-25'): UniDetail =>
-  ({
-    rorId: uni().rorId,
-    program: 'BSc Physics',
-    overview: fact('x', 'https://uni.example', 'quote'),
-    languages: fact([], null, null),
-    tuition: fact('', null, null),
-    scholarships: fact('', null, null),
-    nextDeadline,
-    exams: fact([], null, null),
-    requirements: fact('', null, null),
-    applyUrl: fact('', null, null),
+function detailOf(dates: CheckedFact<string>[], checkedAt = '2026-11-25'): ProgrammeDetail {
+  return {
+    key: 'https://uni.example/physics',
+    title: 'BSc Physics',
+    university: { name: 'Uni' },
+    countryCode: 'DE',
+    officialUrl: 'https://uni.example/physics',
     checkedAt,
-  }) as unknown as UniDetail;
+    deadlines: dates.map((date, index) => ({ intake: `2027-${index}`, label: 'Apply', date })),
+  } as unknown as ProgrammeDetail;
+}
 
-function coreOf(detail: UniDetail | Error, calls: string[] = []): CoreApi {
+function coreOf(detail: ProgrammeDetail | Error, calls: string[] = []): CoreApi {
   return {
     finder: {
       search: async () => undefined,
-      detail: async (rorId, program, opts) => {
-        calls.push(`${rorId}|${program}|${opts?.refresh ?? false}`);
+      programme: async (programmeRow, _onEvent, opts) => {
+        calls.push(`${programmeRow.sourceKey}|${opts?.refresh ?? false}`);
         if (detail instanceof Error) throw detail;
         return detail;
       },
@@ -66,10 +68,28 @@ function coreOf(detail: UniDetail | Error, calls: string[] = []): CoreApi {
   } as unknown as CoreApi;
 }
 
+describe('nextDeadlineOf', () => {
+  const today = new Date('2026-11-20T12:00:00.000Z');
+
+  it('picks the earliest verified deadline still ahead', () => {
+    const detail = detailOf([checked('15 March 2027'), checked('5 January 2027'), checked('1 January 2026')]);
+    expect(nextDeadlineOf(detail, today)).toEqual({
+      value: '5 January 2027',
+      sourceUrl: 'https://uni.example/admissions',
+      quote: 'Deadline: 5 January 2027',
+    });
+  });
+
+  it('ignores dates that are not verified or have no source', () => {
+    expect(nextDeadlineOf(detailOf([checked(null), checked('1 May 2027', null)]), today)).toBe(null);
+  });
+});
+
 describe('recheckTracked', () => {
-  it('builds a fact snapshot from a sourced nextDeadline', async () => {
-    const d = detail(fact('15 September 2027', 'https://uni.example/admissions', 'Deadline: 15 September 2027'));
-    const result = await recheckTracked(uni(), coreOf(d));
+  it('re-opens the programme from its row and snapshots the next deadline', async () => {
+    const calls: string[] = [];
+    const result = await recheckTracked(uni(), coreOf(detailOf([checked('15 September 2027')]), calls));
+    expect(calls).toEqual(['123|true']);
     expect(result).toEqual({
       status: 'ok',
       deadline: '2027-09-15',
@@ -82,23 +102,14 @@ describe('recheckTracked', () => {
     });
   });
 
-  it('uses detailProgram when set, with refresh', async () => {
-    const calls: string[] = [];
-    await recheckTracked(
-      uni({ detailProgram: 'MSc Physics', programName: 'Renamed' }),
-      coreOf(detail(fact(null, null, null)), calls),
-    );
-    expect(calls).toEqual(['https://ror.org/00abc|MSc Physics|true']);
-  });
-
   it('keeps the checkedAt even when no deadline was found', async () => {
-    const result = await recheckTracked(uni(), coreOf(detail(fact(null, null, null), '2026-11-24')));
+    const result = await recheckTracked(uni(), coreOf(detailOf([checked(null)], '2026-11-24')));
     expect(result).toEqual({ status: 'ok', deadline: null, deadlineFact: null, checkedAt: '2026-11-24' });
   });
 
-  it('drops a value without a source URL or quote', async () => {
-    const result = await recheckTracked(uni(), coreOf(detail(fact('Fall 2027', null, null))));
-    expect(result.status === 'ok' && result.deadlineFact).toBe(null);
+  it('refuses a legacy row without a programme row', async () => {
+    const result = await recheckTracked(uni({ row: null, key: null }), coreOf(detailOf([])));
+    expect(result.status).toBe('error');
   });
 
   it('reports an error without throwing', async () => {

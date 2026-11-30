@@ -364,6 +364,8 @@ export type Scope =
 
 export interface SearchInput {
   careers: string[];
+  /** English field-of-study phrases handed over by the counselor, when the UI has them. */
+  fieldOfStudy?: string[];
   /** Degree/programme keywords from the saved careers, when the UI can pass them. */
   degreeKeywords?: string[];
   scope: Scope;
@@ -374,76 +376,26 @@ export interface SearchInput {
   };
 }
 
-export type AdmissionFit = 'Reach' | 'Match' | 'Safety' | 'Unknown';
-
-export interface UniResult {
-  rorId: string;
-  name: string;
-  countryCode: string;
-  city?: string;
-  lat?: number;
-  lng?: number;
-  program: string;
-  /** Official page where the programme name was found (evidence). */
-  programUrl?: string;
-  /** Exact text that matched the programme keyword on that page. */
-  programQuote?: string;
-  overview: Fact<string>;
-  languages: Fact<string[]>;
-  tuition: Fact<string>; // e.g. "Free", "~€12,000/yr", "Free for EU/EEA"
-  /** Set when the student would have to learn the language of instruction. */
-  needToLearn?: { lang: Lang; usualLevel: Fact<string> };
-  fit: {
-    career: number; // 0–1
-    admission: AdmissionFit;
-    language: number; // 0–1
-    cost: number | 'depends_on_citizenship'; // 0–1
-    overall: number; // 0–1, results are sorted by this
-  };
-  whyFits: string; // one line naming real profile facts
-  sourceCount: number;
+/** One real programme row, scored and explained for this student. */
+export interface RankedProgramme {
+  row: ProgrammeRow;
+  /** Same programme seen in other sources (e.g. the BP page for a national row). */
+  links: { source: SourceId; url: string }[];
+  /** From CountryRules for this student; null when the country has no rules yet. */
+  feeStatus: FeeStatus | null;
+  /** True/false when tuition for this student is known to be zero/non-zero; null when unknown. */
+  free: boolean | null;
+  fit: { career: number; language: number; cost: number | null; overall: number }; // 0–1
+  /** One line in the student's language naming real profile facts and real row data; no invented numbers. */
+  whyFits: string;
 }
 
-export interface UniDetail {
-  rorId: string;
-  program: string;
-  overview: Fact<string>;
-  languages: Fact<string[]>;
-  tuition: Fact<string>;
-  scholarships: Fact<string>;
-  deadlines: Fact<string>; // full list, as sourced text
-  nextDeadline: Fact<string>; // next upcoming, international first-year; goes to the tracker
-  exams: Fact<string[]>; // SAT/ACT/IB/AP policy, IELTS/TOEFL, etc.
-  requirements: Fact<string>;
-  applyUrl: Fact<string>;
-  checkedAt: string; // ISO date
-}
-
-export type RemovalReason =
-  | 'not_in_registry'
-  | 'out_of_scope'
-  | 'site_unreachable'
-  | 'programme_not_found'
-  | 'not_bachelor'
-  | 'language_not_spoken'
-  | 'tuition_not_free'
-  | 'ai_answer_rejected'
-  | 'over_cap';
-
-/** How many candidates each removal reason cost. Only non-zero entries are sent. */
-export type RemovalReasons = Partial<Record<RemovalReason, number>>;
-
-export type FinderEvent =
-  | { type: 'progress'; message: string }
-  | { type: 'result'; uni: UniResult } // streamed as verified, max 12 per search
-  | {
-      type: 'done';
-      verified: number;
-      removed: number;
-      reasons?: RemovalReasons;
-      /** Model + number of AI calls for a live search (absent, or 0 calls, on a cached path). */
-      usage?: { model: string; aiCalls: number };
-    }
+export type ProgrammeSearchEvent =
+  | { type: 'stage'; stage: 'sources' | 'ranking' }
+  | { type: 'source'; source: SourceId; credit: string; total: number; truncated: boolean }
+  | { type: 'rows'; rows: RankedProgramme[] } // unranked preview while sources stream
+  | { type: 'ranked'; rows: RankedProgramme[] }
+  | { type: 'done'; usage?: { sources: number; rows: number; aiCalls: number; ms: number } }
   | { type: 'error'; message: string };
 
 // ---------- Tracker (owned by A's store, listed here for reference) ----------
@@ -488,17 +440,20 @@ export interface CoreApi {
   };
 
   finder: {
+    /**
+     * Source-first search: real listing rows stream as `rows`, then the ranked
+     * order arrives as `ranked` (one optional `rank` AI call) and `done`.
+     * Works without any AI key (deterministic ranking).
+     */
     search(
       input: SearchInput,
-      onEvent: (e: FinderEvent) => void,
+      onEvent: (e: ProgrammeSearchEvent) => void,
       opts?: { refresh?: boolean; signal?: AbortSignal },
     ): Promise<void>;
-    detail(
-      rorId: string,
-      program: string,
-      opts?: { refresh?: boolean; signal?: AbortSignal },
-    ): Promise<UniDetail>;
-    /** Programme detail page: layers stream through `onEvent` (rules, portal, stages, facts, verdicts) and resolve to the full detail. Click-only. */
+    /**
+     * Programme detail page (W3.B): layers stream through `onEvent` (rules, portal, stages,
+     * facts, verdicts) and resolve to the full detail. Click-only.
+     */
     programme(
       row: ProgrammeRow,
       onEvent: (e: DetailEvent) => void,

@@ -79,7 +79,7 @@ function checkedDaysAgo(value: string, today: Date): number {
   return Math.round((local.getTime() - then.getTime()) / 86_400_000);
 }
 
-/** Same formatting as UniDetail's checked note: bare dates read as local. */
+/** Bare dates read as local; a full timestamp keeps its own timezone. */
 function formatDate(value: string, lang: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   const date = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(value);
@@ -92,8 +92,11 @@ interface TrackedUniCardProps {
   today: Date;
   onEdit: () => void;
   onOpen: () => void;
-  /** Re-run the deadline fact check for this one university; shown only when it has a fact. */
+  /** Re-run the deadline check for this one programme; needs a saved listing row. */
   onRecheck?: () => void;
+  /** False for rows saved before programme rows existed: the page and the check are unavailable. */
+  openable?: boolean;
+  recheckable?: boolean;
   /** True while the re-check runs; disables the Re-check button. */
   rechecking?: boolean;
   /** Position on the page's first paint; the status track draws in once, staggered by it. */
@@ -105,7 +108,17 @@ interface TrackedUniCardProps {
  * facts run through the middle, and the status track owns the bottom line. The card keeps the
  * standard panel rim for every status: the status lives on the track alone.
  */
-export function TrackedUniCard({ uni, today, onEdit, onOpen, onRecheck, rechecking, introIndex }: TrackedUniCardProps) {
+export function TrackedUniCard({
+  uni,
+  today,
+  onEdit,
+  onOpen,
+  onRecheck,
+  openable = true,
+  recheckable = true,
+  rechecking,
+  introIndex,
+}: TrackedUniCardProps) {
   const { t, i18n } = useTranslation('myUnis');
   const uiLang = (i18n.resolvedLanguage ?? 'en') as UiLang;
   const place = [uni.city, countryName(uni.countryCode, uiLang)].filter(Boolean).join(', ');
@@ -126,6 +139,8 @@ export function TrackedUniCard({ uni, today, onEdit, onOpen, onRecheck, rechecki
             <button
               type="button"
               onClick={onOpen}
+              disabled={!openable}
+              title={openable ? undefined : t('card.legacyNoRow')}
               aria-label={t('open', { name: uni.name })}
               className="type-title text-left break-words text-foreground underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-hairline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
             >
@@ -135,6 +150,7 @@ export function TrackedUniCard({ uni, today, onEdit, onOpen, onRecheck, rechecki
             {uni.programName && (
               <span className="text-xs break-words text-foreground">{uni.programName}</span>
             )}
+            {!openable && <span className="text-xs break-words text-chart-grey">{t('card.legacyNoRow')}</span>}
           </div>
         </div>
 
@@ -188,7 +204,7 @@ export function TrackedUniCard({ uni, today, onEdit, onOpen, onRecheck, rechecki
           drawIn={introIndex}
           className="min-w-0 flex-1"
         />
-        {uni.deadlineFact && (
+        {recheckable && (
           <Button
             type="button"
             variant="secondary"

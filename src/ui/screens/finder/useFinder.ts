@@ -1,34 +1,17 @@
 import { create } from 'zustand';
 import i18n from 'i18next';
 import { useCore } from '@/app/useCore';
-import type { FinderEvent, Scope, SearchInput, UniResult } from '@/core/contracts';
-import { FINDER_NEEDS_OPENROUTER, MissingKeyError } from '@/core';
-import type { CareerIdea } from '@/core/contracts';
+import type {
+  CareerIdea,
+  ProgrammeSearchEvent,
+  RankedProgramme,
+  Scope,
+  SearchInput,
+  SourceId,
+} from '@/core/contracts';
 import { factsFromProfile } from '@/core/counselor/facts';
 import { scopeFromLimits } from './careerLimits';
 import { useProfile } from '@/store/profile';
-
-export const MAX_SHOWN_RESULTS = 12;
-
-const OPENROUTER_KEY_MISSING = 'University search needs an OpenRouter key (for verified web search).';
-const OPENCODE_KEY_MISSING = 'No OpenCode Go key is configured.';
-const ONBOARD_FIRST = 'Complete onboarding before searching.';
-
-/** Core errors are English sentences; map the known ones to i18n keys, show anything else as-is. */
-export function finderErrorMessage(message: string): string {
-  if (message === FINDER_NEEDS_OPENROUTER || message === OPENROUTER_KEY_MISSING) {
-    return i18n.t('key.message', { ns: 'finder' });
-  }
-  if (message === OPENCODE_KEY_MISSING) return i18n.t('key.noOpencode', { ns: 'finder' });
-  if (message === ONBOARD_FIRST) return i18n.t('errors.onboardFirst', { ns: 'finder' });
-  return message;
-}
-
-/** Id of the latest search run. Events from older runs (cancelled by "New search" or a reset) are ignored. */
-let runId = 0;
-
-/** AbortController per live run, so "Stop" cancels the exact run the store is on. */
-const controllerByRun = new Map<number, AbortController>();
 
 export interface FinderFilters {
   tuitionFreeOnly: boolean;
@@ -38,30 +21,47 @@ export interface FinderFilters {
 
 export type FinderPhase = 'idle' | 'searching' | 'done' | 'error';
 
-export interface FinderError {
-  /** The OpenRouter key is missing: show the key note instead of a retry. */
-  missingKey: boolean;
-  message: string;
+/** One credit line per source actually used, from the core's `source` events. */
+export interface FinderSource {
+  source: SourceId;
+  credit: string;
+  total: number;
+  truncated: boolean;
+}
+
+export interface FinderUsage {
+  sources: number;
+  rows: number;
+  aiCalls: number;
+  ms: number;
 }
 
 interface FinderState {
   careers: string[];
-  /** English degree keywords handed over by the counselor, so the finder skips its own keyword call. */
+  /** English fields handed over by the counselor (empty = derive from the career titles). */
+  fieldOfStudy: string[];
+  /** English degree keywords handed over by the counselor. */
   degreeKeywords: string[];
   scope: Scope;
   filters: FinderFilters;
   phase: FinderPhase;
-  progress: string[];
-  results: UniResult[];
-  summary: { verified: number; removed: number } | null;
-  /** Model + AI-call count for the finished run, from the done event. */
-  usage: { model: string; aiCalls: number } | null;
-  error: FinderError | null;
+  /** Which layer is running: real listings, or the one optional ranking call. */
+  stage: 'sources' | 'ranking' | null;
+  /** Preview rows while sources stream, then the ranked list. */
+  rows: RankedProgramme[];
+  ranked: boolean;
+  sources: FinderSource[];
+  /** True once the query was widened because the narrow one found nothing. */
+  widened: boolean;
+  usage: FinderUsage | null;
+  error: string | null;
   /** The search is shown in the two-column layout until "New search". */
   editing: boolean;
   setCareers(careers: string[]): void;
-  /** One career idea as the search: its title, its English degrees, and the limits the student stated. */
-  setCareerHandoff(career: Pick<CareerIdea, 'title'> & Partial<Pick<CareerIdea, 'fieldOfStudy' | 'degreeKeywords'>>): void;
+  /** One career idea as the search: its title, its English field and keywords, and its limits. */
+  setCareerHandoff(
+    career: Pick<CareerIdea, 'title'> & Partial<Pick<CareerIdea, 'fieldOfStudy' | 'degreeKeywords'>>,
+  ): void;
   addCareer(career: string): void;
   removeCareer(career: string): void;
   setScope(scope: Scope): void;
@@ -70,52 +70,53 @@ interface FinderState {
   setFilter<K extends keyof FinderFilters>(key: K, value: FinderFilters[K]): void;
   setEditing(editing: boolean): void;
   search(opts?: { refresh?: boolean }): Promise<void>;
-  /** Stops the current run: results read so far stay on screen. */
+  /** Stops the current run: rows read so far stay on screen. */
   stop(): void;
   reset(): void;
 }
 
 const INITIAL = {
   careers: [] as string[],
+  fieldOfStudy: [] as string[],
   degreeKeywords: [] as string[],
   scope: { kind: 'global' } as Scope,
   filters: { tuitionFreeOnly: false, spokenLanguagesOnly: true, includeNeedToLearn: false },
   phase: 'idle' as FinderPhase,
-  progress: [] as string[],
-  results: [] as UniResult[],
-  summary: null,
+  stage: null,
+  rows: [] as RankedProgramme[],
+  ranked: false,
+  sources: [] as FinderSource[],
+  widened: false,
   usage: null,
   error: null,
   editing: false,
 };
 
-/** Back to the first-run state: no careers, scope or filters. Used when all local data is deleted. */
+/** Id of the latest search run. Events from older runs (cancelled by "New search" or a reset) are ignored. */
+let runId = 0;
+const controllerByRun = new Map<number, AbortController>();
+
 export function resetFinderState(): void {
-  runId++;
+  runId += 1;
   controllerByRun.get(runId - 1)?.abort();
   controllerByRun.delete(runId - 1);
   useFinder.setState({ ...INITIAL });
 }
 
-/** Keeps results sorted by fit (best first) and capped; a repeated rorId replaces the old row. */
-export function insertResult(list: UniResult[], uni: UniResult): UniResult[] {
-  const rest = list.filter((r) => r.rorId !== uni.rorId);
-  return [...rest, uni].sort((a, b) => b.fit.overall - a.fit.overall).slice(0, MAX_SHOWN_RESULTS);
-}
-
 /** In-memory Finder state. It survives navigation, so a finished search is still there when the student returns. */
 export const useFinder = create<FinderState>((set, get) => ({
   ...INITIAL,
-  setCareers: (careers) => set({ careers, degreeKeywords: [] }),
+  setCareers: (careers) => set({ careers, fieldOfStudy: [], degreeKeywords: [] }),
   setCareerHandoff: (career) => {
     const profile = useProfile.getState().profile;
     const facts = factsFromProfile(profile?.counselorFacts);
-    const keywords = [...new Set([career.fieldOfStudy ?? '', ...(career.degreeKeywords ?? [])])]
-      .map((keyword) => keyword.trim())
-      .filter(Boolean);
+    const fields = [
+      ...new Set([career.fieldOfStudy ?? '', ...(career.degreeKeywords ?? [])].map((value) => value.trim())),
+    ].filter(Boolean);
     set({
       careers: [career.title],
-      degreeKeywords: keywords,
+      fieldOfStudy: career.fieldOfStudy ? [career.fieldOfStudy] : [],
+      degreeKeywords: fields,
       // A limit the student stated (countries, then continent) wins over a global
       // scope; an explicit choice stays.
       scope: scopeFromLimits(facts.limits, profile?.uiLang ?? 'en', get().scope),
@@ -128,12 +129,12 @@ export const useFinder = create<FinderState>((set, get) => ({
   addCareer: (career) => {
     const value = career.trim();
     if (!value || get().careers.includes(value)) return;
-    // The student changed the careers, so the counselor's English keywords for
-    // the old ones no longer apply: let the finder derive fresh ones.
-    set({ careers: [...get().careers, value], degreeKeywords: [] });
+    // The student changed the careers, so the counselor's English fields for the
+    // old ones no longer apply: let the finder derive fresh ones.
+    set({ careers: [...get().careers, value], fieldOfStudy: [], degreeKeywords: [] });
   },
   removeCareer: (career) =>
-    set({ careers: get().careers.filter((c) => c !== career), degreeKeywords: [] }),
+    set({ careers: get().careers.filter((c) => c !== career), fieldOfStudy: [], degreeKeywords: [] }),
   setScope: (scope) => set({ scope }),
   toggleCountry: (iso) => {
     const scope = get().scope;
@@ -149,16 +150,18 @@ export const useFinder = create<FinderState>((set, get) => ({
   setFilter: (key, value) => set({ filters: { ...get().filters, [key]: value } }),
   setEditing: (editing) => set({ editing }),
   search: async (opts) => {
-    const { careers, degreeKeywords, scope, filters } = get();
+    const { careers, fieldOfStudy, degreeKeywords, scope, filters } = get();
     if (careers.length === 0 || get().phase === 'searching') return;
     const id = ++runId;
     const controller = new AbortController();
     controllerByRun.set(id, controller);
     set({
       phase: 'searching',
-      progress: [],
-      results: [],
-      summary: null,
+      stage: 'sources',
+      rows: [],
+      ranked: false,
+      sources: [],
+      widened: false,
       usage: null,
       error: null,
       editing: false,
@@ -167,51 +170,61 @@ export const useFinder = create<FinderState>((set, get) => ({
       careers,
       scope,
       filters,
+      ...(fieldOfStudy.length > 0 ? { fieldOfStudy } : {}),
       ...(degreeKeywords.length > 0 ? { degreeKeywords } : {}),
     };
-    const onEvent = (event: FinderEvent) => {
+    const onEvent = (event: ProgrammeSearchEvent) => {
       if (id !== runId) return;
       switch (event.type) {
-        case 'progress':
-          set({ progress: [...get().progress, event.message] });
+        case 'stage':
+          // A second "sources" stage after rows already arrived is the widen pass.
+          set({
+            stage: event.stage,
+            widened: get().widened || (event.stage === 'sources' && get().sources.length > 0),
+          });
           break;
-        case 'result':
-          set({ results: insertResult(get().results, event.uni) });
+        case 'source': {
+          const rest = get().sources.filter((entry) => entry.source !== event.source);
+          set({
+            sources: [
+              ...rest,
+              { source: event.source, credit: event.credit, total: event.total, truncated: event.truncated },
+            ],
+          });
+          break;
+        }
+        case 'rows':
+          set({ rows: event.rows });
+          break;
+        case 'ranked':
+          set({ rows: event.rows, ranked: true });
           break;
         case 'done':
-          set({
-            phase: 'done',
-            summary: { verified: event.verified, removed: event.removed },
-            usage: event.usage ?? null,
-          });
+          set({ phase: 'done', usage: event.usage ?? null, stage: null });
           break;
         case 'error':
-          set({
-            phase: 'error',
-            error: {
-              missingKey: event.message === FINDER_NEEDS_OPENROUTER,
-              message: finderErrorMessage(event.message),
-            },
-          });
+          set({ phase: 'error', error: finderErrorMessage(event.message), stage: null });
           break;
       }
     };
     try {
-      await useCore().finder.search(input, onEvent, { refresh: opts?.refresh, signal: controller.signal });
+      await useCore().finder.search(input, onEvent, {
+        refresh: opts?.refresh,
+        signal: controller.signal,
+      });
       if (id !== runId) return;
-      if (get().phase === 'searching') set({ phase: 'done' });
+      if (get().phase === 'searching') set({ phase: 'done', stage: null });
     } catch (err) {
       if (id !== runId) return;
-      // A stopped search keeps the partial results: not an error.
+      // A stopped search keeps the partial rows: not an error.
       if (controller.signal.aborted) {
-        set({ phase: 'done' });
+        set({ phase: 'done', stage: null });
         return;
       }
-      const missingKey = err instanceof MissingKeyError;
-      const message = err instanceof Error ? err.message : String(err);
       set({
         phase: 'error',
-        error: { missingKey, message: finderErrorMessage(message) },
+        stage: null,
+        error: finderErrorMessage(err instanceof Error ? err.message : String(err)),
       });
     } finally {
       controllerByRun.delete(id);
@@ -221,15 +234,24 @@ export const useFinder = create<FinderState>((set, get) => ({
     controllerByRun.get(runId)?.abort(new Error('Search stopped.'));
   },
   reset: () => {
-    runId++;
+    runId += 1;
     controllerByRun.get(runId - 1)?.abort();
     controllerByRun.delete(runId - 1);
     set({
       ...INITIAL,
       careers: get().careers,
+      fieldOfStudy: get().fieldOfStudy,
       degreeKeywords: get().degreeKeywords,
       scope: get().scope,
       filters: get().filters,
     });
   },
 }));
+
+/** The error copy the UI shows: core messages are already plain sentences. */
+export function finderErrorMessage(message: string): string {
+  if (message === 'Every programme source failed. Check your connection and try again.') {
+    return i18n.t('errors.sourcesFailed', { ns: 'finder' });
+  }
+  return message;
+}

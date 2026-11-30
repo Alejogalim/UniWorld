@@ -1,12 +1,9 @@
 import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
-import type { Profile, SearchInput, UniDetail, UniResult } from '../core/contracts';
 import { BunSqlClient } from '../core/adapters/bunSql';
 import { fetchUniversityPages } from '../core/finder/webFetch';
 import { FIXTURE_RECORDS } from '../core/grounding/fixtures';
 import { SqlCounselorStore } from './counselor';
-import { SqlDetailCache } from './detailCache';
-import { SqlSearchCache, profileKey } from './search';
 import { SqlPageCache } from './pageCache';
 import { pruneCaches } from './prune';
 
@@ -44,21 +41,13 @@ CREATE TABLE career_path (
   reaction TEXT,
   reaction_why TEXT
 );
-CREATE TABLE uni_search (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  careers_json TEXT NOT NULL,
-  scope_json TEXT NOT NULL,
-  filters_json TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  results_json TEXT NOT NULL,
-  rejected_count INTEGER NOT NULL
-);
-CREATE TABLE uni_detail_cache (
-  ror_id TEXT NOT NULL,
-  program_key TEXT NOT NULL,
-  detail_json TEXT NOT NULL,
-  checked_at TEXT NOT NULL,
-  PRIMARY KEY (ror_id, program_key)
+CREATE TABLE source_cache (
+  key TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  query_hash TEXT NOT NULL,
+  rows_json TEXT NOT NULL,
+  total INTEGER NOT NULL,
+  fetched_at TEXT NOT NULL
 );
 CREATE TABLE page_cache (
   url TEXT PRIMARY KEY,
@@ -74,194 +63,6 @@ function client(): BunSqlClient {
   db.run(DDL);
   return new BunSqlClient(db);
 }
-
-const input: SearchInput = {
-  careers: ['Computer Science', 'Data Science'],
-  scope: { kind: 'countries' as const, codes: ['ES'] },
-  filters: {
-    tuitionFreeOnly: true,
-    spokenLanguagesOnly: true,
-    includeNeedToLearn: false,
-  },
-};
-
-const result: UniResult = {
-  rorId: 'https://ror.org/000000001',
-  name: 'University of Barcelona',
-  countryCode: 'ES',
-  program: 'BSc Computer Science',
-  overview: {
-    value: 'A public university',
-    sourceUrl: 'https://www.ub.edu/about',
-    quote: 'The University of Barcelona is a public university',
-    sourceKind: 'official',
-    checkedAt: '2026-11-21',
-  },
-  languages: {
-    value: ['English'],
-    sourceUrl: 'https://www.ub.edu/programs',
-    quote: 'The language of instruction is English',
-    sourceKind: 'official',
-    checkedAt: '2026-11-21',
-  },
-  tuition: {
-    value: 'Free',
-    sourceUrl: 'https://www.ub.edu/fees',
-    quote: 'There are no tuition fees for all students',
-    sourceKind: 'official',
-    checkedAt: '2026-11-21',
-  },
-  fit: { career: 0.8, admission: 'Unknown', language: 1, cost: 1, overall: 0.9 },
-  whyFits: 'Taught in English (your C1) · tuition-free',
-  sourceCount: 3,
-};
-
-const detail: UniDetail = {
-  rorId: result.rorId,
-  program: result.program,
-  overview: result.overview,
-  languages: result.languages,
-  tuition: result.tuition,
-  scholarships: {
-    value: null,
-    sourceUrl: null,
-    quote: null,
-    sourceKind: 'third_party',
-    checkedAt: '2026-11-21',
-  },
-  deadlines: {
-    value: '15 July 2027',
-    sourceUrl: 'https://www.ub.edu/deadlines',
-    quote: 'Applications close on 15 July 2027',
-    sourceKind: 'official',
-    checkedAt: '2026-11-21',
-  },
-  nextDeadline: {
-    value: '15 July 2027',
-    sourceUrl: 'https://www.ub.edu/deadlines',
-    quote: 'Applications close on 15 July 2027',
-    sourceKind: 'official',
-    checkedAt: '2026-11-21',
-  },
-  exams: {
-    value: ['IELTS 6.5'],
-    sourceUrl: 'https://www.ub.edu/deadlines',
-    quote: 'Students need IELTS 6.5',
-    sourceKind: 'official',
-    checkedAt: '2026-11-21',
-  },
-  requirements: {
-    value: 'IB 36',
-    sourceUrl: 'https://www.ub.edu/deadlines',
-    quote: 'an IB diploma with 36 points',
-    sourceKind: 'official',
-    checkedAt: '2026-11-21',
-  },
-  applyUrl: {
-    value: 'https://www.ub.edu/apply',
-    sourceUrl: 'https://www.ub.edu/apply',
-    quote: 'Apply online through the university portal',
-    sourceKind: 'official',
-    checkedAt: '2026-11-21',
-  },
-  checkedAt: '2026-11-21',
-};
-
-describe('SqlSearchCache', () => {
-  it('stores and retrieves a search by canonical input', async () => {
-    const cache = new SqlSearchCache(client());
-    expect(await cache.get(input)).toBeNull();
-    await cache.put(input, {
-      results: [result],
-      rejectedCount: 2,
-      createdAt: '2026-11-21T00:00:00.000Z',
-    });
-
-    const shuffled = { ...input, careers: [...input.careers].reverse() };
-    const found = await cache.get(shuffled);
-    expect(found?.results).toHaveLength(1);
-    expect(found?.results[0]?.name).toBe('University of Barcelona');
-    expect(found?.rejectedCount).toBe(2);
-  });
-
-  it('does not match a different filter set', async () => {
-    const cache = new SqlSearchCache(client());
-    await cache.put(input, { results: [result], rejectedCount: 0, createdAt: 'x' });
-    const other = { ...input, filters: { ...input.filters, tuitionFreeOnly: false } };
-    expect(await cache.get(other)).toBeNull();
-  });
-
-  it('keeps one row per key when putting twice', async () => {
-    const sql = client();
-    const cache = new SqlSearchCache(sql);
-    await cache.put(input, { results: [result], rejectedCount: 0, createdAt: 'first' });
-    await cache.put(input, { results: [result], rejectedCount: 1, createdAt: 'second' });
-    const rows = await sql.query<{ created_at: string; rejected_count: number }>(
-      'SELECT created_at, rejected_count FROM uni_search',
-    );
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.created_at).toBe('second');
-    expect(rows[0]!.rejected_count).toBe(1);
-  });
-});
-
-describe('SqlSearchCache profile key (F7)', () => {
-  const ana: Profile = {
-    name: 'Ana',
-    primaryLang: 'en',
-    uiLang: 'en',
-    languages: [
-      { lang: 'en', level: 'C1' },
-      { lang: 'de', level: 'B1' },
-    ],
-    program: 'IB',
-    grades: { ib: { predictedTotal: 36 } },
-    citizenship: 'ES',
-    residence: 'ES',
-  };
-  const ben: Profile = { ...ana, name: 'Ben', grades: { ib: { predictedTotal: 30 } } };
-
-  it('does not serve results written for another profile', async () => {
-    const sql = client();
-    let current: Profile | null = ana;
-    const cache = new SqlSearchCache(sql, { get: async () => current });
-    await cache.put(input, { results: [result], rejectedCount: 0, createdAt: 'x' });
-    expect((await cache.get(input))?.results[0]?.name).toBe('University of Barcelona');
-
-    current = ben;
-    expect(await cache.get(input)).toBeNull();
-
-    // Same fields in a different order are the same profile.
-    current = { ...ana, languages: [...ana.languages].reverse() };
-    expect((await cache.get(input))?.results[0]?.name).toBe('University of Barcelona');
-  });
-
-  it('hashes only the fields the finder ranks with, canonically', () => {
-    expect(profileKey(ana)).toBe(profileKey({ ...ana }));
-    expect(profileKey(null)).toBe('none');
-    expect(profileKey(ana)).not.toBe(profileKey(ben));
-    expect(profileKey({ ...ana, primaryLang: 'de' })).not.toBe(profileKey(ana));
-    expect(profileKey({ ...ana, citizenship: 'DE' })).not.toBe(profileKey(ana));
-    expect(profileKey({ ...ana, residence: 'DE' })).not.toBe(profileKey(ana));
-    expect(profileKey({ ...ana, program: 'AP' })).not.toBe(profileKey(ana));
-    expect(profileKey({ ...ana, grades: { ib: { predictedTotal: 40 } } })).not.toBe(profileKey(ana));
-  });
-});
-
-describe('SqlDetailCache', () => {
-  it('upserts and reads a detail', async () => {
-    const cache = new SqlDetailCache(client());
-    expect(await cache.get(detail.rorId, detail.program)).toBeNull();
-    await cache.put(detail);
-    const found = await cache.get(detail.rorId, '  BSc Computer Science ');
-    expect(found?.detail.tuition.value).toBe('Free');
-    expect(found?.checkedAt).toBe('2026-11-21');
-
-    const updated = { ...detail, checkedAt: '2026-12-01' };
-    await cache.put(updated);
-    expect((await cache.get(detail.rorId, detail.program))?.checkedAt).toBe('2026-12-01');
-  });
-});
 
 describe('SqlCounselorStore', () => {
   it('persists sessions, messages, weights and careers', async () => {
@@ -342,20 +143,12 @@ describe('pruneCaches', () => {
       iso(1),
     ]);
     await sql.execute(
-      'INSERT INTO uni_search (careers_json, scope_json, filters_json, created_at, results_json, rejected_count) VALUES (?, ?, ?, ?, ?, ?)',
-      ['[]', '{}', '{}', iso(40), '[]', 0],
+      'INSERT INTO source_cache (key, source, query_hash, rows_json, total, fetched_at) VALUES (?, ?, ?, ?, ?, ?)',
+      ['bachelorsportal:old', 'bachelorsportal', 'old', '[]', 0, iso(10)],
     );
     await sql.execute(
-      'INSERT INTO uni_search (careers_json, scope_json, filters_json, created_at, results_json, rejected_count) VALUES (?, ?, ?, ?, ?, ?)',
-      ['[]', '{}', '{}', iso(2), '[]', 0],
-    );
-    await sql.execute(
-      'INSERT INTO uni_detail_cache (ror_id, program_key, detail_json, checked_at) VALUES (?, ?, ?, ?)',
-      ['https://ror.org/1', 'bsc', '{}', iso(45)],
-    );
-    await sql.execute(
-      'INSERT INTO uni_detail_cache (ror_id, program_key, detail_json, checked_at) VALUES (?, ?, ?, ?)',
-      ['https://ror.org/2', 'bsc', '{}', iso(5)],
+      'INSERT INTO source_cache (key, source, query_hash, rows_json, total, fetched_at) VALUES (?, ?, ?, ?, ?, ?)',
+      ['bachelorsportal:fresh', 'bachelorsportal', 'fresh', '[]', 0, iso(1)],
     );
     await sql.execute(
       'INSERT INTO career_path (session_id, title, summary, why_you, degree_keywords_json, fit_breakdown_json) VALUES (?, ?, ?, ?, ?, ?)',
@@ -366,13 +159,8 @@ describe('pruneCaches', () => {
 
     const pages = await sql.query<{ url: string }>('SELECT url FROM page_cache');
     expect(pages.map((row) => row.url)).toEqual(['https://www.ub.edu/fresh']);
-    const searches = await sql.query<{ created_at: string }>(
-      'SELECT created_at FROM uni_search ORDER BY created_at DESC',
-    );
-    expect(searches).toHaveLength(1);
-    expect(searches[0]!.created_at).toBe(iso(2));
-    const details = await sql.query<{ ror_id: string }>('SELECT ror_id FROM uni_detail_cache');
-    expect(details.map((row) => row.ror_id)).toEqual(['https://ror.org/2']);
+    const listings = await sql.query<{ key: string }>('SELECT key FROM source_cache');
+    expect(listings.map((row) => row.key)).toEqual(['bachelorsportal:fresh']);
     const careers = await sql.query('SELECT title FROM career_path');
     expect(careers).toHaveLength(1);
   });

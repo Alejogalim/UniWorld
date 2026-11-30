@@ -1,56 +1,11 @@
+import type { CareerIdea, CareerReaction, CounselorWeights, Provider } from '../contracts';
 import type {
-  CareerIdea,
-  CareerReaction,
-  CounselorWeights,
-  Provider,
-  SearchInput,
-  UniDetail,
-} from '../contracts';
-import type {
-  CachedDetail,
   CachedPage,
-  CachedSearch,
   CounselorPersistence,
   CounselorSession,
-  DetailCache,
   PageCache,
-  SearchCache,
   StoredMessage,
 } from '../ports';
-import { searchKeyParts } from '../../store/search';
-import { programKey } from '../../store/detailCache';
-
-function searchKey(input: SearchInput): string {
-  const parts = searchKeyParts(input);
-  return `${parts.careers_json}|${parts.scope_json}|${parts.filters_json}`;
-}
-
-export class InMemorySearchCache implements SearchCache {
-  private readonly entries = new Map<string, CachedSearch>();
-
-  async get(input: SearchInput): Promise<CachedSearch | null> {
-    return this.entries.get(searchKey(input)) ?? null;
-  }
-
-  async put(input: SearchInput, value: CachedSearch): Promise<void> {
-    this.entries.set(searchKey(input), value);
-  }
-}
-
-export class InMemoryDetailCache implements DetailCache {
-  private readonly entries = new Map<string, CachedDetail>();
-
-  async get(rorId: string, program: string): Promise<CachedDetail | null> {
-    return this.entries.get(`${rorId}|${programKey(program)}`) ?? null;
-  }
-
-  async put(detail: UniDetail): Promise<void> {
-    this.entries.set(`${detail.rorId}|${programKey(detail.program)}`, {
-      detail,
-      checkedAt: detail.checkedAt,
-    });
-  }
-}
 
 export class InMemoryPageCache implements PageCache {
   private readonly entries = new Map<string, CachedPage>();

@@ -29,7 +29,7 @@
     },
     "openrouter": {
       "title": "OpenRouter",
-      "finderNeedsKey": "Atlas necesita una clave de OpenRouter."
+      "finderNeedsKey": "Ordenar y explicar los resultados necesita una clave de IA; la búsqueda funciona sin ella."
     },
     "opencode": {
       "title": "OpenCode Go"
@@ -50,7 +50,7 @@
     "connected": "La conexión funciona",
     "testFailed": "La conexión falló",
     "removeKey": "Quitar clave",
-    "removeOpenrouterConfirm": "¿Quitar la clave de OpenRouter de esta computadora? Atlas no buscará hasta que añadas otra clave.",
+    "removeOpenrouterConfirm": "¿Quitar la clave de OpenRouter de este equipo? El orden y Brújula usarán la siguiente clave que añadas.",
     "removeOpencodeConfirm": "¿Quitar la clave de OpenCode Go de esta computadora? Brújula usará OpenRouter.",
     "removeYes": "Sí, quitar clave",
     "cancel": "Cancelar",
@@ -78,7 +78,7 @@
   "data": {
     "clear": "Borrar todos los datos",
     "delete": "Borrar…",
-    "clearConfirm": "Esto elimina de esta computadora tu perfil, tus chats, carreras, búsquedas, detalles guardados, tu lista de universidades y las dos claves de IA.",
+    "clearConfirm": "Esto borra tu perfil, conversaciones, carreras, datos de programas en caché, tu lista de universidades y ambas claves de IA de este equipo.",
     "deleteEverything": "Borrar todo",
     "deleting": "Borrando…",
     "deleteFailed": "No se pudieron borrar algunos datos. {{error}} Inténtalo de nuevo.",
@@ -99,6 +99,26 @@
     "naturalEarthName": "Natural Earth",
     "ror": "ROR, el registro de universidades. CC0.",
     "domains": "Hipo university-domains-list. MIT.",
-    "naturalEarth": "Natural Earth, para el globo. Dominio público."
+    "naturalEarth": "Natural Earth, para el globo. Dominio público.",
+    "bpName": "Bachelorsportal",
+    "bp": "Datos de programas de Bachelorsportal. Cada fila enlaza a su página.",
+    "parcoursupName": "Parcoursup",
+    "parcoursup": "Parcoursup, Ministère de l’Enseignement supérieur, Licence Ouverte 2.0.",
+    "cricosName": "CRICOS",
+    "cricos": "Registro CRICOS, Gobierno de Australia, CC BY 2.5 AU.",
+    "studyinfoName": "Studyinfo",
+    "studyinfo": "Studyinfo, Agencia Nacional Finlandesa de Educación.",
+    "daadName": "DAAD",
+    "daad": "DAAD International Programmes, © DAAD.",
+    "discoveruniName": "Discover Uni",
+    "discoveruni": "Discover Uni, Office for Students, Open Government Licence v3.0.",
+    "anabinName": "anabin",
+    "anabin": "anabin (KMK), para el reconocimiento de títulos.",
+    "careerData": "Datos de ocupaciones",
+    "onetName": "O*NET",
+    "escoName": "ESCO",
+    "blsName": "BLS",
+    "thanksLabel": "Gracias",
+    "thanks": "A Bachelorsportal, Parcoursup, CRICOS, Studyinfo, DAAD, Discover Uni, ROR, Natural Earth, O*NET, ESCO, BLS y la KMK, cuyos datos públicos hacen esto posible."
   }
 }

@@ -36,20 +36,6 @@ export const aiStringArrayFactSchema = aiFactSchema(stringOrArray);
 export type AiStringFact = z.infer<typeof aiStringFactSchema>;
 export type AiStringArrayFact = z.infer<typeof aiStringArrayFactSchema>;
 
-/**
- * Models sometimes send the whole fact as `null` instead of
- * `{ value: null, sourceUrl: null, quote: null }`. Treat both as "not found".
- */
-function allowsNullFact<T extends z.ZodTypeAny>(schema: T) {
-  return z.preprocess(
-    (value) =>
-      value === null || value === undefined
-        ? { value: null, sourceUrl: null, quote: null }
-        : value,
-    schema,
-  );
-}
-
 // ---------- Counselor careers v2 (plan 43) ----------
 export const careerScoresSchema = z.object({
   passions: z.number().min(0).max(10),
@@ -124,91 +110,37 @@ export const counselorWeightsSchema = z.object({
   earning: z.number().min(1).max(10),
 });
 
-// ---------- Finder: query plan (Design §7.3 step 1) ----------
-export const queryPlanSchema = z.object({
-  queries: z.preprocess(
-    (value) => value ?? [],
-    z
-      .array(
-        z.object({
-          query: z.string().min(3).max(240),
-          purpose: z.string().max(160).optional(),
-        }),
-      )
-      .min(2)
-      .max(3),
+// ---------- Finder: field derivation and ranking (plan W3.A) ----------
+/** The one cheap `plan` call, used only when no career maps to a field of study in code. */
+export const fieldDerivationSchema = z.object({
+  fieldOfStudy: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? [value] : (value ?? [])),
+      z.array(z.string().min(2).max(120)).min(1).max(3),
+    ),
+  degreeKeywords: z.preprocess(
+    (value) => (typeof value === 'string' ? [value] : (value ?? [])),
+    z.array(z.string().min(2).max(80)).max(8),
   ),
 });
 
-export type QueryPlanAI = z.infer<typeof queryPlanSchema>;
+export type FieldDerivationAI = z.infer<typeof fieldDerivationSchema>;
 
-// ---------- Finder: extraction (Design §7.3 step 3) ----------
-export const candidateSchema = z.object({
-  name: z.string().min(2).max(200),
-  country: z.string().max(80).nullable().optional(),
-  countryCode: z.string().length(2).nullable().optional(),
-  city: z.string().max(120).nullable().optional(),
-  programName: z.preprocess(
-    (value) => (value === null || value === undefined ? '' : value),
-    z.string().max(200),
-  ),
-  /** Filled by code from the fetched programme page, never trusted from the model. */
-  programUrl: z.string().nullable().optional(),
-  programQuote: z.string().nullable().optional(),
-  /** Evidence-backed languages of instruction. */
-  languages: allowsNullFact(aiStringArrayFactSchema),
-  /** Flat list derived from `languages`; kept for the Design shape. */
-  instructionLanguages: z.preprocess(
-    (value) => (value === null || value === undefined ? [] : value),
-    z.array(z.string()),
-  ),
-  tuition: allowsNullFact(aiStringFactSchema),
-  overview: allowsNullFact(aiStringFactSchema),
-  /** Optional sourced requirement for the language of instruction. */
-  languageRequirement: allowsNullFact(aiStringFactSchema).optional(),
-  sourceUrls: z.preprocess(
-    (value) => (value === null || value === undefined ? [] : value),
-    z.array(z.string()),
-  ),
-});
-
-export const extractionSchema = z.object({
-  candidates: z.preprocess((value) => value ?? [], z.array(candidateSchema).max(40)),
-});
-
-export type ExtractedCandidate = z.infer<typeof candidateSchema>;
-export type ExtractionAI = z.infer<typeof extractionSchema>;
-
-// ---------- Finder: ranking (Design §7.3 step 5) ----------
-export const admissionFitSchema = z.enum(['Reach', 'Match', 'Safety', 'Unknown']);
-
-export const rankingItemSchema = z.object({
-  rorId: z.string().min(1),
+/** Ranking may only reorder and explain rows it was given: ids, one career score and one line. */
+export const programmeRankItemSchema = z.object({
+  id: z.string().min(1),
   career: z.number().min(0).max(1),
-  admission: admissionFitSchema,
-  language: z.number().min(0).max(1),
-  cost: z.union([z.number().min(0).max(1), z.literal('depends_on_citizenship')]),
   whyFits: z.string().min(3).max(240),
 });
 
-export const rankingSchema = z.object({
-  items: z.preprocess((value) => value ?? [], z.array(rankingItemSchema).max(40)),
+export const programmeRankSchema = z.object({
+  items: z.preprocess((value) => value ?? [], z.array(programmeRankItemSchema).max(60)),
 });
 
-export type RankingAI = z.infer<typeof rankingSchema>;
-export type RankingItemAI = z.infer<typeof rankingItemSchema>;
-
-// ---------- Finder: detail (Design §7.3) ----------
-export const uniDetailAiSchema = z.object({
-  overview: allowsNullFact(aiStringFactSchema),
-  languages: allowsNullFact(aiStringArrayFactSchema),
-  tuition: allowsNullFact(aiStringFactSchema),
-  scholarships: allowsNullFact(aiStringFactSchema),
-  deadlines: allowsNullFact(aiStringFactSchema),
-  nextDeadline: allowsNullFact(aiStringFactSchema),
-  exams: allowsNullFact(aiStringArrayFactSchema),
-  requirements: allowsNullFact(aiStringFactSchema),
-  applyUrl: allowsNullFact(aiStringFactSchema),
+/** Wire shape for structured output: no transforms, so it converts to JSON Schema. */
+export const programmeRankWireSchema = z.object({
+  items: z.array(programmeRankItemSchema),
 });
 
-export type UniDetailAi = z.infer<typeof uniDetailAiSchema>;
+export type ProgrammeRankAI = z.infer<typeof programmeRankSchema>;
+export type ProgrammeRankItemAI = z.infer<typeof programmeRankItemSchema>;

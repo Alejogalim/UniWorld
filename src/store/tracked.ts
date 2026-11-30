@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { TrackedStatus } from '@/core/contracts';
+import type { ProgrammeRow, TrackedStatus } from '@/core/contracts';
 import { getDb } from '@/db/client';
 
 export interface TrackedUni {
@@ -9,35 +9,42 @@ export interface TrackedUni {
   city: string | null;
   countryCode: string;
   programName: string;
-  /** The program the detail page was opened with when it was added; null for rows saved before migration 003. */
+  /** The program the old detail page was opened with; null for rows saved as a programme row. */
   detailProgram: string | null;
   status: TrackedStatus;
   /** YYYY-MM-DD */
   deadline: string | null;
   /** The sourced deadline text behind `deadline`, as it was when added or last re-checked. */
   deadlineFact: { value: string; sourceUrl: string; quote: string } | null;
-  /** When the detail page that produced `deadlineFact` was last checked; null for unverified rows. */
+  /** When the programme page that produced `deadlineFact` was last checked; null before any check. */
   checkedAt: string | null;
   requiredExams: string[];
   language: string | null;
   notes: string;
   addedAt: string;
   updatedAt: string;
+  /** The real listing row this entry was saved from; null for rows saved before migration 012. */
+  row: ProgrammeRow | null;
+  /** `source:sourceKey` identity of `row`; null for legacy rows. */
+  key: string | null;
 }
 
 export interface TrackedInput {
-  rorId: string;
-  name: string;
-  city: string | null;
-  countryCode: string;
-  programName: string;
+  /** The real listing row. Everything else is derived from it. */
+  row?: ProgrammeRow;
+  /** Legacy fields, kept so old callers and tests still work. */
+  rorId?: string;
+  name?: string;
+  city?: string | null;
+  countryCode?: string;
+  programName?: string;
   detailProgram?: string | null;
   status?: TrackedStatus;
-  deadline: string | null;
+  deadline?: string | null;
   deadlineFact?: { value: string; sourceUrl: string; quote: string } | null;
   checkedAt?: string | null;
-  requiredExams: string[];
-  language: string | null;
+  requiredExams?: string[];
+  language?: string | null;
   notes?: string;
 }
 
@@ -73,10 +80,17 @@ interface TrackedRow {
   notes: string | null;
   added_at: string;
   updated_at: string;
+  programme_row_json: string | null;
+  programme_key: string | null;
 }
 
 const COLUMNS =
-  'id, ror_id, name, city, country_code, program_name, detail_program, status, deadline, deadline_fact_json, checked_at, required_exams_json, language, notes, added_at, updated_at';
+  'id, ror_id, name, city, country_code, program_name, detail_program, status, deadline, deadline_fact_json, checked_at, required_exams_json, language, notes, added_at, updated_at, programme_row_json, programme_key';
+
+/** `source:sourceKey`, the identity two sources never share. */
+export function programmeKeyOf(row: ProgrammeRow): string {
+  return `${row.source}:${row.sourceKey}`;
+}
 
 /** A saved deadline fact; corrupt JSON or a malformed shape reads as no fact (boring failure). */
 function parseFact(json: string | null): TrackedUni['deadlineFact'] {
@@ -97,6 +111,33 @@ function parseFact(json: string | null): TrackedUni['deadlineFact'] {
       return { value, sourceUrl, quote };
     }
     return null;
+  } catch {
+    return null;
+  }
+}
+
+/** A stored listing row; anything that is not a plausible ProgrammeRow reads as no row. */
+function parseRow(json: string | null): ProgrammeRow | null {
+  if (!json) return null;
+  try {
+    const parsed = JSON.parse(json) as Partial<ProgrammeRow> | null;
+    if (
+      !parsed ||
+      typeof parsed.source !== 'string' ||
+      typeof parsed.sourceKey !== 'string' ||
+      typeof parsed.title !== 'string' ||
+      typeof parsed.countryCode !== 'string' ||
+      typeof parsed.sourceUrl !== 'string' ||
+      typeof parsed.university !== 'object' ||
+      parsed.university === null ||
+      typeof parsed.university.name !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      ...parsed,
+      fetchedAt: typeof parsed.fetchedAt === 'string' ? parsed.fetchedAt : '',
+    } as ProgrammeRow;
   } catch {
     return null;
   }
@@ -129,6 +170,8 @@ function fromRow(row: TrackedRow): TrackedUni {
     notes: row.notes ?? '',
     addedAt: row.added_at,
     updatedAt: row.updated_at,
+    row: parseRow(row.programme_row_json),
+    key: row.programme_key,
   };
 }
 
@@ -138,12 +181,13 @@ interface TrackedState {
   items: TrackedUni[];
   loaded: boolean;
   load(): Promise<void>;
-  /** Idempotent per (rorId, programName, case-insensitive): returns the existing row instead of duplicating. */
+  /** Idempotent per programme key (or the legacy rorId + program): returns the existing row. */
   add(input: TrackedInput): Promise<TrackedUni>;
   /** Optimistic: applies the patch at once; reverts and rethrows if the write fails. */
   update(id: number, patch: TrackedPatch): Promise<void>;
   remove(id: number): Promise<void>;
   find(rorId: string, programName: string): TrackedUni | undefined;
+  findByKey(key: string): TrackedUni | undefined;
 }
 
 export const useTracked = create<TrackedState>((set, get) => ({
@@ -157,37 +201,49 @@ export const useTracked = create<TrackedState>((set, get) => ({
   },
 
   async add(input) {
-    const existing = get().find(input.rorId, input.programName);
+    const row = input.row ?? null;
+    const key = row ? programmeKeyOf(row) : null;
+    const existing = key
+      ? get().items.find((item) => item.key === key)
+      : input.rorId && input.programName
+        ? get().find(input.rorId, input.programName)
+        : undefined;
     if (existing) return existing;
+
+    const rorId = input.rorId ?? row?.university.rorId ?? key;
+    const programName = input.programName ?? row?.title;
+    if (!rorId || !programName) throw new Error('A university and a programme are needed to save it.');
 
     const db = await getDb();
     const now = new Date().toISOString();
     await db.execute(
-      `INSERT INTO tracked_uni (ror_id, name, city, country_code, program_name, status, deadline, deadline_fact_json, checked_at, required_exams_json, language, notes, added_at, updated_at, detail_program)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14)`,
+      `INSERT INTO tracked_uni (ror_id, name, city, country_code, program_name, status, deadline, deadline_fact_json, checked_at, required_exams_json, language, notes, added_at, updated_at, detail_program, programme_row_json, programme_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16)`,
       [
-        input.rorId,
-        input.name,
-        input.city,
-        input.countryCode,
-        input.programName,
+        rorId,
+        input.name ?? row?.university.name ?? '',
+        input.city ?? row?.city ?? null,
+        input.countryCode ?? row?.countryCode ?? null,
+        programName,
         input.status ?? 'considering',
-        input.deadline,
+        input.deadline ?? null,
         input.deadlineFact ? JSON.stringify(input.deadlineFact) : null,
         input.checkedAt ?? null,
-        JSON.stringify(input.requiredExams),
-        input.language,
+        JSON.stringify(input.requiredExams ?? []),
+        input.language ?? null,
         input.notes ?? '',
         now,
-        input.detailProgram ?? null,
+        row ? null : (input.detailProgram ?? null),
+        row ? JSON.stringify(row) : null,
+        key,
       ],
     );
     const rows = await db.select<TrackedRow[]>(
       `SELECT ${COLUMNS} FROM tracked_uni WHERE ror_id = $1 AND lower(program_name) = lower($2) ORDER BY id DESC LIMIT 1`,
-      [input.rorId, input.programName],
+      [rorId, programName],
     );
     if (rows.length === 0) throw new Error('The university was not saved. Try again.');
-    const added = fromRow(rows[0]);
+    const added = fromRow(rows[0]!);
     set((s) => ({ items: [...s.items.filter((i) => i.id !== added.id), added].sort((a, b) => a.id - b.id) }));
     return added;
   },
@@ -252,5 +308,9 @@ export const useTracked = create<TrackedState>((set, get) => ({
         i.rorId === rorId &&
         (sameProgram(i.programName, programName) || (i.detailProgram !== null && sameProgram(i.detailProgram, programName))),
     );
+  },
+
+  findByKey(key) {
+    return get().items.find((item) => item.key === key);
   },
 }));
