@@ -145,5 +145,114 @@
     "message": "Hiệu ứng chuyển động nặng trên thiết bị này. Chuyển sang 2D để mượt hơn.",
     "switch": "Chuyển sang 2D",
     "dismiss": "Bỏ qua gợi ý"
+  },
+  "programme": {
+    "back": "Quay lại",
+    "missingRowTitle": "Mở một chương trình từ kết quả",
+    "missingRow": "Trang chương trình mở từ mục tìm kiếm để hiển thị dữ liệu danh sách trước.",
+    "checked": "Đã kiểm tra",
+    "viewPortal": "Xem trên Bachelorsportal",
+    "refresh": "Làm mới",
+    "usage": "{{pages}} trang · {{searches}} lượt tìm · {{calls}} lượt gọi AI · {{ms}} ms",
+    "dataFrom": "Dữ liệu từ {{source}}",
+    "months": "{{count}} tháng",
+    "period": {
+      "year": "năm",
+      "semester": "học kỳ",
+      "month": "tháng",
+      "credit": "tín chỉ",
+      "total": "tổng"
+    },
+    "stage": {
+      "label": "Tiến độ chi tiết",
+      "finding_pages": "Đang tìm trang chính thức",
+      "reading": "Đang đọc",
+      "extracting": "Đang trích xuất dữ liệu",
+      "done": "Xong"
+    },
+    "sections": {
+      "apply": "Tôi có thể vào học?",
+      "pay": "Tôi sẽ trả bao nhiêu?",
+      "when": "Khi nào và như thế nào?",
+      "visa": "Visa",
+      "programme": "Chương trình"
+    },
+    "recognition": "Công nhận bằng cấp",
+    "languageFloor": "Mức ngoại ngữ tối thiểu",
+    "notSet": "Không công bố",
+    "noRules": "Chưa có quy định cho quốc gia này.",
+    "notPublishedAny": "Các trang tìm được không công bố yêu cầu chính thức.",
+    "feeStatusLabel": "Diện học phí của bạn",
+    "defaultFee": "Học phí mặc định toàn quốc",
+    "feeStatus": {
+      "home": "Học phí nội địa",
+      "eu": "Học phí EU",
+      "statutory": "Học phí luật định",
+      "international": "Học phí quốc tế",
+      "exempt": "Miễn học phí",
+      "unknown": "Diện học phí"
+    },
+    "scholarships": "Học bổng và miễn giảm",
+    "applyLink": "Liên kết nộp đơn",
+    "route": "Cách nộp đơn",
+    "nationalRoute": "Kênh quốc gia",
+    "visaLabel": "Visa",
+    "fundsProof": "Chứng minh tài chính: {{money}}.",
+    "overview": "Tổng quan",
+    "duration": "Thời lượng",
+    "languages": "Ngôn ngữ",
+    "startDates": "Ngày khai giảng",
+    "verdict": {
+      "meets": "Bạn đáp ứng",
+      "not_yet": "Chưa đạt",
+      "needs_answer": "Cần thêm một câu trả lời",
+      "unknown": "Chưa thể xác định"
+    },
+    "status": {
+      "verified": "Đã xác minh",
+      "not_published": "Không công bố",
+      "conflicting": "Mâu thuẫn",
+      "notPublishedLink": "Không công bố — xem trang chính thức",
+      "notPublished": "Không công bố — chưa có liên kết chính thức"
+    },
+    "conflict": {
+      "other": "Cũng được công bố"
+    },
+    "evidence": {
+      "open": "Xem bằng chứng",
+      "marker": "nguồn",
+      "checked": "Đã kiểm tra {{date}}"
+    },
+    "answer": {
+      "nationalities": "Bạn có những quốc tịch nào?",
+      "nationalitiesPlaceholder": "CO, US",
+      "residence": "Bạn sống ở đâu?",
+      "residenceYears": "Bạn đã sống ở đó bao nhiêu năm trọn vẹn?",
+      "diploma": "Bạn sẽ hoàn thành bằng cấp nào?",
+      "subjects": "Môn IB (HL/SL) và điểm của bạn?",
+      "subjectsPlaceholder": "Toán HL 6, Vật lý SL 5",
+      "grades": "Điểm IB dự kiến của bạn (trên 45)",
+      "languageTests": "Bài thi tiếng Anh và điểm",
+      "intakeYear": "Bạn muốn bắt đầu năm nào?",
+      "priorDegree": "Bạn đã có bằng đại học chưa?",
+      "universityYearsCompleted": "Bạn đã học đại học bao nhiêu năm?",
+      "choose": "Chọn",
+      "yes": "Có",
+      "no": "Không",
+      "diplomaKind": "Bằng cấp",
+      "diplomaCountry": "Quốc gia",
+      "testKind": "Bài thi",
+      "testScore": "Điểm",
+      "save": "Lưu",
+      "saved": "Đã lưu"
+    },
+    "diploma": {
+      "IB": "Tú tài Quốc tế",
+      "AP": "Advanced Placement",
+      "US_HSD": "Bằng trung học Hoa Kỳ",
+      "A_LEVELS": "A-Levels",
+      "EUROPEAN_BAC": "Tú tài Châu Âu",
+      "NATIONAL": "Bằng trung học quốc gia"
+    }
   }
 }

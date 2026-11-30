@@ -494,5 +494,11 @@ export interface CoreApi {
       program: string,
       opts?: { refresh?: boolean; signal?: AbortSignal },
     ): Promise<UniDetail>;
+    /** Programme detail page: layers stream through `onEvent` (rules, portal, stages, facts, verdicts) and resolve to the full detail. Click-only. */
+    programme(
+      row: ProgrammeRow,
+      onEvent: (e: DetailEvent) => void,
+      opts?: { refresh?: boolean; signal?: AbortSignal },
+    ): Promise<ProgrammeDetail>;
   };
 }
