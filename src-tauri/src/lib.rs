@@ -89,7 +89,10 @@ pub fn run() {
     // The context is mutable so the dev-only W0.2 spike can run without the config windows
     // (which would try to load the dev server and flash on screen).
     let mut context = tauri::generate_context!();
-    let spike = std::env::var("UNIWORLD_SPIKE").map(|v| !v.is_empty() && v != "0").unwrap_or(false);
+    // Debug builds only: `maybe_spawn_spike` is a no-op in release, so a stray env var there
+    // would otherwise clear every window and leave an invisible, unusable app.
+    let spike = cfg!(debug_assertions)
+        && std::env::var("UNIWORLD_SPIKE").map(|v| !v.is_empty() && v != "0").unwrap_or(false);
     if spike {
         context.config_mut().app.windows.clear();
     }

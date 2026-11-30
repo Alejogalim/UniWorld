@@ -91,8 +91,10 @@ Run A — fully hidden window (`visible(false)`), all scenarios, one process:
 | f | DAAD page | **pass** | 401 | 805 | – |
 | f2 | DAAD JSON API from page context | **pass** | 2001 | 1600 | – |
 
-Run B — mapped but offscreen window (`visible(true)` at `(-24000,-24000)`, `skip_taskbar`):
-a) 1470 / 2132; **c) filters: 1730 / 4152**.
+Run B — mapped but offscreen window (`visible(true)` at `(-24000,-24000)`, `skip_taskbar`),
+`UNIWORLD_SPIKE_ONLY=c`: **c) filters: 1730 / 4152**. (The data file records no mapped-window
+listing measurement — an earlier draft listed `a) 1470 / 2132` here; that run is not in
+`.plans/w0-2-spike-data.json`.)
 Run C — hidden window, filter scenario: **hard timeout 40,162 ms** (`error: "hard timeout"`).
 
 Cloudflare: **passed on every BP page in every run** with the WebKitGTK default user agent and
@@ -159,10 +161,19 @@ matter.
   **tuition `289068 SEK / year`** (geo currency, see currency section), `Duration 3 years`,
   `Apply date Jun 2027`, `Start date Oct 2027`, `Campus location Colchester, United Kingdom`,
   `Taught in English`, description, university rating `4.2` (86 reviews, "Top 6% worldwide").
-- `script[type="application/ld+json"]` present, `@graph` = `WebPage` (name, description,
-  breadcrumb, `hasPart` with `cssSelector: ".js-StructureMarkupData"`), `ItemList`
-  ("Scholarships applicable to Criminology"), `BreadcrumbList`. No useful tuition/degree fields
-  in the JSON-LD; the `Highlights` text is the reliable source.
+- `script[type="application/ld+json"]` present; top-level `@graph` = `WebPage` (name,
+  description, breadcrumb, `hasPart` with `cssSelector: ".js-StructureMarkupData"`),
+  `ItemList` ("Scholarships applicable to Criminology"), `BreadcrumbList`.
+  **Correction (checker): the JSON-LD *does* carry the structured facts.** `WebPage.mainEntity`
+  is a `Course` with `educationalCredentialAwarded: "B.A."`, `timeRequired: "P3Y"`,
+  `hasCourseInstance[0].startDate: "2027-10-08"`, `hasCourseInstance[0].location.name:
+  "Colchester, GB"`, `provider.name: "University of Essex"`,
+  `provider.aggregateRating.ratingValue: 4.2`, and
+  `offers: {price: 21500, priceCurrency: "GBP", category: "tuition"}`. So degree, duration,
+  start date, campus, university, rating and the **original-currency fee (GBP 21,500/year
+  international)** are structured; use them first and keep `Highlights` as the fallback. The
+  DOM amount is the geo-converted one (here `289068 SEK`; 289068 / 11.224998 ≈ 25,752 EUR ≈
+  21,500 GBP, consistent), so take money from the JSON-LD `offers`, never from page text.
 - Ad/partner text is mixed into the body (`€10,000` Studyportals scholarship, `10,000 GBP`
   Global Study Awards) — a naive money regex picks those up, so parse the `Highlights` block,
   not the page text.
@@ -262,8 +273,17 @@ Plain-HTTP measurements over the whole country (25 pages, 25 requests, 7.19 s wa
   disabling IPC per window; not worth it — the ACL already fails closed, and
   `capabilities/default.json` still scopes `main` only.
 - Rate limiting: one request per host per 2 s enforced in `HiddenBrowser::fetch`; one in-flight
-  request (single hidden window); no `?kw` search URLs are used (robots.txt disallows
-  `/search/*?kw`; robots.txt otherwise allows `/`).
+  request (single hidden window); no `?kw` search URLs are used (`www` robots.txt disallows
+  `/search/*?kw` and otherwise allows `/`).
+- **robots.txt caveat (checker, re-checked 2026-11-30):**
+  `https://www.bachelorsportal.com/robots.txt` → 200, `Allow: /` plus `Disallow` for
+  `/search/*?kw`, `/Admin/`, `/cdn-cgi/`, `/Offline.*`, `/gsi/`, `/*.map$`.
+  But `https://omnisearch.bachelorsportal.com/robots.txt` → **200, `User-agent: *` /
+  `Disallow: /`** — the host the headline recommendation calls directly disallows all automated
+  access. `currency.prtl.co` was not checked for robots. Interactive, user-initiated searches
+  are arguably not crawling; the full-country indexing option below (3,452 requests) is, and is
+  disallowed as written. **Planner decision needed before W1.B depends on plain HTTP to
+  `omnisearch`.**
 
 ## Impact on the W1.B / W3 adapters
 
@@ -321,7 +341,9 @@ Plain-HTTP measurements over the whole country (25 pages, 25 requests, 7.19 s wa
 
 - `src-tauri/src/webview_fetch.rs` (new): hidden-window fetcher + dev spike scenarios.
 - `src-tauri/src/lib.rs`: `mod webview_fetch`, manages `HiddenBrowser`, spike setup hook, clears
-  config windows in spike mode, `run(context)`.
+  config windows in spike mode, `run(context)`. (Checker: the spike flag is now also
+  `cfg!(debug_assertions)`-gated, so a `UNIWORLD_SPIKE` env var in a release binary can no longer
+  clear every window and leave an invisible app.)
 - `src-tauri/Cargo.toml`: adds `tokio` (`time`, `sync`) — already in Tauri's tree.
 - `src-tauri/Cargo.lock`: refreshed. **The committed lock was stale** (it predated
   `tauri-plugin-notification`/`tauri-plugin-updater`/`zip`/`zbus`… in `Cargo.toml`, so it could not
@@ -334,7 +356,10 @@ Plain-HTTP measurements over the whole country (25 pages, 25 requests, 7.19 s wa
 
 ## Checks
 
-- `cargo check --manifest-path src-tauri/Cargo.toml` → clean, no warnings.
+- `cargo check --manifest-path src-tauri/Cargo.toml` (debug) → clean, no warnings.
+- `cargo check --release` → **21 dead-code warnings** (checker): every `HiddenBrowser` item is
+  unused until a W1.B command calls `fetch`. Expected for a spike, but a release/CI profile will
+  not be warning-clean until the fetcher is wired (or the module is gated).
 - `cargo build` (debug) → succeeds; all scenarios above were produced by running that binary.
 - `bun install`, `bun run build` (needed so `generate_context!` finds `dist/`).
 - No Rust unit tests were added for the fetcher (it needs a live webview/network).
@@ -365,8 +390,10 @@ UNIWORLD_SPIKE=full UNIWORLD_SPIKE_VISIBLE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 \
    not open to synthetic clicks; only trust the API/DOM-read paths. If a future requirement needs
    a click-only interaction, budget for a visible-but-offscreen window and per-widget probing.
 5. The 2 s/host pacing makes a full-country index slow (US ≈ 1.9 h). The omnisearch host is not
-   Cloudflare-gated; the planner must decide whether a lower, still polite cadence is acceptable
-   for one-time background indexing.
+   Cloudflare-gated, but its **`robots.txt` is `Disallow: /`** (see Security surface), so the
+   background-indexing option is disallowed as written; the planner must decide between
+   user-initiated single searches only, a sanctioned data route, or accepting the rule
+   violation — not just a lower cadence.
 6. No free-text search parameter exists on the omnisearch API; career → discipline id mapping must
    come from our own keyword→`di` mapping (ids/names obtainable one request per discipline).
 7. Windows items above are unverified by construction (no Windows machine here).

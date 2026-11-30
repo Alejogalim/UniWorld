@@ -4023,5 +4023,195 @@
    "https://omnisearch.bachelorsportal.com/api/programmes/12950": 301,
    "https://omnisearch.bachelorsportal.com/api/currency/rates": 301
   }
- }
+ },
+  "checker_verification": {
+    "note": "Independent checker reproduction with plain curl 8.23.0 (no webview, no cookies, default UA), 2026-11-30. Six requests total, 2 s apart.",
+    "robots": {
+      "omnisearch": {
+        "url": "https://omnisearch.bachelorsportal.com/robots.txt",
+        "status": 200,
+        "bytes": 26,
+        "body": "User-Agent: *\nDisallow: /\n",
+        "verdict": "disallows all automated access"
+      },
+      "www": {
+        "url": "https://www.bachelorsportal.com/robots.txt",
+        "status": 200,
+        "bytes": 516,
+        "allow": "/",
+        "disallow": [
+          "/search/*?kw",
+          "/Admin/",
+          "/cdn-cgi/",
+          "/Fupcah.php",
+          "/Sentinel.php",
+          "/Offline.html",
+          "/Offline.js",
+          "/gsi/",
+          "/*.map$"
+        ],
+        "verdict": "allows / except the listed paths"
+      }
+    },
+    "omnisearch_post": {
+      "endpoint": "POST https://omnisearch.bachelorsportal.com/api/search/programmes",
+      "headers_sent": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "rate_limit_headers": "none observed (no X-RateLimit-*, Retry-After or throttling header; presence: sp-region: eu, access-control-allow-origin: (empty))",
+      "portalMap_abbrev": {
+        "master": "https://www.mastersportal.com",
+        "bachelor": "https://www.bachelorsportal.com",
+        "phd": "https://www.phdportal.com",
+        "short": "https://www.shortcoursesportal.com",
+        "distance_learning": "https://www.distancelearningportal.com"
+      },
+      "de_bachelor_baseline": {
+        "body": {
+          "filters": [
+            {
+              "type": "lv",
+              "isIndexable": true,
+              "values": [
+                "bachelor"
+              ]
+            },
+            {
+              "type": "ci",
+              "isIndexable": true,
+              "values": [
+                "DE"
+              ]
+            }
+          ],
+          "resultOffset": 0,
+          "portalMap": "<portalMap above>"
+        },
+        "status": 200,
+        "bytes": 42103,
+        "content_type": "application/json",
+        "totalResultsCount": 495,
+        "pagesCount": 25,
+        "rows": 20,
+        "first_title": "Software Engineering"
+      },
+      "de_bachelor_di24": {
+        "body": {
+          "filters": [
+            {
+              "type": "di",
+              "isIndexable": true,
+              "values": [
+                "24"
+              ]
+            },
+            {
+              "type": "lv",
+              "isIndexable": true,
+              "values": [
+                "bachelor"
+              ]
+            },
+            {
+              "type": "ci",
+              "isIndexable": true,
+              "values": [
+                "DE"
+              ]
+            }
+          ],
+          "resultOffset": 0,
+          "portalMap": "<portalMap above>"
+        },
+        "status": 200,
+        "bytes": 41615,
+        "content_type": "application/json",
+        "totalResultsCount": 98,
+        "pagesCount": 5,
+        "rows": 20,
+        "first_title": "Software Engineering",
+        "first_organisation": "Munich University of Digital Technologies and Applied Sciences (MUDT)",
+        "first_id": "491799",
+        "row_fields": [
+          "id",
+          "url",
+          "title",
+          "summary",
+          "reviewRating",
+          "organisationName",
+          "organisationId",
+          "locations",
+          "tuition",
+          "duration",
+          "isFeatured",
+          "standardFacts",
+          "highlightedFacts"
+        ],
+        "facet_keys": [
+          "ae",
+          "at",
+          "ci",
+          "de",
+          "dg",
+          "di",
+          "dur",
+          "ef",
+          "lv",
+          "rg",
+          "sps"
+        ],
+        "breadcrumbs": [
+          "Home",
+          "Programmes",
+          "Computer Science & IT",
+          "Germany"
+        ]
+      },
+      "de_bachelor_di24_offset20_plus_currency_fields": {
+        "body_extra": {
+          "resultOffset": 20,
+          "currency": "EUR",
+          "targetCurrency": "EUR",
+          "locale": "de"
+        },
+        "status": 200,
+        "bytes": 45052,
+        "totalResultsCount": 98,
+        "pagesCount": 5,
+        "rows": 20,
+        "first_ids": [
+          "505146",
+          "330518",
+          "452450"
+        ],
+        "first_ids_offset0": [
+          "491799",
+          "319823",
+          "107738"
+        ],
+        "paging_changes_rows": true,
+        "currencies_still": [
+          "USD"
+        ],
+        "verdict": "resultOffset pages correctly; currency/targetCurrency/locale are ignored (still USD)"
+      }
+    },
+    "currency_rates": {
+      "url": "https://currency.prtl.co/api/v1/rates",
+      "status": 200,
+      "bytes": 8677,
+      "ms": 68,
+      "source": "EUR",
+      "currencies": 165,
+      "USD": 1.093039,
+      "SEK": 11.224998,
+      "check_eur": "10493.174400000002 / 1.093039 = 9600.0000 EUR",
+      "verdict": "API tuition is EUR base x quote; convertible; the request has no currency/locale field and ignores one if added"
+    },
+    "capability_diff": {
+      "permissions_identical": true,
+      "only_description_changed": true
+    }
+  }
 }
