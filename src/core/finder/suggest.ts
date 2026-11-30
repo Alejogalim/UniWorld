@@ -50,7 +50,7 @@ function suggestPrompt(profile: Profile, input: SearchInput): ChatMessage[] {
     {
       role: 'system',
       content: [
-        'You suggest real universities for UniFinder, from your own knowledge.',
+        'You suggest real universities for UniWorld, from your own knowledge.',
         'Return names and countries only. No tuition, deadlines, rankings, URLs or other facts.',
         `Suggest up to ${SUGGEST_COUNT} real universities that offer bachelor programs related to the requested careers.`,
         'Stay inside the requested scope. Put the best matches first.',

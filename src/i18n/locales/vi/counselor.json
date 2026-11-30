@@ -1,80 +1,88 @@
 {
-  "intake": {
-    "q1": "{{name}} ơi, khi không ai bảo phải làm gì, bạn thường xem, đọc hay làm gì?",
-    "q2": "Hãy nghĩ về một người bạn ngưỡng mộ, ngoài đời thật hoặc trong sách, phim hay game. Điều gì ở họ khiến bạn ngưỡng mộ?",
-    "q3": "Có việc gì bạn làm khá tốt mà người khác lại thấy khó, ở trường hay ngoài trường?",
-    "q4": "Hãy tưởng tượng một công việc mà hầu như ngày nào bạn cũng vui khi đi làm. Công việc đó mang lại cho bạn điều gì: giúp đỡ người khác, sự ổn định, sáng tạo, tiền bạc, tự do hay điều gì khác?",
-    "q5": "Có câu nói, câu trích dẫn hay lời khuyên nào mà bạn hay nhắc lại với chính mình?",
-    "q6": "Có điều gì đang giới hạn lựa chọn của bạn không, như ngân sách, việc học xa nhà đến đâu hoặc các ngôn ngữ bạn có thể học?",
-    "hint1": "Một bộ phim, một kênh, một trò chơi, một sở thích…",
-    "hint2": "Người thân, thầy cô, vận động viên, nhân vật…",
-    "hint3": "Giảng bài, sửa đồ, vẽ…",
-    "hint4": "Chọn một hay nhiều điều, hoặc xếp theo thứ tự.",
-    "hint5": "Một câu hát, một câu nói trong nhà, gì cũng được.",
-    "hint6": "Trả lời đại khái cũng được. \"Không có\" cũng ổn.",
-    "progress": "Câu hỏi {{n}} trên {{total}}"
-  },
   "chat": {
-    "label": "La bàn",
-    "log": "Cuộc trò chuyện với La bàn",
-    "placeholderAnswer": "Nhập câu trả lời của bạn…",
-    "placeholderReply": "Trả lời La bàn",
+    "label": "La Bàn",
+    "log": "Cuộc trò chuyện với La Bàn",
+    "placeholderReply": "Nhắn cho La Bàn…",
     "send": "Gửi",
     "sending": "Đang gửi…",
     "stop": "Dừng",
     "startTitle": "Hướng nghiệp",
-    "notSure": "Mình chưa biết.",
-    "notSureButton": "Chưa biết",
+    "startHint": "Kể mình nghe bây giờ bạn thấy việc học, công việc hay cuộc sống sau này thế nào. Mình sẽ đi từ đó.",
     "enterHint": "Enter để gửi · Shift+Enter để xuống dòng"
+  },
+  "profile": {
+    "title": "Mình đã hiểu được",
+    "hint": "Từ những gì bạn kể. Sửa hoặc bỏ bất cứ điều gì chưa đúng.",
+    "empty": "Chưa có gì",
+    "complete": "Năm lĩnh vực chính đều có thông tin. Ý tưởng nghề nghiệp đã mở.",
+    "open": "{{n}} lĩnh vực chính còn trống: {{areas}}",
+    "edit": "Sửa ghi chú này",
+    "remove": "Xóa “{{label}}”",
+    "addFor": "Thêm thông tin về {{area}}",
+    "addPlaceholder": "Bằng lời của bạn…",
+    "areas": {
+      "interests": "Sở thích",
+      "strengths": "Điểm mạnh và điểm số",
+      "values": "Giá trị",
+      "workStyle": "Cách làm việc",
+      "limits": "Giới hạn thực tế",
+      "timeline": "Thời gian",
+      "familyPressure": "Gia đình và áp lực",
+      "afterSchool": "Sau khi tốt nghiệp"
+    }
   },
   "priorities": {
     "title": "Ưu tiên của bạn",
-    "hint": "Các mục này làm nặng thêm phần gợi ý nghề nghiệp. Số càng cao nghĩa là bạn càng coi trọng.",
+    "hint": "Những mục này có trọng số trong ý tưởng nghề nghiệp và quyết định thứ tự. Cao hơn nghĩa là bạn coi trọng hơn.",
     "passions": "Đam mê",
-    "strengths": "Thế mạnh",
+    "strengths": "Điểm mạnh",
     "goals": "Mục tiêu",
-    "earning": "Khả năng thu nhập",
+    "earning": "Thu nhập",
     "show": "Xem gợi ý nghề nghiệp của tôi",
-    "need": "Hãy trả lời thêm vài câu hỏi trước ({{count}} trên {{min}})"
-  },
-  "notes": {
-    "title": "Những điều mình biết về bạn",
-    "hint": "Dựa trên các câu trả lời của bạn. Mục này cập nhật khi mình trò chuyện.",
-    "interests": "Sở thích",
-    "strengths": "Thế mạnh",
-    "values": "Giá trị",
-    "workStyle": "Cách làm việc",
-    "limits": "Giới hạn thực tế"
+    "locked": "Còn cần tìm hiểu: {{areas}}."
   },
   "reset": {
     "start": "Bắt đầu cuộc trò chuyện mới",
-    "line": "Thao tác này xóa đoạn chat trên màn hình. Các nghề đã lưu vẫn còn.",
-    "confirm": "Xóa đoạn chat",
+    "line": "Thao tác này xóa cuộc trò chuyện trên màn hình. Hồ sơ và nghề đã lưu vẫn còn.",
+    "confirm": "Xóa cuộc trò chuyện",
     "cancel": "Hủy"
   },
   "careers": {
-    "heading": "Gợi ý nghề nghiệp",
-    "thinking": "Đang tìm những nghề phù hợp với câu trả lời của bạn…",
-    "whyYou": "Vì sao phù hợp với bạn",
+    "heading": "Ý tưởng nghề nghiệp",
+    "thinking": "Đang nghĩ tới những nghề phù hợp với câu trả lời của bạn…",
+    "thinkingMore": "Đang nghĩ thêm ý tưởng theo phản hồi của bạn…",
+    "whyYou": "Vì sao là bạn",
+    "nextSteps": "Bước nhỏ tiếp theo",
+    "field": "Ngành để tìm hiểu",
+    "overall": "phù hợp",
     "save": "Lưu",
     "saved": "Đã lưu",
     "find": "Tìm trường đại học",
-    "rank": "Hạng {{n}}",
-    "savedHeading": "Nghề nghiệp đã lưu"
+    "savedHeading": "Nghề đã lưu",
+    "kind": {
+      "safe": "An toàn",
+      "fit": "Phù hợp",
+      "stretch": "Thử thách"
+    },
+    "moreLikeThis": "Thêm nghề như vậy",
+    "notForMe": "Không phải mình",
+    "whyNotLabel": "Điều gì khiến bạn không thích? (không bắt buộc)",
+    "whyNotHint": "Quá nhiều toán, giờ giấc không hợp, môi trường…",
+    "sendReaction": "Gửi"
   },
   "errors": {
-    "chatTitle": "La bàn chưa thể trả lời",
-    "careersTitle": "Chưa thể tạo gợi ý nghề nghiệp",
-    "saveTitle": "Chưa thể cập nhật nghề này",
-    "missingKey": "Hãy thêm khóa AI trong Cài đặt.",
+    "chatTitle": "La Bàn không trả lời được",
+    "careersTitle": "Không tạo được ý tưởng nghề nghiệp",
+    "saveTitle": "Không cập nhật được nghề đó",
+    "missingKey": "Thêm khóa AI trong Cài đặt.",
     "openSettings": "Mở cài đặt",
-    "noReply": "La bàn chưa trả lời. Hãy thử lại để tiếp tục.",
+    "noReply": "La Bàn chưa trả lời. Thử lại để tiếp tục.",
     "tryAgain": "Thử lại",
     "switchAndRetry": "Chuyển sang {{provider}} và thử lại"
   },
   "noProfile": {
-    "title": "Hãy hoàn tất hồ sơ trước",
-    "description": "La bàn cần tên, ngôn ngữ và chương trình học của bạn để đặt đúng câu hỏi.",
-    "action": "Bắt đầu hồ sơ"
+    "title": "Hoàn tất hồ sơ trước",
+    "description": "La Bàn cần tên, ngôn ngữ và chương trình học của bạn để hỏi đúng câu.",
+    "action": "Bắt đầu tạo hồ sơ"
   }
 }

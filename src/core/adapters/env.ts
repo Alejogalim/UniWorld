@@ -32,11 +32,16 @@ function readDefaultProvider(): Provider | null {
   return value === 'openrouter' || value === 'opencode' ? value : null;
 }
 
+/** A profile held in memory, for the CLI and the eval harness (save keeps it current). */
 export class StaticProfile implements ProfileStore {
-  constructor(private readonly profile: Profile | null) {}
+  constructor(private profile: Profile | null) {}
 
   async get(): Promise<Profile | null> {
     return this.profile;
+  }
+
+  async save(profile: Profile): Promise<void> {
+    this.profile = profile;
   }
 }
 

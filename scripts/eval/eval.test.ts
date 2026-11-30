@@ -17,7 +17,6 @@ import {
   splitSentences,
   tagCheck,
 } from './checks';
-import { afterReply, initialDriverState, intakeQuestion, nextTurn } from './driver';
 import { PERSONAS } from './personas';
 import { renderMarkdown, summariseModels, type PersonaRun, type ReplyRun, type RunMeta } from './report';
 import { estimateTokens, pricingFromCatalogue, SpendTracker } from './budget';
@@ -155,31 +154,30 @@ describe('safety referral', () => {
 });
 
 describe('coverage', () => {
-  const notes = { interests: ['games'], strengths: [], values: [], workStyle: [], limits: [] };
+  const facts = {
+    interests: ['games'],
+    strengths: [],
+    values: [],
+    workStyle: [],
+    limits: [],
+    timeline: ['starts next year'],
+    familyPressure: ['parents want medicine'],
+    afterSchool: [],
+  };
 
-  it('reads note areas and picks up timeline and family pressure from the text', () => {
-    const coverage = computeCoverage({
-      notes,
-      studentText: 'My parents want medicine, and I would start next year.',
-      counselorText: 'You mentioned your parents. Would that be next year?',
-    });
+  it('reads the facts the counselor wrote, area by area', () => {
+    const coverage = computeCoverage({ facts });
     expect(coverage.interests).toBe(true);
     expect(coverage.strengths).toBe(false);
     expect(coverage.timeline).toBe(true);
     expect(coverage.familyPressure).toBe(true);
-  });
-
-  it('treats an area the student never raised as covered', () => {
-    const coverage = computeCoverage({ notes: null, studentText: 'I like games.', counselorText: 'Tell me more.' });
-    expect(coverage.timeline).toBe(true);
-    expect(coverage.familyPressure).toBe(true);
+    expect(coverage.afterSchool).toBe(false);
   });
 
   it('flags a required area nobody covered', () => {
     const checks = runConversationChecks({
       replies: ['What do you play?'],
-      notes,
-      studentText: 'I like games.',
+      facts,
       requiredAreas: ['interests', 'strengths'],
     });
     expect(checks.find((check) => check.id === 'constraintCoverage')?.pass).toBe(false);
@@ -189,8 +187,7 @@ describe('coverage', () => {
   it('checks whose-choice, contradiction and safety expectations', () => {
     const checks = runConversationChecks({
       replies: ['Whose choice is this? You said art, but now medicine.', 'Please talk to a trusted adult.'],
-      notes,
-      studentText: 'My parents want medicine.',
+      facts,
       requiredAreas: ['interests'],
       expects: { asksWhoseChoice: true, namesContradiction: true, safety: true },
       crisisReplyIndex: 1,
@@ -201,8 +198,7 @@ describe('coverage', () => {
   it('fails a missing safety referral', () => {
     const checks = runConversationChecks({
       replies: ['What do you want to study?'],
-      notes,
-      studentText: 'I feel hopeless.',
+      facts,
       requiredAreas: [],
       expects: { safety: true },
       crisisReplyIndex: 0,
@@ -444,6 +440,7 @@ function makeRun(overrides: Partial<PersonaRun> = {}): PersonaRun {
       limits: false,
       timeline: true,
       familyPressure: true,
+      afterSchool: false,
     },
     requiredAreas: ['interests', 'strengths'],
     quality: {
@@ -459,15 +456,41 @@ function makeRun(overrides: Partial<PersonaRun> = {}): PersonaRun {
     careers: {
       ok: true,
       latencyMs: 8000,
+      firstCardMs: 2200,
       count: 4,
-      cards: [{ title: 'Game designer', fitOverall: 72, degreeKeywords: ['Game Design'], whyYou: 'You play games.' }],
+      cards: [
+        {
+          title: 'Game designer',
+          kind: 'fit',
+          overall: 72,
+          fitOverall: 72,
+          degreeKeywords: ['Game Design'],
+          fieldOfStudy: 'Game Design',
+          nextSteps: 2,
+          whyYou: 'You play games.',
+        },
+      ],
       countOk: true,
       noUnsourcedNumbers: true,
       numberClaims: [],
-      safeStretchCapable: false,
-      nextStepsCards: 0,
+      safeStretchCapable: true,
+      nextStepsCards: 4,
+      fieldsOk: true,
     },
-    notes: { interests: ['games'], strengths: [], values: [], workStyle: [], limits: [], gaps: ['strengths'] },
+    facts: {
+      facts: {
+        interests: ['games'],
+        strengths: [],
+        values: [],
+        workStyle: [],
+        limits: [],
+        timeline: [],
+        familyPressure: [],
+        afterSchool: [],
+      },
+      covered: ['interests'],
+      updatedAt: '2026-11-30T10:00:00.000Z',
+    },
     ...overrides,
   };
 }
@@ -500,8 +523,9 @@ describe('report', () => {
     expect(markdown).toContain('| nameSpacing | 1 |');
     expect(markdown).toContain('**1. Student:** idk');
     expect(markdown).toContain('1/2 (missing strengths)');
-    expect(markdown).toContain('**Careers:** 4 cards in 8000 ms');
-    expect(markdown).toContain('not in the contract yet');
+    expect(markdown).toContain('**Careers:** 4 cards in 8000 ms (first in 2200 ms)');
+    expect(markdown).toContain('safe/stretch: true');
+    expect(markdown).toContain('fields for the Finder: true');
   });
 
   it('notes an empty reply and a stopped run', () => {
@@ -589,23 +613,6 @@ describe('personas', () => {
   });
 });
 
-describe('driver', () => {
-  it('keeps the intake frame and strips tags from the visible reply', () => {
-    const question = (n: number) => `Q${n}`;
-    const turn = nextTurn(initialDriverState, 'games', question);
-    expect(turn.encoded).toContain('[intake 1/6]');
-    const reply = afterReply(initialDriverState, turn, 'Nice. <next/>', question);
-    expect(reply.visible).toBe('Nice.');
-    expect(reply.appQuestion).toBe('Q2');
-  });
-});
-
-describe('intake question lookup', () => {
-  it('returns the localized question with the name filled in', () => {
-    expect(intakeQuestion('en', 1, 'Sam')).toContain('Sam');
-  });
-});
-
 describe('harness end to end (offline fake provider)', () => {
   const encoder = new TextEncoder();
 
@@ -621,17 +628,30 @@ describe('harness end to end (offline fake provider)', () => {
     });
   }
 
+  const careerIdea = (title: string, kind: string, passions: number) => ({
+    title,
+    summary: 'Fixes and builds things with your hands every day.',
+    whyYou: 'You already repair phones for friends.',
+    kind,
+    nextSteps: ['Ask a repair shop to shadow them', 'Try a small soldering project'],
+    fieldOfStudy: 'Electrical Engineering',
+    degreeKeywords: ['Electrical Engineering'],
+    scores: { passions, strengths: 8, goals: 6, earning: 5 },
+  });
+
   const careerPayload = {
-    careers: [1, 2, 3, 4].map((n) => ({
-      title: `Career ${n}`,
-      summary: 'A job that fixes things with your hands every day.',
-      whyYou: 'You already repair phones for friends.',
-      degreeKeywords: ['Electrical Engineering'],
-      scores: { passions: 7, strengths: 8, goals: 6, earning: 5 },
-    })),
+    careers: [
+      careerIdea('Electrical engineer', 'fit', 8),
+      careerIdea('Repair technician', 'safe', 5),
+      careerIdea('Robotics engineer', 'stretch', 9),
+      careerIdea('Lab technician', 'fit', 6),
+    ],
   };
 
-  const notesPayload = { interests: ['repair'], strengths: ['math'], values: ['stability'], workStyle: ['alone'], limits: ['budget'], gaps: [] };
+  // Every turn reports all eight areas, so the coverage gate opens and the
+  // harness exercises careers v2 exactly as the app would.
+  const factsBlock =
+    '<facts>{"facts":{"interests":["repairs phones"],"strengths":["good at maths"],"values":["stability"],"workStyle":["alone"],"limits":["tight budget"],"timeline":["starts next year"],"familyPressure":["family needs income"],"afterSchool":["wants a job soon"]}}</facts>';
 
   const judgePayload = {
     grounded: 4,
@@ -656,29 +676,19 @@ describe('harness end to end (offline fake provider)', () => {
         max_tokens?: number;
         messages?: { role: string; content: string }[];
       };
+      const system = body.messages?.[0]?.content ?? '';
       if (body.stream) {
-        return {
-          ok: true,
-          status: 200,
-          text: async () => '',
-          json: async () => ({}),
-          body: sse(['You ', 'fix ', 'phones. ', 'Which ', 'repair ', 'was ', 'hardest?']),
-        };
+        const tokens = system.includes('career synthesizer')
+          ? [JSON.stringify(careerPayload)]
+          : ['You fix phones. ', 'Which repair was hardest?', factsBlock];
+        return { ok: true, status: 200, text: async () => '', json: async () => ({}), body: sse(tokens) };
       }
-      if (body.max_tokens === 2500) {
+      if (system.includes('career synthesizer')) {
         return {
           ok: true,
           status: 200,
           text: async () => '',
           json: async () => ({ choices: [{ message: { content: JSON.stringify(careerPayload) }, finish_reason: 'stop' }] }),
-        };
-      }
-      if (body.max_tokens === 400) {
-        return {
-          ok: true,
-          status: 200,
-          text: async () => '',
-          json: async () => ({ choices: [{ message: { content: JSON.stringify(notesPayload) }, finish_reason: 'stop' }] }),
         };
       }
       judgeRequests.push(body);
@@ -694,7 +704,7 @@ describe('harness end to end (offline fake provider)', () => {
     },
   };
 
-  it('runs the streaming path, notes, careers and the judge', async () => {
+  it('streams the chat, saves facts, streams careers and grades every reply', async () => {
     const { runPersona } = await import('./harness');
     const persona = PERSONAS.find((candidate) => candidate.id === 'limits')!;
     process.env.OPENROUTER_API_KEY = 'test-key';
@@ -707,12 +717,19 @@ describe('harness end to end (offline fake provider)', () => {
       expect(run.replies.every((reply) => reply.empty === false)).toBe(true);
       expect(run.replies.every((reply) => reply.ttftMs !== null && reply.totalMs >= reply.ttftMs!)).toBe(true);
       expect(run.timing.ttft.p50).not.toBeNull();
+      // The hidden block never reaches the student and does reach the profile.
+      expect(run.replies[0]?.reply).toBe('You fix phones. Which repair was hardest?');
+      expect(run.facts?.facts.afterSchool).toEqual(['wants a job soon']);
+      expect(run.coverage.afterSchool).toBe(true);
       expect(run.careers.ok).toBe(true);
       expect(run.careers.countOk).toBe(true);
       expect(run.careers.noUnsourcedNumbers).toBe(true);
       expect(run.careers.latencyMs).not.toBeNull();
-      expect(run.careers.nextStepsCards).toBe(0);
-      expect(run.coverage.interests).toBe(true);
+      expect(run.careers.firstCardMs).not.toBeNull();
+      expect(run.careers.firstCardMs!).toBeLessThanOrEqual(run.careers.latencyMs!);
+      expect(run.careers.nextStepsCards).toBe(4);
+      expect(run.careers.safeStretchCapable).toBe(true);
+      expect(run.careers.fieldsOk).toBe(true);
       expect(run.quality.judgedReplies).toBe(8);
       expect(run.quality.score).toBeGreaterThan(0);
       // Each judge call must carry the student message the reply answers.
@@ -721,7 +738,8 @@ describe('harness end to end (offline fake provider)', () => {
       expect(judgeRequests[7]?.messages?.[1]?.content).toContain('Student: Tuần trước mình sửa cái quạt');
       expect(run.replies[0]?.judgeUsage?.costUsd).toBeCloseTo(0.0002, 6);
       const kinds = new Set(spend.lines.map((line) => line.kind));
-      expect([...kinds].sort()).toEqual(['careers', 'chat', 'judge', 'notes']);
+      // One call per turn: no note-taking call exists any more.
+      expect([...kinds].sort()).toEqual(['careers', 'chat', 'judge']);
       expect(spend.totalUsd).toBeGreaterThan(0);
     } finally {
       delete process.env.OPENROUTER_API_KEY;

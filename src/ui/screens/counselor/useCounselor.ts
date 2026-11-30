@@ -1,13 +1,15 @@
 import { create } from 'zustand';
 import i18n from 'i18next';
 import { useCore } from '@/app/useCore';
+import { MissingKeyError } from '@/core';
+import type { CareerIdea, CareerReaction, CounselorWeights, Profile } from '@/core/contracts';
 import {
-  CAREER_IDEAS_MIN_STUDENT_MESSAGES,
-  MissingKeyError,
-  type CareerPath,
-  type CounselorNotes,
-  type CounselorWeights,
-} from '@/core';
+  REQUIRED_AREAS,
+  coverageComplete,
+  factsFromProfile,
+  missingAreas,
+  visibleCounselorReply,
+} from '@/core/counselor/facts';
 import { createTauriSqlClient } from '@/core/adapters/tauri';
 import type { Provider } from '@/core/contracts';
 import { getDb } from '@/db/client';
@@ -15,16 +17,12 @@ import { SqlCounselorStore } from '@/store/counselor';
 import { useProfile } from '@/store/profile';
 import { getSecret } from '@/store/secrets';
 import { getSetting, setSetting } from '@/store/settings';
-import { visibleReply } from '@/core/counselor/replyTag';
-import { encodeIntake, intakeOutcome, INTAKE_TOTAL, rebuildConversation } from './intake';
 import { chooseSessionProvider, otherProvider } from './providerChoice';
 
 export interface ChatMessage {
   id: string;
   role: 'counselor' | 'student';
   text: string;
-  /** A question the UI asked itself (not sent to the AI). */
-  local?: boolean;
   streaming?: boolean;
 }
 
@@ -39,68 +37,36 @@ export interface CounselorError {
   switchTo?: Provider;
 }
 
-/** The last student text that did not get a reply, so "Try again" can resend it unchanged. */
-interface Pending {
-  encoded: string;
-  intakeN: number | null;
-  /** True when this answers the topic's one follow-up question. */
-  followUp: boolean;
-}
-
 export const DEFAULT_WEIGHTS: CounselorWeights = { passions: 5, strengths: 5, goals: 5, earning: 5 };
 
-const BATCH_KEY = 'uniworld.counselor.latestBatch';
-
-/**
- * The store keeps every career but not which batch it came from. The ids of the newest batch
- * are remembered per viewer (localStorage, per session). With no record, every career counts as the latest.
- */
-function readLatestBatch(sessionId: number | null): number[] | null {
-  if (sessionId === null) return null;
-  try {
-    const raw = window.localStorage.getItem(BATCH_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { sessionId?: unknown; ids?: unknown };
-    if (parsed.sessionId !== sessionId || !Array.isArray(parsed.ids)) return null;
-    return parsed.ids.filter((id): id is number => typeof id === 'number');
-  } catch {
-    return null;
-  }
-}
-
-function writeLatestBatch(sessionId: number, ids: number[]): void {
-  try {
-    window.localStorage.setItem(BATCH_KEY, JSON.stringify({ sessionId, ids }));
-  } catch {
-    // Storage can be blocked: the batch then shows as the latest until the next visit.
-  }
-}
-
-function clearLatestBatch(): void {
-  try {
-    window.localStorage.removeItem(BATCH_KEY);
-  } catch {
-    // Nothing to clear when storage is blocked.
-  }
+/** The coverage gate, mirrored from the core so the button can explain itself. */
+export function counselorCoverage(profile: Profile | null): {
+  complete: boolean;
+  missing: string[];
+  covered: number;
+  total: number;
+} {
+  const facts = factsFromProfile(profile?.counselorFacts);
+  const missing = missingAreas(facts);
+  return {
+    complete: coverageComplete(facts),
+    missing,
+    covered: REQUIRED_AREAS.length - missing.length,
+    total: REQUIRED_AREAS.length,
+  };
 }
 
 interface CounselorState {
   sessionId: number | null;
   messages: ChatMessage[];
-  /** 1..6 = the intake question awaiting an answer; 7 = intake done (free-form chat). */
-  intakeStep: number;
-  /** True when the question awaiting an answer is the current topic's follow-up. */
-  followUp: boolean;
-  studentCount: number;
   weights: CounselorWeights;
-  careers: CareerPath[];
-  /** What the counselor has noted so far (plan 30), or null before the first update. */
-  notes: CounselorNotes | null;
-  /** Ids of the most recent batch of career ideas, or null when no batch is recorded. */
-  latestBatchIds: number[] | null;
+  careers: CareerIdea[];
+  /** Ids of the newest batch, so the list shows it first and refinement knows what to send. */
+  latestBatchIds: string[] | null;
   status: CounselorStatus;
   error: CounselorError | null;
-  pending: Pending | null;
+  /** The student text that did not get a reply, so "Try again" can resend it unchanged. */
+  pending: { text: string } | null;
   loaded: boolean;
   /** Aborts the reply in flight; the partial text stays on screen. */
   abort: AbortController | null;
@@ -111,7 +77,8 @@ interface CounselorState {
   retry(): Promise<void>;
   switchProviderAndRetry(): Promise<void>;
   generateCareers(): Promise<void>;
-  toggleSaved(careerId: number): Promise<void>;
+  toggleSaved(careerId: string): Promise<void>;
+  react(careerId: string, reaction: CareerReaction['reaction'] | null, why?: string): Promise<void>;
   setWeight(dimension: keyof CounselorWeights, value: number): void;
   reset(): Promise<void>;
 }
@@ -121,14 +88,6 @@ const tc = (key: string, options?: Record<string, unknown>): string =>
 
 let idCounter = 0;
 const uid = () => `m${++idCounter}`;
-
-function questionText(n: number): string {
-  return tc(`intake.q${n}`, { name: useProfile.getState().profile?.name ?? '' });
-}
-
-function questionBubble(n: number): ChatMessage {
-  return { id: uid(), role: 'counselor', text: questionText(n), local: true };
-}
 
 function isMissingKey(err: unknown): boolean {
   if (err instanceof MissingKeyError) return true;
@@ -209,14 +168,14 @@ function store(): Promise<SqlCounselorStore> {
  * delete it so the retry stores it once. If the failure came before the write, the newest row is
  * an assistant reply (or another text) and nothing is deleted.
  */
-async function dropUnsentDuplicate(sessionId: number, encoded: string): Promise<void> {
+async function dropUnsentDuplicate(sessionId: number, text: string): Promise<void> {
   const db = await getDb();
   const rows = await db.select<{ id: number; role: string; content: string }[]>(
     'SELECT id, role, content FROM counselor_message WHERE session_id = $1 ORDER BY id DESC LIMIT 1',
     [sessionId],
   );
   const last = rows[0];
-  if (!last || last.role !== 'user' || last.content !== encoded) return;
+  if (!last || last.role !== 'user' || last.content !== text) return;
   await db.execute('DELETE FROM counselor_message WHERE id = $1', [last.id]);
 }
 
@@ -226,19 +185,6 @@ async function ensureSession(): Promise<number> {
   const { sessionId } = await useCore().counselor.start();
   useCounselor.setState({ sessionId });
   return sessionId;
-}
-
-/** Notes updates run one at a time, in order. A failure is logged and ignored: it never blocks the chat. */
-let notesChain: Promise<void> = Promise.resolve();
-function refreshNotes(sessionId: number): void {
-  notesChain = notesChain.then(async () => {
-    try {
-      const notes = await useCore().counselor.updateNotes(sessionId);
-      if (notes && useCounselor.getState().sessionId === sessionId) useCounselor.setState({ notes });
-    } catch (err) {
-      console.warn('Counselor notes were not updated:', err instanceof Error ? err.message : err);
-    }
-  });
 }
 
 /** One paint per animation frame: a token burst never re-renders the log per token. */
@@ -252,13 +198,13 @@ function cancelFrame(handle: number): void {
   else clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
 }
 
-/** Streams one exchange with the AI and records what it means for the intake. */
-async function runSend(pending: Pending): Promise<void> {
+/** Streams one exchange with the AI. The core persists the facts and returns the visible reply. */
+async function runSend(text: string): Promise<void> {
   const counselorId = uid();
   const abort = new AbortController();
   useCounselor.setState((s) => ({
     status: 'sending',
-    pending,
+    pending: { text },
     error: null,
     abort,
     messages: [...s.messages, { id: counselorId, role: 'counselor', text: '', streaming: true }],
@@ -268,9 +214,9 @@ async function runSend(pending: Pending): Promise<void> {
   let frame: number | null = null;
   const paint = () => {
     frame = null;
-    const text = visibleReply(raw);
+    const visible = visibleCounselorReply(raw);
     useCounselor.setState((s) => ({
-      messages: s.messages.map((m) => (m.id === counselorId ? { ...m, text } : m)),
+      messages: s.messages.map((m) => (m.id === counselorId ? { ...m, text: visible } : m)),
     }));
   };
   const onToken = (token: string) => {
@@ -281,32 +227,20 @@ async function runSend(pending: Pending): Promise<void> {
   try {
     const sessionId = await ensureSession();
     await syncSessionProvider(sessionId);
-    const reply = await useCore().counselor.send(sessionId, pending.encoded, onToken, {
+    const reply = await useCore().counselor.send(sessionId, text, onToken, {
       signal: abort.signal,
     });
     if (frame !== null) {
       cancelFrame(frame);
       frame = null;
     }
-
-    useCounselor.setState((s) => {
-      const outcome = intakeOutcome(pending, reply, s.intakeStep);
-      const messages = s.messages.flatMap((m) => {
-        if (m.id !== counselorId) return [m];
-        return outcome.text ? [{ ...m, text: outcome.text, streaming: false }] : [];
-      });
-      if (outcome.fallbackQuestion !== null) messages.push(questionBubble(outcome.fallbackQuestion));
-      return {
-        messages,
-        intakeStep: outcome.intakeStep,
-        followUp: outcome.followUp,
-        status: 'idle' as const,
-        pending: null,
-        // Counted here, not with a COUNT query after every turn.
-        studentCount: s.studentCount + 1,
-      };
-    });
-    refreshNotes(sessionId);
+    useCounselor.setState((s) => ({
+      messages: s.messages.map((m) =>
+        m.id === counselorId ? { ...m, text: reply, streaming: false } : m,
+      ),
+      status: 'idle' as const,
+      pending: null,
+    }));
   } catch (err) {
     if (frame !== null) {
       cancelFrame(frame);
@@ -340,15 +274,33 @@ async function runSend(pending: Pending): Promise<void> {
   }
 }
 
+/** Merges cards by id, keeping the existing list order and appending new ones. */
+function mergeCards(list: CareerIdea[], incoming: readonly CareerIdea[]): CareerIdea[] {
+  const byId = new Map(list.map((card) => [card.id, card]));
+  for (const card of incoming) byId.set(card.id, { ...byId.get(card.id), ...card });
+  return [...byId.values()];
+}
+
+/**
+ * Slider changes are saved to the profile shortly after the last move: the
+ * weights survive a new conversation and feed the career ordering.
+ */
+let weightsTimer: ReturnType<typeof setTimeout> | undefined;
+function persistWeights(weights: CounselorWeights): void {
+  clearTimeout(weightsTimer);
+  weightsTimer = setTimeout(() => {
+    weightsTimer = undefined;
+    const profile = useProfile.getState().profile;
+    if (!profile) return;
+    void useProfile.getState().update({ weights }).catch(() => undefined);
+  }, 350);
+}
+
 export const useCounselor = create<CounselorState>((set, get) => ({
   sessionId: null,
   messages: [],
-  intakeStep: 1,
-  followUp: false,
-  studentCount: 0,
   weights: DEFAULT_WEIGHTS,
   careers: [],
-  notes: null,
   latestBatchIds: null,
   status: 'idle',
   error: null,
@@ -366,24 +318,13 @@ export const useCounselor = create<CounselorState>((set, get) => ({
 
   async sendAnswer(raw) {
     const text = raw.trim();
-    const { status, intakeStep, followUp } = get();
-    if (!text || status !== 'idle') return;
-
-    const intakeN = intakeStep <= INTAKE_TOTAL ? intakeStep : null;
-    const asFollowUp = intakeN !== null && followUp;
-    const encoded =
-      intakeN === null
-        ? text
-        : encodeIntake(intakeN, questionText(intakeN), text, {
-            followUp: asFollowUp,
-            nextTopic: intakeN < INTAKE_TOTAL ? questionText(intakeN + 1) : null,
-          });
+    if (!text || get().status !== 'idle') return;
     set((s) => ({
       error: null,
       pending: null,
       messages: [...s.messages, { id: uid(), role: 'student', text }],
     }));
-    await runSend({ encoded, intakeN, followUp: asFollowUp });
+    await runSend(text);
   },
 
   stop() {
@@ -396,12 +337,12 @@ export const useCounselor = create<CounselorState>((set, get) => ({
     if (error.scope === 'careers') return get().generateCareers();
     if (error.scope === 'chat' && pending) {
       try {
-        if (sessionId !== null) await dropUnsentDuplicate(sessionId, pending.encoded);
+        if (sessionId !== null) await dropUnsentDuplicate(sessionId, pending.text);
       } catch (err) {
         set({ error: errorFrom(err, 'chat') });
         return;
       }
-      return runSend(pending);
+      return runSend(pending.text);
     }
   },
 
@@ -419,26 +360,50 @@ export const useCounselor = create<CounselorState>((set, get) => ({
   },
 
   async generateCareers() {
-    const { sessionId, status, studentCount, weights } = get();
-    if (sessionId === null || status !== 'idle' || studentCount < CAREER_IDEAS_MIN_STUDENT_MESSAGES) return;
+    const { sessionId, status, careers, latestBatchIds, weights } = get();
+    if (sessionId === null || status !== 'idle') return;
+    if (!counselorCoverage(useProfile.getState().profile).complete) return;
+
+    const previous = latestBatchIds
+      ? careers.filter((card) => latestBatchIds.includes(card.id))
+      : undefined;
+    const reactions = (previous ?? [])
+      .map((card) => card.reaction)
+      .filter((reaction): reaction is CareerReaction => Boolean(reaction));
 
     set({ status: 'thinking-careers', error: null });
+    const arrived = new Set<string>();
     try {
       await syncSessionProvider(sessionId);
-      const fresh = await useCore().counselor.careers(sessionId, weights);
-      const ids = fresh.map((career) => career.id);
-      writeLatestBatch(sessionId, ids);
-      set((s) => ({ careers: [...s.careers, ...fresh], latestBatchIds: ids, status: 'idle' }));
+      const fresh = await useCore().counselor.careers(sessionId, weights, {
+        ...(previous ? { previous } : {}),
+        reactions,
+        // Cards appear one by one as each JSON object closes.
+        onIdea: (idea) => {
+          arrived.add(idea.id);
+          set((s) => ({ careers: mergeCards(s.careers, [idea]) }));
+        },
+      });
+      set((s) => ({
+        careers: mergeCards(s.careers, fresh),
+        latestBatchIds: fresh.map((card) => card.id),
+        status: 'idle',
+      }));
     } catch (err) {
+      if (arrived.size > 0) {
+        // Part of the batch arrived: show it instead of throwing it away.
+        set({ status: 'idle', latestBatchIds: [...arrived] });
+        return;
+      }
       const failure = await failureFrom(err, 'careers', sessionId);
       set({ status: 'idle', error: failure });
     }
   },
 
   async toggleSaved(careerId) {
-    const career = get().careers.find((c) => c.id === careerId);
-    if (!career) return;
-    const saved = !career.saved;
+    const card = get().careers.find((c) => c.id === careerId);
+    if (!card) return;
+    const saved = !card.saved;
     try {
       await (await store()).setCareerSaved(careerId, saved);
       set((s) => ({
@@ -449,8 +414,23 @@ export const useCounselor = create<CounselorState>((set, get) => ({
     }
   },
 
+  async react(careerId, reaction, why) {
+    const value: CareerReaction | null =
+      reaction === null ? null : { careerId, reaction, ...(why?.trim() ? { why: why.trim() } : {}) };
+    set((s) => ({
+      careers: s.careers.map((c) => (c.id === careerId ? { ...c, reaction: value } : c)),
+    }));
+    try {
+      await (await store()).setCareerReaction(careerId, value);
+    } catch (err) {
+      set({ error: errorFrom(err, 'save') });
+    }
+  },
+
   setWeight(dimension, value) {
-    set((s) => ({ weights: { ...s.weights, [dimension]: value } }));
+    const weights = { ...get().weights, [dimension]: value };
+    set({ weights });
+    persistWeights(weights);
   },
 
   async reset() {
@@ -464,18 +444,13 @@ export const useCounselor = create<CounselorState>((set, get) => ({
     appliedProvider = null;
     set({
       sessionId: null,
-      messages: [questionBubble(1)],
-      intakeStep: 1,
-      followUp: false,
-      studentCount: 0,
+      messages: [],
       careers: [],
-      notes: null,
       latestBatchIds: null,
       error: null,
       pending: null,
       abort: null,
     });
-    clearLatestBatch();
   },
 }));
 
@@ -483,17 +458,12 @@ let loadPromise: Promise<void> | null = null;
 
 /** Forgets the counselor on this screen (used when all local data is deleted). */
 export function resetCounselorState(): void {
-  clearLatestBatch();
   appliedProvider = null;
   useCounselor.setState({
     sessionId: null,
     messages: [],
-    intakeStep: 1,
-    followUp: false,
-    studentCount: 0,
     weights: DEFAULT_WEIGHTS,
     careers: [],
-    notes: null,
     latestBatchIds: null,
     status: 'idle',
     error: null,
@@ -503,12 +473,19 @@ export function resetCounselorState(): void {
   });
 }
 
-/** Resumes the newest active session that has messages; otherwise shows question 1 and waits for an answer. */
+/** The newest batch in a stored list: the highest batch number, everything else is history. */
+function latestBatch(ideas: readonly CareerIdea[]): string[] {
+  const max = ideas.reduce((value, idea) => Math.max(value, idea.batch), 0);
+  return ideas.filter((idea) => idea.batch === max).map((idea) => idea.id);
+}
+
+/** Resumes the newest active session that has messages; otherwise starts empty and waits for the student. */
 async function loadLatest(): Promise<void> {
   const profileState = useProfile.getState();
   if (!profileState.loaded) await profileState.load();
   // Without a profile the screen shows an empty state; stay unloaded so a later visit re-checks.
-  if (!useProfile.getState().profile) return;
+  const profile = useProfile.getState().profile;
+  if (!profile) return;
 
   const db = await getDb();
   const rows = await db.select<{ id: number }[]>(
@@ -516,38 +493,39 @@ async function loadLatest(): Promise<void> {
   );
   const sessionId = rows[0] ? Number(rows[0].id) : null;
   if (sessionId === null) {
-    useCounselor.setState({ loaded: true, sessionId: null, messages: [questionBubble(1)], intakeStep: 1, followUp: false, studentCount: 0, notes: null });
+    useCounselor.setState({
+      loaded: true,
+      sessionId: null,
+      messages: [],
+      weights: profile.weights ?? DEFAULT_WEIGHTS,
+      latestBatchIds: null,
+    });
     return;
   }
 
   const persisted = await store();
   const stored = await persisted.listMessages(sessionId);
-  if (stored.length === 0) {
-    useCounselor.setState({ loaded: true, sessionId: null, messages: [questionBubble(1)], intakeStep: 1, followUp: false, studentCount: 0, notes: null });
-    return;
-  }
-
   const session = await persisted.getSession(sessionId);
-  const careers = await persisted.listCareers(sessionId);
-  const notes = await persisted.getNotes(sessionId).catch(() => null);
-  const rebuilt = rebuildConversation(stored, questionText);
-  const messages: ChatMessage[] = rebuilt.entries.map((entry) => ({ id: uid(), ...entry }));
+  const careers = await persisted.listCareerIdeas(sessionId);
+  const messages: ChatMessage[] = stored
+    .filter((message) => message.content.trim() !== '')
+    .map((message) => ({
+      id: uid(),
+      role: message.role === 'user' ? 'student' : 'counselor',
+      text: message.content,
+    }));
   // The student's last message never got a reply: keep it, and offer to resend it.
-  const unanswered = rebuilt.unanswered;
+  const last = stored[stored.length - 1];
+  const unanswered =
+    last?.role === 'user' && last.content.trim() !== '' ? { text: last.content } : null;
   useCounselor.setState({
     loaded: true,
     sessionId,
     messages,
-    intakeStep: rebuilt.intakeStep,
-    followUp: rebuilt.followUp,
-    studentCount: stored.filter((m) => m.role === 'user').length,
-    weights: session?.weights ?? DEFAULT_WEIGHTS,
+    weights: session?.weights ?? profile.weights ?? DEFAULT_WEIGHTS,
     careers,
-    notes,
-    latestBatchIds: readLatestBatch(sessionId),
+    latestBatchIds: careers.length > 0 ? latestBatch(careers) : null,
     pending: unanswered,
-    error: unanswered
-      ? { scope: 'chat', missingKey: false, message: tc('errors.noReply') }
-      : null,
+    error: unanswered ? { scope: 'chat', missingKey: false, message: tc('errors.noReply') } : null,
   });
 }

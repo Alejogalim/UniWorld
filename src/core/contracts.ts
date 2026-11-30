@@ -113,29 +113,8 @@ export interface CounselorWeights {
   earning: number;
 }
 
-/** Checklist areas the counselor keeps notes on (plan 30). */
-export type CounselorNoteArea = 'interests' | 'strengths' | 'values' | 'workStyle' | 'limits';
-
-/** Short running notes the counselor keeps about the student, per checklist area. */
-export interface CounselorNotes {
-  interests: string[];
-  strengths: string[];
-  values: string[];
-  workStyle: string[];
-  limits: string[];
-  /** Areas with no concrete information yet, most important first. */
-  gaps: CounselorNoteArea[];
-}
-
-export interface CareerPath {
-  id: number;
-  title: string;
-  summary: string;
-  whyYou: string; // grounded in the student's own answers
-  degreeKeywords: string[]; // e.g. ["Computer Science", "Data Science"]
-  fitBreakdown: Record<string, number>; // weighted by the sliders
-  saved: boolean;
-}
+/** Career card id: the SQL row id as a string. */
+export type CareerIdeaId = string;
 
 // ---------- Counselor v2 (plan 43; wired in W2.C) ----------
 export type CounselorArea =
@@ -145,7 +124,7 @@ export type CounselorArea =
 /** What the counselor learned, stored on the profile so it survives new conversations. */
 export interface CounselorFacts {
   facts: Record<CounselorArea, string[]>;
-  /** Areas with something concrete; career ideas unlock when every area is covered. */
+  /** Areas with something concrete; career ideas unlock once the five core areas are covered. */
   covered: CounselorArea[];
   updatedAt: string; // ISO date-time
 }
@@ -160,7 +139,7 @@ export interface CareerFacts {
 }
 
 export interface CareerIdea {
-  id: string;
+  id: CareerIdeaId;
   title: string;
   summary: string;
   whyYou: string; // quotes or paraphrases the student
@@ -171,7 +150,11 @@ export interface CareerIdea {
   degreeKeywords: string[]; // English
   fitBreakdown: Record<string, number>; // 0–100 per slider dimension
   overall: number; // 0–100, weighted by the sliders; cards are ordered by it
+  /** Which generation produced the card; the next refinement takes the newest batch. */
+  batch: number;
   saved: boolean;
+  /** The student's latest reaction to this card, when they gave one. */
+  reaction?: CareerReaction | null;
 }
 
 export interface CareerReaction {
@@ -472,17 +455,32 @@ export interface CoreApi {
 
   counselor: {
     start(): Promise<{ sessionId: number }>;
-    /** Sends a student message; resolves to the full assistant reply. */
+    /**
+     * Sends a student message and resolves to the visible reply only: the core
+     * stores that text and applies the reply's hidden `<facts>` block to the
+     * profile, so no protocol text ever reaches the UI or the history.
+     */
     send(
       sessionId: number,
       text: string,
       onToken?: (token: string) => void,
       opts?: { signal?: AbortSignal },
     ): Promise<string>;
-    /** Generates 3–5 career ideas from the session so far. */
-    careers(sessionId: number, weights: CounselorWeights): Promise<CareerPath[]>;
-    /** Updates the session's running notes from the latest messages (one small JSON call). Null before any answer. */
-    updateNotes(sessionId: number): Promise<CounselorNotes | null>;
+    /**
+     * Generates 3–5 career ideas from the session so far. `previous` and
+     * `reactions` turn the next batch into a refinement; `onIdea` fires as each
+     * card finishes streaming. Cards come ordered by `overall`.
+     */
+    careers(
+      sessionId: number,
+      weights: CounselorWeights,
+      opts?: {
+        previous?: readonly CareerIdea[];
+        reactions?: readonly CareerReaction[];
+        onIdea?: (idea: CareerIdea) => void;
+        signal?: AbortSignal;
+      },
+    ): Promise<CareerIdea[]>;
   };
 
   finder: {

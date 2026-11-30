@@ -15,10 +15,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Provider } from '../src/core/contracts';
-import { DEFAULT_MODEL, OPENCODE_MODEL } from '../src/core/config';
+import { OPENCODE_MODEL } from '../src/core/config';
 import { EnvSecretStore, StaticProfile, StaticSettings } from '../src/core/adapters/env';
 import { FetchHttpClient } from '../src/core/adapters/fetchHttp';
-import { counselorProvider } from '../src/core/ai/index';
+import { counselorProvider, resolveJobChoice } from '../src/core/ai/index';
 import { runPersona, type JudgeRunner } from './eval/harness';
 import { DEFAULT_JUDGE_MODEL, OpenRouterJudge } from './eval/judge';
 import { fetchPricing, SpendTracker } from './eval/budget';
@@ -42,6 +42,8 @@ interface Args {
   out: string;
   baseline: boolean;
   compare: boolean;
+  /** Baseline models to diff against when the model under test has none of its own. */
+  compareWith: string[] | null;
   maxSpend: number;
   turns: number;
 }
@@ -58,6 +60,7 @@ const USAGE = [
   '  --max-spend <usd>      stop before a turn when estimated spend reaches this (default: 0.50)',
   '  --baseline             write eval-baselines/counselor/<model>.json',
   '  --compare              print deltas vs the committed baseline for each model',
+  '  --compare-with a,b     also diff against these committed baselines (e.g. an older model)',
   '  --out <dir>            report directory (default: eval-reports)',
 ].join('\n');
 
@@ -71,6 +74,7 @@ function parseArgs(argv: string[]): Args {
     out: 'eval-reports',
     baseline: false,
     compare: false,
+    compareWith: null,
     maxSpend: 0.5,
     turns: 16,
   };
@@ -96,6 +100,12 @@ function parseArgs(argv: string[]): Args {
       args.maxSpend = value;
     } else if (arg === '--baseline') args.baseline = true;
     else if (arg === '--compare') args.compare = true;
+    else if (arg === '--compare-with') {
+      args.compareWith = (argv[++i] ?? '')
+        .split(',')
+        .map((model) => model.trim())
+        .filter(Boolean);
+    }
     else if (arg === '--out') args.out = argv[++i] ?? args.out;
     else if (arg === '--help') {
       console.log(USAGE);
@@ -139,10 +149,13 @@ async function main(): Promise<void> {
     profile: new StaticProfile(null),
   };
   const provider = await counselorProvider(baseDeps);
+  // The model under test is the one the chat job actually uses (plan 43: Haiku
+  // 5.5 by default), not the JSON-job model, so timings and spend match reality.
+  const chatChoice = await resolveJobChoice(baseDeps, 'chat', provider);
   const models =
     args.models && args.models.length > 0
       ? args.models
-      : [process.env.UNIFINDER_MODEL?.trim() || (provider === 'opencode' ? OPENCODE_MODEL : DEFAULT_MODEL)];
+      : [process.env.UNIFINDER_MODEL?.trim() || (provider === 'opencode' ? OPENCODE_MODEL : chatChoice.model)];
 
   const personas = args.persona ? PERSONAS.filter((persona) => persona.id === args.persona) : PERSONAS;
   if (personas.length === 0) {
@@ -253,11 +266,14 @@ async function main(): Promise<void> {
         console.log(`\nNo replies for ${snapshot.model}; baseline comparison skipped.`);
         continue;
       }
-      try {
-        const before = readBaseline(snapshot.model);
-        console.log(`\n${formatDeltas(snapshot.model, compareBaseline(before, snapshot))}`);
-      } catch (error) {
-        console.log(`\nNo committed baseline for ${snapshot.model}: ${message(error)}`);
+      const targets = [...new Set([snapshot.model, ...(args.compareWith ?? [])])];
+      for (const target of targets) {
+        try {
+          const before = readBaseline(target);
+          console.log(`\n${formatDeltas(`${snapshot.model} vs baseline ${target}`, compareBaseline(before, snapshot))}`);
+        } catch (error) {
+          console.log(`\nNo committed baseline for ${target}: ${message(error)}`);
+        }
       }
     }
   }

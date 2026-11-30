@@ -1,12 +1,13 @@
 import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { Bookmark, Globe } from "lucide-react";
-import type { CareerPath } from "@/core";
+import { Bookmark, Check, Globe, ThumbsDown, ThumbsUp } from "lucide-react";
+import type { CareerIdea } from "@/core/contracts";
 import { Badge } from "@/ui/components/Chip";
 import { Panel } from "@/ui/components/Panel";
 import { ProgressLine } from "@/ui/components/ProgressLine";
 import { Button } from "@/ui/components/ui/button";
+import { useFinder } from "@/ui/screens/finder/useFinder";
 import { CounselorErrorNote } from "./CounselorErrorNote";
 import { useCounselor } from "./useCounselor";
 
@@ -24,15 +25,18 @@ export function CareerList() {
   const status = useCounselor((s) => s.status);
   const error = useCounselor((s) => s.error);
 
-  // Only the newest batch is listed in full. Saved careers from earlier batches go to a sub-list.
+  // Only the newest batch is listed in full, highest fit first. Saved ideas from
+  // earlier batches go to a compact sub-list.
   const latestSet = latestBatchIds ? new Set(latestBatchIds) : null;
-  const careers = latestSet ? allCareers.filter((c) => latestSet.has(c.id)) : allCareers;
+  const careers = (latestSet ? allCareers.filter((c) => latestSet.has(c.id)) : allCareers)
+    .slice()
+    .sort((a, b) => b.overall - a.overall);
   const latestTitles = new Set(careers.map((c) => normalizeTitle(c.title)));
   const earlierSaved = latestSet
     ? dedupeByTitle(
         allCareers
           .filter((c) => c.saved && !latestSet.has(c.id))
-          .sort((a, b) => b.id - a.id),
+          .sort((a, b) => Number(b.id) - Number(a.id)),
       ).filter((c) => !latestTitles.has(normalizeTitle(c.title)))
     : [];
 
@@ -47,7 +51,9 @@ export function CareerList() {
       {careers.length > 0 && (
         <h2 className="text-2xl leading-[1.2] font-semibold tracking-[-0.015em]">{t("careers.heading")}</h2>
       )}
-      {status === "thinking-careers" && <ProgressLine message={t("careers.thinking")} />}
+      {status === "thinking-careers" && (
+        <ProgressLine message={careers.length === 0 ? t("careers.thinking") : t("careers.thinkingMore")} />
+      )}
       {careerError && (
         <CounselorErrorNote
           error={careerError}
@@ -63,7 +69,6 @@ export function CareerList() {
             <li key={career.id}>
               <CareerCard
                 career={career}
-                rank={index + 1}
                 style={isNew ? { animationDelay: `${delay}ms` } : undefined}
                 animate={isNew}
               />
@@ -77,7 +82,7 @@ export function CareerList() {
 }
 
 /** Keeps the first career for each title (the list is already newest first). */
-function dedupeByTitle(careers: CareerPath[]): CareerPath[] {
+function dedupeByTitle(careers: CareerIdea[]): CareerIdea[] {
   const seen = new Set<string>();
   return careers.filter((c) => {
     const key = normalizeTitle(c.title);
@@ -88,7 +93,7 @@ function dedupeByTitle(careers: CareerPath[]): CareerPath[] {
 }
 
 /** Saved careers from earlier batches: a compact list of titles, each with its own save toggle. */
-function SavedCareers({ careers }: { careers: CareerPath[] }) {
+function SavedCareers({ careers }: { careers: CareerIdea[] }) {
   const { t } = useTranslation("counselor");
   const toggleSaved = useCounselor((s) => s.toggleSaved);
   return (
@@ -111,50 +116,68 @@ function SavedCareers({ careers }: { careers: CareerPath[] }) {
 
 function CareerCard({
   career,
-  rank,
   animate,
   style,
 }: {
-  career: CareerPath;
-  rank: number;
+  career: CareerIdea;
   animate: boolean;
   style?: CSSProperties;
 }) {
   const { t } = useTranslation("counselor");
   const navigate = useNavigate();
   const toggleSaved = useCounselor((s) => s.toggleSaved);
+  const react = useCounselor((s) => s.react);
+  const setCareerHandoff = useFinder((s) => s.setCareerHandoff);
+  const [rejecting, setRejecting] = useState(false);
+  const [why, setWhy] = useState("");
   const dimensions = DIMENSIONS.filter((d) => d in career.fitBreakdown);
+  const reaction = career.reaction ?? null;
+
+  const findUniversities = () => {
+    setCareerHandoff({ title: career.title, fieldOfStudy: career.fieldOfStudy, degreeKeywords: career.degreeKeywords });
+    navigate("/finder");
+  };
 
   return (
     <Panel
       className={`flex flex-col gap-4 ${animate ? "motion-safe:animate-in motion-safe:fade-in" : ""}`}
       style={style}
     >
-      <div className="flex items-start gap-4">
-        <span className="pt-1.5 font-mono text-xs font-medium tabular-nums text-chart-grey" aria-hidden="true">
-          {String(rank).padStart(2, "0")}
-        </span>
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="text-2xl leading-[1.2] font-semibold tracking-[-0.015em] break-words">{career.title}</h3>
-          <p className="text-sm leading-[1.55] break-words">{career.summary}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-xl leading-[1.25] font-semibold tracking-[-0.01em]">{career.title}</h3>
+            <Badge className="capitalize">{t(`careers.kind.${career.kind}`)}</Badge>
+          </div>
+          <p className="max-w-[62ch] text-sm leading-[1.55] text-chart-grey">{career.summary}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          <span className="font-mono text-2xl leading-none font-semibold tabular-nums">{career.overall}%</span>
+          <span className="text-xs text-chart-grey">{t("careers.overall")}</span>
         </div>
       </div>
 
-      <div className="flex flex-col gap-1 pl-8">
-        <p className="text-xs text-chart-grey">{t("careers.whyYou")}</p>
-        <p className="max-w-[68ch] text-base leading-[1.6] break-words">{career.whyYou}</p>
-      </div>
+      <p className="max-w-[70ch] text-[0.9375rem] leading-[1.6]">
+        <span className="mr-1.5 text-xs text-chart-grey">{t("careers.whyYou")}</span>
+        {career.whyYou}
+      </p>
 
-      {career.degreeKeywords.length > 0 && (
-        <div className="flex flex-wrap gap-2 pl-8">
-          {career.degreeKeywords.map((keyword) => (
-            <Badge key={keyword}>{keyword}</Badge>
-          ))}
+      {career.nextSteps.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-chart-grey">{t("careers.nextSteps")}</p>
+          <ul className="flex flex-col gap-1.5 pl-1">
+            {career.nextSteps.map((step) => (
+              <li key={step} className="flex gap-2 text-sm leading-[1.5]">
+                <Check className="mt-0.5 size-4 shrink-0 text-chart-grey" aria-hidden="true" />
+                <span>{step}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       {dimensions.length > 0 && (
-        <dl className="grid gap-2 pl-8 sm:grid-cols-2">
+        <dl className="grid gap-2 sm:grid-cols-2">
           {dimensions.map((dimension) => {
             const value = career.fitBreakdown[dimension] ?? 0;
             return (
@@ -172,23 +195,94 @@ function CareerCard({
         </dl>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4 pl-8">
-        <Button
-          variant="quiet"
-          aria-pressed={career.saved}
-          onClick={() => void toggleSaved(career.id)}
-        >
-          <Bookmark className={career.saved ? "fill-current" : undefined} aria-hidden="true" />
-          {career.saved ? t("careers.saved") : t("careers.save")}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => navigate("/finder", { state: { career: career.title } })}
-        >
-          <Globe aria-hidden="true" />
-          {t("careers.find")}
-        </Button>
-      </div>
+      {(career.degreeKeywords.length > 0 || career.fieldOfStudy) && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-chart-grey">{t("careers.field")}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {[career.fieldOfStudy, ...career.degreeKeywords].filter(Boolean).map((keyword) => (
+              <Badge key={keyword}>{keyword}</Badge>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {rejecting ? (
+        <div className="flex flex-col gap-2 border-t border-hairline pt-4">
+          <label className="text-xs text-chart-grey" htmlFor={`why-${career.id}`}>
+            {t("careers.whyNotLabel")}
+          </label>
+          <input
+            id={`why-${career.id}`}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the student just pressed "Not for me"
+            autoFocus
+            value={why}
+            onChange={(e) => setWhy(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void react(career.id, "not_for_me", why);
+                setRejecting(false);
+                setWhy("");
+              }
+              if (e.key === "Escape") {
+                setRejecting(false);
+                setWhy("");
+              }
+            }}
+            placeholder={t("careers.whyNotHint")}
+            className="min-h-9 w-full rounded-control border border-hairline bg-panel px-3 text-sm text-foreground outline-none focus-visible:border-foreground focus-visible:outline-2 focus-visible:outline-signal"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void react(career.id, "not_for_me", why);
+                setRejecting(false);
+                setWhy("");
+              }}
+            >
+              {t("careers.sendReaction")}
+            </Button>
+            <Button variant="quiet" onClick={() => setRejecting(false)}>
+              {t("reset.cancel")}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+          <Button variant="quiet" aria-pressed={career.saved} onClick={() => void toggleSaved(career.id)}>
+            <Bookmark className={career.saved ? "fill-current" : undefined} aria-hidden="true" />
+            {career.saved ? t("careers.saved") : t("careers.save")}
+          </Button>
+          <Button variant="secondary" onClick={findUniversities}>
+            <Globe aria-hidden="true" />
+            {t("careers.find")}
+          </Button>
+          <span className="mx-1 hidden h-5 w-px bg-hairline sm:block" aria-hidden="true" />
+          <Button
+            variant="quiet"
+            aria-pressed={reaction?.reaction === "more_like_this"}
+            onClick={() =>
+              void react(career.id, reaction?.reaction === "more_like_this" ? null : "more_like_this")
+            }
+          >
+            <ThumbsUp aria-hidden="true" />
+            {t("careers.moreLikeThis")}
+          </Button>
+          <Button
+            variant="quiet"
+            aria-pressed={reaction?.reaction === "not_for_me"}
+            onClick={() => {
+              if (reaction?.reaction === "not_for_me") void react(career.id, null);
+              else setRejecting(true);
+            }}
+          >
+            <ThumbsDown aria-hidden="true" />
+            {t("careers.notForMe")}
+          </Button>
+        </div>
+      )}
+
     </Panel>
   );
 }

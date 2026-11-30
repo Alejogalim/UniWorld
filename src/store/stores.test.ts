@@ -34,7 +34,15 @@ CREATE TABLE career_path (
   why_you TEXT NOT NULL,
   degree_keywords_json TEXT NOT NULL,
   fit_breakdown_json TEXT NOT NULL,
-  saved INTEGER NOT NULL DEFAULT 0
+  saved INTEGER NOT NULL DEFAULT 0,
+  kind TEXT,
+  next_steps_json TEXT,
+  field_of_study TEXT,
+  overall INTEGER,
+  facts_json TEXT,
+  batch INTEGER NOT NULL DEFAULT 0,
+  reaction TEXT,
+  reaction_why TEXT
 );
 CREATE TABLE uni_search (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -272,42 +280,45 @@ describe('SqlCounselorStore', () => {
     await store.setWeights(sessionId, { passions: 9, strengths: 8, goals: 7, earning: 6 });
     expect((await store.getSession(sessionId))?.weights?.earning).toBe(6);
 
-    const saved = await store.saveCareers(sessionId, [
+    const saved = await store.saveCareerIdeas(sessionId, [
       {
         title: 'Software engineer',
         summary: 'Build products.',
         whyYou: 'You like solving problems.',
+        kind: 'fit',
+        facts: null,
+        nextSteps: ['Talk to a developer'],
+        fieldOfStudy: 'Computer Science',
         degreeKeywords: ['Computer Science'],
-        fitBreakdown: { overall: 88 },
+        fitBreakdown: { passions: 90, strengths: 80, goals: 70, earning: 60 },
+        overall: 88,
+        batch: 1,
       },
     ]);
-    expect(saved[0]?.id).toBeGreaterThan(0);
+    expect(saved[0]?.id).toBeTruthy();
     expect(saved[0]?.saved).toBe(false);
 
     await store.setCareerSaved(saved[0]!.id, true);
-    const careers = await store.listCareers(sessionId);
+    const careers = await store.listCareerIdeas(sessionId);
     expect(careers[0]?.saved).toBe(true);
+    expect(careers[0]?.kind).toBe('fit');
+    expect(careers[0]?.nextSteps).toEqual(['Talk to a developer']);
+    expect(careers[0]?.fieldOfStudy).toBe('Computer Science');
+    expect(careers[0]?.overall).toBe(88);
+    expect(careers[0]?.batch).toBe(1);
     expect(careers[0]?.degreeKeywords).toEqual(['Computer Science']);
+
+    await store.setCareerReaction(saved[0]!.id, { careerId: saved[0]!.id, reaction: 'not_for_me', why: 'too much maths' });
+    expect(await store.listCareerReactions(sessionId)).toEqual([
+      { careerId: saved[0]!.id, reaction: 'not_for_me', why: 'too much maths' },
+    ]);
+    expect((await store.listCareerIdeas(sessionId))[0]?.reaction?.why).toBe('too much maths');
+    await store.setCareerReaction(saved[0]!.id, null);
+    expect(await store.listCareerReactions(sessionId)).toEqual([]);
 
     const savedAcrossSessions = await store.listSavedCareers();
     expect(savedAcrossSessions).toHaveLength(1);
     expect(savedAcrossSessions[0]?.title).toBe('Software engineer');
-  });
-
-  it('saves and reads counselor notes', async () => {
-    const store = new SqlCounselorStore(client());
-    const sessionId = await store.createSession('openrouter');
-    expect(await store.getNotes(sessionId)).toBeNull();
-    const notes = {
-      interests: ['draws comics'],
-      strengths: [],
-      values: ['freedom'],
-      workStyle: [],
-      limits: [],
-      gaps: ['strengths' as const],
-    };
-    await store.setNotes(sessionId, notes);
-    expect(await store.getNotes(sessionId)).toEqual(notes);
   });
 });
 
