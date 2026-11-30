@@ -143,6 +143,7 @@ describe('UK fee status', () => {
     );
     expect(wales.defaultFee.value).toEqual({ amount: 9790, currency: 'GBP', period: 'year' });
     expect(wales.defaultFee.citation?.url).toContain('cbp-10705');
+    expect(wales.feeStatus.citation?.url).toContain('cbp-10705');
   });
 });
 
@@ -233,6 +234,9 @@ describe('UK visa and language floor', () => {
     expect(evaluateUnitedKingdom(student({ nationalities: ['US'] })).languageFloor.reason).toContain(
       'GOV.UK list',
     );
+    expect(
+      evaluateUnitedKingdom(student({ nationalities: ['KY'] })).languageFloor.value,
+    ).toBeNull();
     const french = evaluateUnitedKingdom(
       student({ nationalities: ['FR'], residence: 'FR' }),
     );

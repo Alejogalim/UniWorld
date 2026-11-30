@@ -182,7 +182,7 @@ describe('Dutch routes and visa', () => {
   it('states that the Netherlands sets no national language floor', () => {
     const result = evaluateNetherlands(student({ nationalities: ['ES'] }));
     expect(result.languageFloor.value).toBeNull();
-    expect(result.languageFloor.citation).toBeNull();
+    expect(result.languageFloor.citation?.url).toContain('studyinnl.org');
     expect(result.languageFloor.reason).toContain('no national language floor');
   });
 });
@@ -206,7 +206,13 @@ describe('Dutch dispatch and citations', () => {
         diploma: { kind: 'NATIONAL', country: 'CO', name: 'Bachiller Académico' },
       }),
     );
-    for (const verdict of [result.feeStatus, result.defaultFee, result.recognition, result.visa]) {
+    for (const verdict of [
+      result.feeStatus,
+      result.defaultFee,
+      result.recognition,
+      result.visa,
+      result.languageFloor,
+    ]) {
       expect(verdict.citation?.url).toMatch(/^https:\/\//);
       expect(verdict.citation?.effectiveYear).toBe(2026);
       expect(verdict.reason.length).toBeGreaterThan(20);

@@ -43,7 +43,8 @@ type SourceKey =
   | 'us'
   | 'dutch'
   | 'visa'
-  | 'funds';
+  | 'funds'
+  | 'language';
 
 const SOURCES: Record<SourceKey, Source> = {
   // DUO: "In the 2026-2027 academic year, the statutory tuition fees are €2.694,-."
@@ -92,6 +93,12 @@ const SOURCES: Record<SourceKey, Source> = {
   // IND study amounts 2026: hbo/university €1,130.77 per month.
   funds: {
     url: 'https://ind.nl/en/required-amounts-income-requirements',
+    effectiveYear: EFFECTIVE_YEAR,
+  },
+  // Study in NL: "Required scores — check with your institution of choice what
+  // test scores are required": there is no national language floor.
+  language: {
+    url: 'https://www.studyinnl.org/plan-your-stay/admission-requirements',
     effectiveYear: EFFECTIVE_YEAR,
   },
 };
@@ -374,8 +381,8 @@ function languageFloorVerdict(): RuleVerdict<string | null> {
   return {
     value: null,
     reason:
-      'The Netherlands sets no national language floor: Dutch-taught programmes usually ask for NT2 or an institutional Dutch test, and English-taught programmes set IELTS/TOEFL per programme with institutional exemptions. There is no national rule to cite — check the programme.',
-    citation: null,
+      'The Netherlands sets no national language floor: Dutch-taught programmes usually ask for NT2 or an institutional Dutch test, and English-taught programmes set IELTS/TOEFL per programme with institutional exemptions — Study in NL lists the accepted tests and says to check the required scores with the institution. There is no national rule to cite — check the programme.',
+    citation: citation('language'),
   };
 }
 

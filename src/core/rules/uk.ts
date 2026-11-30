@@ -108,6 +108,10 @@ const ENGLISH_EXEMPT: Record<string, true> = {
   AG: true, AU: true, BS: true, BB: true, BZ: true, DM: true, GD: true, GY: true,
   IE: true, JM: true, MT: true, NZ: true, KN: true, LC: true, VC: true, TT: true,
   GB: true, US: true, CA: true,
+  // GOV.UK lists "the British overseas territories" as a group; these are the
+  // ISO codes of the territories with a resident population.
+  AI: true, BM: true, VG: true, KY: true, FK: true, GI: true, MS: true, PN: true,
+  SH: true, TC: true,
 };
 
 type Nation = 'england' | 'wales' | 'scotland' | 'northern ireland';
@@ -175,13 +179,13 @@ function capFor(nation: Nation | null): { amount: number; reason: string; citati
     case 'scotland':
       return {
         amount: SCOTLAND_RUK_CAP,
-        reason: `Scotland caps home fees at ${gbp(SCOTLAND_HOME_RATE)} for students ordinarily resident in Scotland and at the rest-of-UK rate of ${gbp(SCOTLAND_RUK_CAP)} for students resident elsewhere in the UK; the profile records only the UK as country of residence, so the rUK cap is shown.`,
+        reason: `Scotland caps home fees at ${gbp(SCOTLAND_HOME_RATE)} for students ordinarily resident in Scotland and at the rest-of-UK rate of ${gbp(SCOTLAND_RUK_CAP)} for students resident elsewhere in the UK; the profile does not place you in Scotland, so the rest-of-UK cap is shown.`,
         citation: citation('scotlandFees'),
       };
     case 'northern ireland':
       return {
         amount: NORTHERN_IRELAND_RUK_CAP,
-        reason: `Northern Ireland caps home fees at ${gbp(NORTHERN_IRELAND_HOME_RATE)} for students ordinarily resident in Northern Ireland and at ${gbp(NORTHERN_IRELAND_RUK_CAP)} for students resident elsewhere in the UK; the profile records only the UK as country of residence, so the rUK cap is shown.`,
+        reason: `Northern Ireland caps home fees at ${gbp(NORTHERN_IRELAND_HOME_RATE)} for students ordinarily resident in Northern Ireland and at ${gbp(NORTHERN_IRELAND_RUK_CAP)} for students resident elsewhere in the UK; the profile does not place you in Northern Ireland, so the rest-of-UK cap is shown.`,
         citation: citation('northernIrelandFees'),
       };
     case 'england':
@@ -207,7 +211,7 @@ interface FeeAnswer {
 function homeAnswer(nation: Nation | null, reason: string): FeeAnswer {
   const cap = capFor(nation);
   return {
-    feeStatus: { value: 'home', reason, citation: citation('englandFees') },
+    feeStatus: { value: 'home', reason, citation: cap.citation },
     defaultFee: {
       value: money(cap.amount, 'year'),
       reason: cap.reason,
@@ -297,7 +301,7 @@ function feeVerdicts(profile: Profile, ctx: UnitedKingdomContext): FeeAnswer {
       if (intake <= 2027) {
         return homeAnswer(
           nation,
-          'UK nationals living in the EEA or Switzerland keep home fee status for courses starting before 1 January 2028 when they have lived in the EEA, Switzerland or the UK for the last three years, were living in the EEA or Switzerland on 31 December 2020, and have lived there continuously since. Confirm the 31 December 2020 condition with the university.',
+          'UK nationals living in the EEA or Switzerland keep home fee status for courses starting before 1 January 2028 when they have lived in the EEA, Switzerland or the UK for the last three years, were living in the EEA or Switzerland on 31 December 2020, and have lived continuously in the EEA, Switzerland or the UK since. Confirm the 31 December 2020 condition with the university.',
         );
       }
     }
@@ -504,7 +508,7 @@ function visaVerdict(
   const where = london ? 'London' : 'outside London';
   return {
     value: { required: true, fundsProof: money(monthly, 'month') },
-    reason: `The Student route needs a CAS from the provider, maintenance funds of ${gbp(monthly)} per month for up to 9 months (${where}) held for 28 days, and the Immigration Health Surcharge. If you have held a UK visa for 12 months you do not have to prove the maintenance funds.`,
+    reason: `The Student route needs a CAS from the provider, maintenance funds of ${gbp(monthly)} per month for up to 9 months (${where}) held for 28 days, and the Immigration Health Surcharge. If you have been in the UK with a valid visa for at least 12 months you do not have to prove the maintenance funds.`,
     citation: citation('money', 'GOV.UK Student visa: money you need'),
   };
 }

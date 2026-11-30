@@ -226,7 +226,7 @@ function feeVerdicts(profile: Profile, ctx: IrelandContext): {
       feeStatus: {
         value: 'eu',
         reason:
-          'Free fees are not paid for a second undergraduate course or for holders of a postgraduate qualification. Exception: holders of a Level 6 or Level 7 award progressing to a Level 8 course. Without free fees you pay the institution’s EU rate (or its non-EU rate if you do not qualify for that).',
+          'Free fees are for a first full-time undergraduate course: a second undergraduate course is not covered. Exceptions: holders of a Level 6 or Level 7 award progressing to a Level 8 course, and students returning to an approved course at the same level after a break of at least five years. Without free fees you pay the institution’s EU rate (or its non-EU rate if you do not qualify for that).',
         citation: citation('heaFees'),
       },
       defaultFee: {
@@ -428,7 +428,7 @@ function languageFloorVerdict(): RuleVerdict<string | null> {
   return {
     value: 'IELTS Academic 5.0',
     reason:
-      'This is the visa floor only, for all courses other than second-level, foundation level or preparatory English: IELTS Academic 5.0, Duolingo 75, TOEFL iBT 61, PTE Academic 30, or an equivalent CEFR B2 test from the published table. The certificate must be less than 2 years old and the college’s admission requirement is usually higher.',
+      'This is the visa floor only, for all courses other than second-level, foundation level or preparatory English: IELTS Academic 5.0, Duolingo 75, TOEFL iBT 61, PTE Academic 30, or an equivalent CEFR B2 test from the published table. The certificate must have been issued within 2 years of the course start date, and the college’s admission requirement is usually higher.',
     citation: citation('english'),
   };
 }
