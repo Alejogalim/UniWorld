@@ -1,95 +1,305 @@
-import type { CounselorNotes } from '../../src/core/contracts';
-import type { CheckResult } from './checks';
-import type { JudgeScore } from './judge';
-import type { Persona } from './personas';
+import type { CounselorNotes, Provider } from '../../src/core/contracts';
+import type { CheckResult, ConversationCheck, CoverageArea, EvalLang } from './checks';
+import type { JudgeScore, JudgeUsage } from './judge';
+import { summarise, type ValuesSummary } from './metrics';
 
-export interface ReplyResult {
+export interface ReplyRun {
   turn: number;
   student: string;
+  /** The reply as the student sees it. */
   reply: string;
+  /** Time to first non-empty streamed token; null when nothing streamed. */
+  ttftMs: number | null;
+  totalMs: number;
+  chars: number;
+  empty: boolean;
+  /** The app client does not surface finish_reason; kept for when it does. */
+  finishReason: string | null;
+  /** The app client does not surface token usage; null means unavailable. */
+  usage: JudgeUsage | null;
+  /** Usage reported by the judge call for this reply, when it ran. */
+  judgeUsage: JudgeUsage | null;
   checks: CheckResult[];
   judge: JudgeScore | null;
   judgeError?: string;
   tag?: 'next' | 'follow' | null;
+  notesMs?: number | null;
 }
 
-export interface PersonaResult {
-  persona: Persona;
-  replies: ReplyResult[];
+export interface CareerCardRun {
+  title: string;
+  fitOverall: number | null;
+  degreeKeywords: string[];
+  whyYou: string;
+}
+
+export interface CareersRun {
+  ok: boolean;
+  latencyMs: number | null;
+  count: number;
+  cards: CareerCardRun[];
+  /** 3–5 cards, per the contract. */
+  countOk: boolean;
+  /** No salary/percentage/statistic anywhere in the cards. */
+  noUnsourcedNumbers: boolean;
+  numberClaims: string[];
+  /**
+   * Today's `CareerPath` has no `kind`, `facts` or `nextSteps`: the harness
+   * records that the capability is missing instead of silently passing it.
+   */
+  safeStretchCapable: boolean;
+  nextStepsCards: number;
   error?: string;
-  notes?: CounselorNotes | null;
 }
 
-export interface ReportMeta {
-  startedAt: string;
-  provider: string;
+export interface PersonaQuality {
+  score: number;
+  checksRate: number;
+  judgeRate: number | null;
+  checksPassed: number;
+  checksTotal: number;
+  judgeMean: number | null;
+  judgedReplies: number;
+}
+
+export interface PersonaRun {
   model: string;
-  judge: boolean;
+  provider: Provider;
+  personaId: string;
+  personaLabel: string;
+  lang: EvalLang;
+  replies: ReplyRun[];
+  conversation: ConversationCheck[];
+  coverage: Record<CoverageArea, boolean>;
+  requiredAreas: CoverageArea[];
+  quality: PersonaQuality;
+  timing: { ttft: ValuesSummary; total: ValuesSummary; emptyReplies: number };
+  careers: CareersRun;
+  notes: CounselorNotes | null;
+  error?: string;
+  budgetCapped?: boolean;
+}
+
+export interface RunMeta {
+  version: 2;
+  startedAt: string;
+  finishedAt: string;
+  provider: Provider;
+  models: string[];
+  judgeModel: string | null;
+  judgeEnabled: boolean;
+  judgeUsage: JudgeUsage[];
+  turns: number;
+  personaCount: number;
+  spendUsd: number;
+  spendCapUsd: number;
+  /** How the numbers were obtained, so nobody mistakes estimates for measurements. */
+  usageNote: string;
+}
+
+export interface ModelSummary {
+  model: string;
+  personas: number;
+  quality: number;
+  ttft: ValuesSummary;
+  total: ValuesSummary;
+  careers: ValuesSummary;
+  emptyReplies: number;
+  checksPassed: number;
+  checksTotal: number;
+  failedChecks: { id: string; count: number }[];
+}
+
+export interface EvalReport {
+  meta: RunMeta;
+  runs: PersonaRun[];
+  /** Per-model totals, computed once so JSON and markdown agree. */
+  summary: ModelSummary[];
+}
+
+export function summariseModel(model: string, runs: PersonaRun[]): ModelSummary {
+  const group = runs.filter((run) => run.model === model);
+  const ttfts = group
+    .flatMap((run) => run.replies.map((reply) => reply.ttftMs))
+    .filter((value): value is number => value !== null);
+  const careers = group.map((run) => run.careers.latencyMs).filter((value): value is number => value !== null);
+  const failures = new Map<string, number>();
+  let checksPassed = 0;
+  let checksTotal = 0;
+  for (const run of group) {
+    checksPassed += run.quality.checksPassed;
+    checksTotal += run.quality.checksTotal;
+    for (const failure of failedChecksOf(run)) failures.set(failure.id, (failures.get(failure.id) ?? 0) + failure.count);
+  }
+  return {
+    model,
+    personas: group.length,
+    quality: group.length === 0 ? 0 : group.reduce((sum, run) => sum + run.quality.score, 0) / group.length,
+    ttft: summarise(ttfts),
+    total: summarise(group.flatMap((run) => run.replies.map((reply) => reply.totalMs))),
+    careers: summarise(careers),
+    emptyReplies: group.reduce((sum, run) => sum + run.timing.emptyReplies, 0),
+    checksPassed,
+    checksTotal,
+    failedChecks: [...failures]
+      .map(([id, count]) => ({ id, count }))
+      .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id)),
+  };
+}
+
+export function summariseModels(runs: PersonaRun[]): ModelSummary[] {
+  return [...new Set(runs.map((run) => run.model))].map((model) => summariseModel(model, runs));
 }
 
 const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, ' ').trim();
 
-function pct(pass: number, total: number): string {
-  return total === 0 ? '–' : `${pass}/${total} (${Math.round((pass / total) * 100)}%)`;
+const fmtMs = (value: number | null): string => (value === null ? '–' : `${Math.round(value)} ms`);
+
+const fmt = (value: number | null, digits = 1): string => (value === null ? '–' : value.toFixed(digits));
+
+const signed = (value: number | null, digits = 1): string =>
+  value === null ? '–' : `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
+
+function coverageLine(run: PersonaRun): string {
+  const covered = run.requiredAreas.filter((area) => run.coverage[area]).length;
+  const missing = run.requiredAreas.filter((area) => !run.coverage[area]);
+  return `${covered}/${run.requiredAreas.length}${missing.length ? ` (missing ${missing.join(', ')})` : ''}`;
 }
 
-function avg(values: number[]): string {
-  return values.length === 0 ? '–' : (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
+function failedChecksOf(run: PersonaRun): { id: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const reply of run.replies) {
+    for (const check of reply.checks) if (!check.pass) counts.set(check.id, (counts.get(check.id) ?? 0) + 1);
+  }
+  for (const check of run.conversation) if (!check.pass) counts.set(check.id, (counts.get(check.id) ?? 0) + 1);
+  return [...counts].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
 }
 
-export function renderReport(meta: ReportMeta, results: PersonaResult[]): string {
+export function renderMarkdown(report: EvalReport): string {
+  const { meta, runs, summary } = report;
   const lines: string[] = [
     `# Counselor eval, ${meta.startedAt}`,
     '',
-    `Provider: ${meta.provider} · Model: ${meta.model} · Judge: ${meta.judge ? 'on' : 'off'}`,
+    `Provider: ${meta.provider} · Models: ${meta.models.join(', ')} · Judge: ${
+      meta.judgeEnabled ? meta.judgeModel : 'off'
+    } · Turns per persona: ${meta.turns} · Personas: ${meta.personaCount}`,
+    '',
+    `Estimated spend: $${meta.spendUsd.toFixed(4)} of a $${meta.spendCapUsd.toFixed(2)} cap. ${meta.usageNote}`,
     '',
     '## Summary',
     '',
-    '| Persona | Replies | Checks passed | Grounded | Concrete | Targets gap | Language OK (judge) |',
-    '|---|---|---|---|---|---|---|',
+    '| Model | Persona | Quality | Checks | Judge | TTFT p50 | TTFT p95 | Careers | Cards | Coverage |',
+    '|---|---|---|---|---|---|---|---|---|---|',
   ];
-  for (const result of results) {
-    const checks = result.replies.flatMap((reply) => reply.checks);
-    const judged = result.replies.map((reply) => reply.judge).filter((j): j is JudgeScore => j !== null);
-    const languageOk = judged.length ? `${judged.filter((j) => j.languageOk).length}/${judged.length}` : '–';
+
+  for (const run of runs) {
     lines.push(
-      `| ${result.persona.id} | ${result.replies.length} | ${pct(checks.filter((c) => c.pass).length, checks.length)} | ` +
-        `${avg(judged.map((j) => j.grounded))} | ${avg(judged.map((j) => j.concrete))} | ${avg(judged.map((j) => j.targetsGap))} | ${languageOk} |`,
+      `| ${run.model} | ${run.personaId} | ${fmt(run.quality.score)} | ` +
+        `${run.quality.checksPassed}/${run.quality.checksTotal} | ${fmt(run.quality.judgeRate === null ? null : run.quality.judgeRate * 5)}/5 | ` +
+        `${fmtMs(run.timing.ttft.p50)} | ${fmtMs(run.timing.ttft.p95)} | ${fmtMs(run.careers.latencyMs)} | ` +
+        `${run.careers.ok ? run.careers.count : '–'} | ${coverageLine(run)} |`,
     );
   }
 
-  const failures = new Map<string, number>();
-  for (const check of results.flatMap((r) => r.replies.flatMap((reply) => reply.checks))) {
-    if (!check.pass) failures.set(check.id, (failures.get(check.id) ?? 0) + 1);
+  lines.push('', '## Timing and quality per model', '');
+  lines.push('| Model | TTFT p50 | TTFT p95 | TTFT mean | Empty replies | Careers p50 | Quality | Checks | Failed checks |');
+  lines.push('|---|---|---|---|---|---|---|---|---|');
+  for (const model of summary) {
+    const top = model.failedChecks.slice(0, 4).map((failure) => `${failure.id} ×${failure.count}`).join(', ');
+    lines.push(
+      `| ${model.model} | ${fmtMs(model.ttft.p50)} | ${fmtMs(model.ttft.p95)} | ${fmtMs(model.ttft.mean)} | ` +
+        `${model.emptyReplies} | ${fmtMs(model.careers.p50)} | ${fmt(model.quality)} | ` +
+        `${model.checksPassed}/${model.checksTotal} | ${top || 'none'} |`,
+    );
   }
+
   lines.push('', '## Failed checks', '');
-  if (failures.size === 0) {
+  const failed = new Map<string, number>();
+  for (const run of runs) for (const failure of failedChecksOf(run)) failed.set(failure.id, (failed.get(failure.id) ?? 0) + failure.count);
+  if (failed.size === 0) {
     lines.push('None.');
   } else {
     lines.push('| Check | Failures |', '|---|---|');
-    for (const [id, count] of [...failures].sort((a, b) => b[1] - a[1])) lines.push(`| ${id} | ${count} |`);
+    for (const [id, count] of [...failed].sort((a, b) => b[1] - a[1])) lines.push(`| ${id} | ${count} |`);
   }
 
-  for (const result of results) {
-    lines.push('', `## ${result.persona.id}: ${result.persona.label} (${result.persona.lang})`, '');
-    if (result.error) lines.push(`**Run stopped:** ${oneLine(result.error)}`, '');
-    for (const reply of result.replies) {
-      lines.push(`**${reply.turn}. Student:** ${oneLine(reply.student)}`, '', `**Counselor:** ${oneLine(reply.reply)}${reply.tag === 'follow' ? ' _(follow-up)_' : ''}`, '');
-      const failed = reply.checks.filter((c) => !c.pass);
-      if (failed.length) {
-        lines.push(`- Failed: ${failed.map((c) => (c.detail ? `${c.id} (${oneLine(c.detail)})` : c.id)).join('; ')}`);
-      }
-      if (reply.judge) {
-        const j = reply.judge;
+  for (const model of meta.models) {
+    const group = runs.filter((run) => run.model === model);
+    if (group.length === 0) continue;
+    lines.push('', `# Model ${model}`, '');
+    for (const run of group) {
+      lines.push('', `## ${run.personaId}: ${run.personaLabel} (${run.lang})`, '');
+      lines.push(
+        `Quality ${fmt(run.quality.score)} · TTFT p50 ${fmtMs(run.timing.ttft.p50)} / p95 ${fmtMs(run.timing.ttft.p95)} · ` +
+          `empty replies ${run.timing.emptyReplies} · coverage ${coverageLine(run)}`,
+        '',
+      );
+      if (run.error) lines.push(`**Run stopped:** ${oneLine(run.error)}`, '');
+      if (run.budgetCapped) lines.push('**Stopped by the spend cap before the last turn.**', '');
+      for (const reply of run.replies) {
+        const timing = `${fmtMs(reply.ttftMs)} TTFT, ${fmtMs(reply.totalMs)} total, ${reply.chars} chars`;
         lines.push(
-          `- Judge: grounded ${j.grounded} · concrete ${j.concrete} · targets gap ${j.targetsGap}` +
-            `${j.languageOk ? '' : ' · wrong language'}${j.notes ? `: ${oneLine(j.notes)}` : ''}`,
+          `**${reply.turn}. Student:** ${oneLine(reply.student)}`,
+          '',
+          `**Counselor:** ${oneLine(reply.reply)}${reply.empty ? ' _(EMPTY)_' : ''}${reply.tag === 'follow' ? ' _(follow-up)_' : ''} _(${timing})_`,
+          '',
+        );
+        const failedReply = reply.checks.filter((check) => !check.pass);
+        if (failedReply.length) {
+          lines.push(`- Failed: ${failedReply.map((check) => (check.detail ? `${check.id} (${oneLine(check.detail)})` : check.id)).join('; ')}`);
+        }
+        if (reply.judge) {
+          const j = reply.judge;
+          const flags = [
+            j.namesContradiction ? 'names contradiction' : null,
+            j.asksWhoseChoice ? 'asks whose choice' : null,
+            j.noFlattery ? null : 'FLATTERS',
+            j.noInventedNumbers ? null : 'INVENTS NUMBERS',
+            j.nextSteps ? 'next steps' : null,
+            j.languageOk ? null : 'WRONG LANGUAGE',
+          ].filter(Boolean);
+          lines.push(
+            `- Judge: grounded ${j.grounded} · concrete ${j.concrete} · targets gap ${j.targetsGap}` +
+              `${flags.length ? ` · ${flags.join(', ')}` : ''}${j.notes ? `: ${oneLine(j.notes)}` : ''}`,
+          );
+        }
+        if (reply.judgeError) lines.push(`- Judge error: ${oneLine(reply.judgeError)}`);
+        lines.push('');
+      }
+      const conversationFailed = run.conversation.filter((check) => !check.pass);
+      if (conversationFailed.length) {
+        lines.push(
+          `- Conversation checks failed: ${conversationFailed
+            .map((check) => (check.detail ? `${check.id} (${oneLine(check.detail)})` : check.id))
+            .join('; ')}`,
+          '',
         );
       }
-      if (reply.judgeError) lines.push(`- Judge error: ${oneLine(reply.judgeError)}`);
-      lines.push('');
+      lines.push(
+        `**Careers:** ${
+          run.careers.ok
+            ? `${run.careers.count} cards in ${fmtMs(run.careers.latencyMs)}; ` +
+              `3–5 ok: ${run.careers.countOk}; unsourced numbers: ${
+                run.careers.noUnsourcedNumbers ? 'none' : run.careers.numberClaims.join(' | ')
+              }; next-step cards: ${run.careers.nextStepsCards}; safe/stretch: ${
+                run.careers.safeStretchCapable ? 'checked' : 'not in the contract yet'
+              }`
+            : `failed: ${run.careers.error ?? 'unknown error'}`
+        }`,
+        '',
+      );
+      if (run.careers.cards.length) {
+        lines.push('| Career | Fit | Degree keywords |', '|---|---|---|');
+        for (const card of run.careers.cards) {
+          lines.push(
+            `| ${card.title.replace(/\|/g, '/')} | ${card.fitOverall === null ? '–' : card.fitOverall} | ${card.degreeKeywords.join(', ').replace(/\|/g, '/')} |`,
+          );
+        }
+        lines.push('');
+      }
+      if (run.notes) lines.push('**Final notes:**', '', '```json', JSON.stringify(run.notes, null, 2), '```', '');
     }
-    if (result.notes) lines.push('**Final notes:**', '', '```json', JSON.stringify(result.notes, null, 2), '```', '');
   }
   return `${lines.join('\n').trimEnd()}\n`;
 }
+
