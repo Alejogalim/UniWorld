@@ -129,7 +129,15 @@ export async function judgeReply(transport: JudgeTransport, input: JudgeInput): 
   let usage: JudgeUsage | null = null;
   const messages = judgePrompt(input);
   for (let attempt = 1; attempt <= JUDGE_ATTEMPTS; attempt++) {
-    const completion = await transport.complete(messages, { maxTokens, json: true });
+    let completion: JudgeCompletion;
+    try {
+      completion = await transport.complete(messages, { maxTokens, json: true });
+    } catch (error) {
+      // A transient provider/HTTP failure is retried like an empty reply.
+      lastError = message(error);
+      if (attempt < JUDGE_ATTEMPTS) maxTokens = Math.min(JUDGE_MAX_TOKENS, maxTokens * 2);
+      continue;
+    }
     if (completion.usage) usage = completion.usage;
     const raw = completion.content;
     try {

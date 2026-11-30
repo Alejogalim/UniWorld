@@ -317,6 +317,20 @@ describe('judge', () => {
     expect(verdict.usage?.costUsd).toBeCloseTo(0.0002, 6);
   });
 
+  it('retries a transport failure', async () => {
+    let calls = 0;
+    const transport: JudgeTransport = {
+      model: 'judge/model',
+      complete: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('HTTP 429');
+        return { content: JSON.stringify(score), finishReason: 'stop', usage: null };
+      },
+    };
+    const verdict = await judgeReply(transport, { langName: 'English', transcript: '', reply: 'Why?' });
+    expect(verdict.attempts).toBe(2);
+  });
+
   it('throws a clear error when every attempt is empty', async () => {
     const transport: JudgeTransport = {
       model: 'judge/model',
