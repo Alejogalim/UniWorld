@@ -78,6 +78,17 @@ export interface CareerRecord {
   employment: number;
 }
 
+/**
+ * A curated Latin-American Spanish query pinned to one occupation, used where
+ * ESCO's European Spanish label is missing or names a different occupation
+ * ("contador" vs "contable", "policía" vs "policía municipal"). The target is
+ * the row's canonical English label, resolved once when the index is built.
+ */
+export interface CareerSynonym {
+  query: string;
+  label: string;
+}
+
 export interface CareerMatch {
   id: string;
   /** Label in the requested UI language, falling back to English. */

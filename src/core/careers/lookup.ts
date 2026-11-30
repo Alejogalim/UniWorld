@@ -12,7 +12,7 @@
  */
 import type { CareerFacts, UiLang } from '../contracts';
 import { normalizeText } from '../normalize';
-import type { CareerMatch, CareerRecord, OccupationTuple } from './types';
+import type { CareerMatch, CareerRecord, CareerSynonym, OccupationTuple } from './types';
 
 /** An alias match is worth less than the occupation's own label. */
 const ALT_WEIGHT = 0.9;
@@ -157,7 +157,10 @@ export interface CareerIndex {
   facts(id: string, lang?: UiLang): CareerFacts;
 }
 
-export function createCareerIndex(records: CareerRecord[]): CareerIndex {
+export function createCareerIndex(
+  records: CareerRecord[],
+  synonyms: readonly CareerSynonym[] = [],
+): CareerIndex {
   const indexed: IndexedRecord[] = records.map((record) => ({
     record,
     labels: [record.label.en, record.label.es, record.label.vi]
@@ -169,6 +172,23 @@ export function createCareerIndex(records: CareerRecord[]): CareerIndex {
   for (const record of records) {
     if (byId.has(record.id)) throw new Error(`Duplicate career id: ${record.id}`);
     byId.set(record.id, record);
+  }
+
+  // Whole-query overrides for curated LatAm terms. Resolved to a record here so
+  // a stale label fails at index build (and in tests) instead of silently
+  // degrading a lookup.
+  const byLabel = new Map<string, CareerRecord>();
+  for (const record of records) byLabel.set(record.label.en, record);
+  const pinned = new Map<string, CareerRecord>();
+  for (const synonym of synonyms) {
+    const target = byLabel.get(synonym.label);
+    if (target === undefined) {
+      throw new Error(`Career synonym "${synonym.query}" targets unknown label "${synonym.label}"`);
+    }
+    const key = normalizeText(synonym.query);
+    if (!key) throw new Error(`Career synonym "${synonym.query}" normalizes to nothing`);
+    if (pinned.has(key)) throw new Error(`Duplicate career synonym: ${synonym.query}`);
+    pinned.set(key, target);
   }
 
   // Document frequency over every label and alias: "de" is common, "software"
@@ -214,8 +234,15 @@ export function createCareerIndex(records: CareerRecord[]): CareerIndex {
     const weights = tokens.map((token) => idf.get(token) ?? unknownWeight);
     const totalWeight = weights.reduce((sum, value) => sum + value, 0);
     const shape: QueryShape = { norm: queryNorm, tokens, weights, totalWeight };
+    // A word can only matter if it alone could reach the 0.5 score floor: every
+    // word below totalWeight / (2 * tokens.length) is below the floor, and all
+    // of them together weigh less than half the query, so they cannot lift an
+    // entry above it. Leaving "de" out of the candidate set is what keeps a
+    // phrase lookup fast.
+    const threshold = totalWeight / (2 * tokens.length);
+    const searched = tokens.filter((_, at) => (weights[at] ?? 0) > threshold);
     const candidates = new Set<number>();
-    for (const token of tokens) {
+    for (const token of searched.length > 0 ? searched : tokens) {
       for (const record of exactIndex.get(token) ?? []) candidates.add(record);
       for (const record of stemIndex.get(stem(token)) ?? []) candidates.add(record);
     }
@@ -240,6 +267,17 @@ export function createCareerIndex(records: CareerRecord[]): CareerIndex {
         a.label.localeCompare(b.label) ||
         a.record.id.localeCompare(b.record.id),
     );
+    const override = pinned.get(queryNorm);
+    if (override !== undefined) {
+      const at = scored.findIndex((match) => match.record.id === override.id);
+      const hit = (at >= 0 ? scored.splice(at, 1)[0] : undefined) ?? {
+        record: override,
+        score: 1,
+        label: labelFor(override, lang),
+      };
+      hit.score = 1;
+      scored.unshift(hit);
+    }
     return scored.slice(0, limit).map((match) => ({
       id: match.record.id,
       label: match.label,

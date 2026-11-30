@@ -834,15 +834,18 @@ async function main(): Promise<void> {
       url: SOURCE_PAGES.onet,
       release: `O*NET ${ONET_VERSION} Database`,
       license: 'CC BY 4.0',
+      // O*NET's required credit, verbatim, plus the modified-information
+      // sentence because the table keeps only the eight highest-rated tasks.
       attribution:
-        `O*NET ${ONET_VERSION} Database, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under CC BY 4.0.`,
+        `This page includes information from the O*NET ${ONET_VERSION} Database by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under the CC BY 4.0 license. O*NET® is a trademark of USDOL/ETA. UniWorld has modified all or some of this information. USDOL/ETA has not approved, endorsed, or tested these modifications.`,
       retrieved,
     },
     esco: {
       url: SOURCE_PAGES.esco,
       release: `ESCO v${version}`,
       license: 'CC BY 4.0',
-      attribution: `European Skills, Competences, Qualifications and Occupations (ESCO) v${version}, European Commission. Used under CC BY 4.0.`,
+      // ESCO requires this exact acknowledgement sentence to be published.
+      attribution: `European Skills, Competences, Qualifications and Occupations (ESCO) v${version}, European Commission. This service uses the ESCO classification of the European Commission.`,
       retrieved,
     },
     crosswalk: {

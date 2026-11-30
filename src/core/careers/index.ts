@@ -8,16 +8,18 @@
 import type { CareerFacts, UiLang } from '../contracts';
 import raw from '../../../data/careers/occupations.json';
 import { createCareerIndex, decodeOccupations } from './lookup';
+import { LATAM_SYNONYMS } from './synonyms';
 import type { CareerDataFile, CareerMatch } from './types';
 
 export type { CareerDataCounts, CareerDataFile, CareerMatch, CareerRecord, CareerSource } from './types';
 export { createCareerIndex, decodeOccupations } from './lookup';
+export { LATAM_SYNONYMS } from './synonyms';
 
 // Boundary value from the build output: its shape is fixed by CareerDataFile
 // and guarded by src/core/careers/data.test.ts.
 const data = raw as unknown as CareerDataFile;
 
-const index = createCareerIndex(decodeOccupations(data.occupations));
+const index = createCareerIndex(decodeOccupations(data.occupations), LATAM_SYNONYMS);
 
 export const CAREER_DATA: {
   builtAt: string;

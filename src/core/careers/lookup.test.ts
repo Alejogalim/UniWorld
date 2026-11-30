@@ -190,3 +190,25 @@ describe('decodeOccupations', () => {
     expect(record?.tasks).toHaveLength(2);
   });
 });
+
+describe('curated synonyms', () => {
+  const pinned = createCareerIndex(FIXTURE, [
+    { query: 'programador', label: 'Software developers' },
+    { query: 'matasanos', label: 'Registered Nurses' },
+  ]);
+
+  it('puts an exact curated query first at score 1', () => {
+    const [top] = pinned.find('programador', 'es');
+    expect(top?.id).toBe('15-1252.00');
+    expect(top?.score).toBe(1);
+    expect(pinned.find('matasanos', 'es')[0]?.id).toBe('29-1141.00');
+  });
+
+  it('applies only to the whole normalized query', () => {
+    expect(pinned.find('matasanos de guardia', 'es').some((match) => match.id === '29-1141.00')).toBe(false);
+  });
+
+  it('rejects a label the table does not have', () => {
+    expect(() => createCareerIndex(FIXTURE, [{ query: 'x', label: 'Nope' }])).toThrow('unknown label');
+  });
+});

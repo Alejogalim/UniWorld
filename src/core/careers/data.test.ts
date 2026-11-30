@@ -41,7 +41,7 @@ const COVERAGE: { career: string; en: string; es: string; match: RegExp }[] = [
   { career: 'social worker', en: 'social worker', es: 'trabajador social', match: /social work|trabajador.*social/i },
   { career: 'entrepreneur/manager', en: 'manager', es: 'gerente', match: /manager|gerente|director/i },
   { career: 'musician', en: 'musician', es: 'musico', match: /music|m[uú]sic/i },
-  { career: 'film director', en: 'film director', es: 'director de cine', match: /director|realizador/i },
+  { career: 'film director', en: 'film director', es: 'director de cine', match: /director|realizador|productor.*(cine|televisi)/i },
   { career: 'environmental scientist', en: 'environmental scientist', es: 'cientifico medioambiental', match: /environmental|ambiental|medioambiental/i },
   { career: 'police officer', en: 'police officer', es: 'policia', match: /police|polic[ií]a|agente/i },
 ];
@@ -67,6 +67,14 @@ describe('data/careers/occupations.json', () => {
     expect(file.sources.esco.license).toBe('CC BY 4.0');
     expect(file.sources.esco.release).toContain('1.2');
     expect(file.sources.onet.release).toContain('31.0');
+    // O*NET requires this credit verbatim, and ESCO this acknowledgement line.
+    expect(file.sources.onet.attribution).toContain('Used under the CC BY 4.0 license.');
+    expect(file.sources.onet.attribution).toContain('O*NET® is a trademark of USDOL/ETA.');
+    expect(file.sources.esco.attribution).toContain(
+      'This service uses the ESCO classification of the European Commission.',
+    );
+    expect(file.sources.bls.license).toContain('Public domain');
+    expect(file.sources.bls.attribution).toContain('U.S. Bureau of Labor Statistics');
   });
 
   it('has unique ids, English labels and real facts', () => {
