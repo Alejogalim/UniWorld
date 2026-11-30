@@ -129,3 +129,19 @@ Kept in `main.tsx`, unchanged. It is inert in a production build (React only dou
 ## Files
 
 `src/ui/components/Flag.tsx`, `src/app/router.tsx`, `src/main.tsx`, `src/i18n/index.ts`, `vite.config.ts`, `scripts/perf/{measure,cdp}.ts`, this report, `.plans/perf/w3c-*`.
+
+## Checker verification (2026-11-30, post-merge)
+
+Re-checked on top of `improving-plan` at `6dffa0b` (W3.A + W3.B landed; W3.A removed `finder/uni/:rorId`). Merge resolution: `src/app/router.tsx` keeps the lazy `Screen` boundary for every route, adopts `finder/programme` (lazy `ProgrammeScreen`), and drops the deleted `UniDetailScreen`/`finder/uni` route.
+
+**Flags.** Added `src/ui/components/flagAssets.test.ts`: every ISO code in `COUNTRY_CODES` (249), `BP_COUNTRIES` (247), the university rows (all six continent files + the merged list) and `countries.geojson`/`country-continent.json` has a file in `country-flag-icons/3x2`. Built `dist/`: 259 SVG assets, all 259 URLs referenced by JS exist, 0 unreferenced SVGs, 0 missing asset references, no flag inlined as a data URL (the two `data:image/svg+xml` in the entry are the 512×512 app icon). Asset URLs are absolute `/assets/...`; `tauri.conf.json` serves `frontendDist: ../dist` at the custom-protocol root and CSP `img-src 'self'` covers them, so they resolve in the packaged app (no `assetProtocol` needed for bundled files).
+
+**Lazy screens.** `AppShell` wraps the outlet in `ErrorBoundary` on both branches (Finder and the rest), so a rejected chunk import renders the designed reload panel; the `Screen` fallback fills the same `h-full w-full` working-column box the screens fill (no collapse/jump). `finder/programme` is lazy like the other screens.
+
+**i18n.** Added `src/i18n/lazy.test.ts`: en→es→vi switches render each language (not raw keys), all six namespaces are loaded for the settled language, and a key missing from es falls back to English. Startup gap found and fixed (approved by Main): `FirstLaunchGate` now holds the neutral spinner until `i18n.changeLanguage(profile.uiLang)` settles, so a Spanish startup no longer commits an English frame first; a failed language chunk keeps the English fallback and still opens.
+
+**Prefetch.** `prefetchFinder` has exactly one call site (`main.tsx`, inside one `requestAnimationFrame` + `setTimeout`), outside React; no component effect and no second execution path. The lazy imports are module-cached, so the Finder's own import does not refetch.
+
+**Sizes (shipped build, this merge).** `dist/index.html` startup graph: 9 files, **681.5 kB raw / 219.8 kB gzip** (report said 693.4/223.2 from its pre-W3.A base) — target ≤750 kB met with 68.5 kB headroom. Entry `index` 284.4 kB, `profile` 183.7 kB, `proxy` 137.8 kB, `dist` 89.4 kB, plus four small chunks. 259 flag SVGs total 171.2 kB (report 175.3 kB). All JS in `dist` is 6,195.6 kB, not 2,963.9 kB: W3.A added the bundled careers dataset (`data/careers/occupations.json`, 2.6 MB) and the source adapters, which the core barrel puts in the shared screen chunk. That shared chunk (`Input-*.js`, **3.36 MB**) is statically imported by every screen, so the first screen still downloads it; it is not in the startup graph above. Fixing it means breaking up the `@/core` barrel (screen imports of `MissingKeyError`/`DEFAULT_MODEL` pull all sources + careers) — outside this task's files, worth a follow-up.
+
+**Checks.** `bun test` 829 pass / 0 fail (67 files, 1.2 s) · `bun run typecheck` clean · `bun run build` clean · `bun run check:i18n` clean (6 namespaces, es, vi match en).

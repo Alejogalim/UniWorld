@@ -13,13 +13,22 @@ export function FirstLaunchGate() {
   const loaded = useProfile((s) => s.loaded);
   const load = useProfile((s) => s.load);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Spanish and Vietnamese arrive as chunks. The outlet waits for them: the first frame a student
+  // sees is already in their language, never a flash of English while the bundles are in flight.
+  const [languageReady, setLanguageReady] = useState(false);
 
   const startLoad = useCallback(() => {
     setLoadError(null);
     load()
-      .then(() => {
+      .then(async () => {
         const profile = useProfile.getState().profile;
-        if (profile) return i18n.changeLanguage(profile.uiLang);
+        if (profile) {
+          // A failed language chunk must not brick startup: keep the English fallback and open.
+          await i18n
+            .changeLanguage(profile.uiLang)
+            .catch((err: unknown) => console.error('Failed to load the UI language', err));
+        }
+        setLanguageReady(true);
       })
       .catch((err: unknown) => {
         console.error('Failed to load profile', err);
@@ -49,7 +58,7 @@ export function FirstLaunchGate() {
     );
   }
 
-  if (!loaded) {
+  if (!loaded || !languageReady) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Spinner label={t('loading')} className="size-8 border-[3px]" />
