@@ -1,0 +1,348 @@
+import { describe, expect, it } from 'bun:test';
+import type { Profile } from '../contracts';
+import { evaluateCountryRules, evaluateGermany } from './index';
+
+function student(overrides: Partial<Profile> = {}): Profile {
+  return {
+    name: 'Ana',
+    primaryLang: 'es',
+    uiLang: 'es',
+    languages: [],
+    program: 'IB',
+    ...overrides,
+  };
+}
+
+const COLOMBIAN_DIPLOMA = {
+  kind: 'NATIONAL' as const,
+  country: 'CO',
+  name: 'Título de Bachiller Académico',
+};
+
+const IB_SUBJECTS = [
+  { name: 'English A: Literature', level: 'HL' as const, score: 5 },
+  { name: 'Spanish B', level: 'SL' as const, score: 5 },
+  { name: 'Mathematics: Analysis and Approaches', level: 'HL' as const, score: 6 },
+  { name: 'Biology', level: 'HL' as const, score: 5 },
+  { name: 'History', level: 'SL' as const, score: 5 },
+  { name: 'Economics', level: 'SL' as const, score: 5 },
+];
+
+describe('German fees', () => {
+  it('marks non-EU students as international and keeps public tuition at €0 outside Baden-Württemberg', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }));
+    expect(result.feeStatus.value).toBe('international');
+    expect(result.defaultFee.value).toEqual({ amount: 0, currency: 'EUR', period: 'semester' });
+    expect(result.feeStatus.reason).toContain('semester contribution');
+  });
+
+  it('charges €1,500 per semester to non-EU students at a Baden-Württemberg public HEI', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }), {
+      region: 'Baden-Württemberg',
+      institution: 'public',
+    });
+    expect(result.feeStatus.value).toBe('international');
+    expect(result.defaultFee.value).toEqual({ amount: 1500, currency: 'EUR', period: 'semester' });
+  });
+
+  it('gives Spanish nationals the EU fee status and no visa', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['ES'],
+        diploma: { kind: 'NATIONAL', country: 'ES', name: 'Título de Bachiller' },
+      }),
+    );
+    expect(result.feeStatus.value).toBe('eu');
+    expect(result.defaultFee.value).toEqual({ amount: 0, currency: 'EUR', period: 'semester' });
+    expect(result.visa.value.required).toBe(false);
+  });
+
+  it('gives German nationals home status and no visa', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['DE'],
+        diploma: { kind: 'NATIONAL', country: 'DE', name: 'Abitur' },
+      }),
+    );
+    expect(result.feeStatus.value).toBe('home');
+    expect(result.defaultFee.value).toEqual({ amount: 0, currency: 'EUR', period: 'semester' });
+    expect(result.visa.value.required).toBe(false);
+    expect(result.recognition.value).toBe('direct');
+  });
+
+  it('reads the legacy citizenship field when nationalities are absent', () => {
+    const result = evaluateGermany(student({ citizenship: 'CO', diploma: COLOMBIAN_DIPLOMA }));
+    expect(result.feeStatus.value).toBe('international');
+  });
+
+  it('leaves fees unknown and asks for nationality when the profile has none', () => {
+    const result = evaluateGermany(student({ diploma: COLOMBIAN_DIPLOMA }));
+    expect(result.feeStatus.value).toBe('unknown');
+    expect(result.feeStatus.needs).toContain('nationalities');
+    expect(result.defaultFee.value).toBeNull();
+    expect(result.defaultFee.needs).toContain('nationalities');
+    expect(result.visa.needs).toContain('nationalities');
+  });
+
+  it('does not invent a fee for private HEIs', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }), {
+      institution: 'private',
+    });
+    expect(result.feeStatus.value).toBe('international');
+    expect(result.defaultFee.value).toBeNull();
+  });
+});
+
+describe('German recognition', () => {
+  it('sends a Colombian Bachiller school leaver to the foundation year', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }));
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.reason).toContain('Studienkolleg');
+  });
+
+  it('still sends a Colombian with Saber 11 but no university year to the foundation year', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        diploma: {
+          ...COLOMBIAN_DIPLOMA,
+          nationalExam: { name: 'Saber 11', value: 312 },
+        },
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.reason).toContain('312');
+  });
+
+  it('gives a Colombian with a prior degree subject-restricted access', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        priorDegree: true,
+        diploma: {
+          ...COLOMBIAN_DIPLOMA,
+          nationalExam: { name: 'Saber 11', value: 312 },
+        },
+      }),
+    );
+    expect(result.recognition.value).toBe('subject_restricted');
+  });
+
+  it('treats a US High School Diploma alone as foundation year', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['US'],
+        program: 'US',
+        diploma: { kind: 'US_HSD', country: 'US' },
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+  });
+
+  it('grants subject-restricted access for a US HSD plus four qualifying APs', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['US'],
+        program: 'AP',
+        diploma: { kind: 'AP', country: 'US' },
+        grades: {
+          ap: {
+            exams: [
+              { name: 'AP Calculus BC', score: 4 },
+              { name: 'AP Biology', score: 4 },
+              { name: 'AP Spanish Language and Culture', score: 4 },
+              { name: 'AP World History', score: 3 },
+            ],
+          },
+        },
+      }),
+    );
+    expect(result.recognition.value).toBe('subject_restricted');
+    expect(result.recognition.reason).toContain('USA-BV07');
+  });
+
+  it('keeps a US HSD at foundation year when the AP set is incomplete', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['US'],
+        program: 'AP',
+        diploma: { kind: 'AP', country: 'US' },
+        grades: { ap: { exams: [{ name: 'AP Calculus BC', score: 4 }] } },
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+  });
+
+  it('accepts a full IB diploma with HL mathematics as direct access', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects: IB_SUBJECTS } },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+    expect(result.recognition.reason).toContain('KMK');
+  });
+
+  it('makes maths SL with an HL science subject-restricted from 2021 on', () => {
+    const subjects = IB_SUBJECTS.map((subject) =>
+      subject.name.startsWith('Mathematics')
+        ? { ...subject, level: 'SL' as const }
+        : subject.name === 'History'
+          ? { ...subject, level: 'HL' as const }
+          : subject,
+    );
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('subject_restricted');
+  });
+
+  it('sends an IB diploma without a natural science to the foundation year', () => {
+    const subjects = [
+      { name: 'English A: Literature', level: 'HL' as const, score: 5 },
+      { name: 'Spanish B', level: 'SL' as const, score: 5 },
+      { name: 'Mathematics: Analysis and Approaches', level: 'HL' as const, score: 6 },
+      { name: 'History', level: 'HL' as const, score: 5 },
+      { name: 'Economics', level: 'SL' as const, score: 5 },
+      { name: 'Visual Arts', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.reason).toContain('natural science');
+  });
+
+  it('asks for IB subjects when grades are missing', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+      }),
+    );
+    expect(result.recognition.value).toBe('unknown');
+    expect(result.recognition.needs).toContain('subjects');
+  });
+
+  it('asks for the diploma when it is missing', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'] }));
+    expect(result.recognition.value).toBe('unknown');
+    expect(result.recognition.needs).toContain('diploma');
+  });
+
+  it('recognises a German Abitur directly', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['DE'],
+        diploma: { kind: 'NATIONAL', country: 'DE', name: 'Abitur' },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+  });
+});
+
+describe('German routes, deadlines and visa', () => {
+  it('generates the national windows for the upcoming intake', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }), {
+      today: '2026-11-30',
+    });
+    const uniAssist = result.routes.find((route) => route.name === 'uni-assist');
+    expect(uniAssist?.deadlines).toEqual([
+      { intake: '2027-spring', label: 'uni-assist: summer semester', date: '2027-01-15' },
+      { intake: '2027-autumn', label: 'uni-assist: winter semester', date: '2027-07-15' },
+    ]);
+    const hochschulstart = result.routes.find((route) => route.name.startsWith('Hochschulstart'));
+    expect(hochschulstart?.deadlines).toEqual([
+      {
+        intake: '2027-autumn',
+        label: 'Hochschulstart: winter semester',
+        date: '2027-07-15',
+      },
+    ]);
+  });
+
+  it('uses profile.intakeYear when it is set', () => {
+    const result = evaluateGermany(
+      student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA, intakeYear: 2028 }),
+      { today: '2026-11-30' },
+    );
+    expect(result.routes[0].deadlines.map((deadline) => deadline.date)).toEqual([
+      '2028-01-15',
+      '2028-07-15',
+    ]);
+  });
+
+  it('requires a visa and €11,904 funds proof for non-EU students', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }));
+    expect(result.visa.value.required).toBe(true);
+    expect(result.visa.value.fundsProof).toEqual({ amount: 11904, currency: 'EUR', period: 'year' });
+    expect(result.visa.reason).toContain('§16b');
+    expect(result.visa.reason).toContain('992');
+  });
+
+  it('keeps the language floor programme-specific', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }));
+    expect(result.languageFloor.value).toBeNull();
+    expect(result.languageFloor.reason.length).toBeGreaterThan(20);
+    expect(result.languageFloor.citation).not.toBeNull();
+  });
+});
+
+describe('verdict citations', () => {
+  it('gives every verdict a citation', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects: IB_SUBJECTS } },
+      }),
+    );
+    for (const verdict of [
+      result.feeStatus,
+      result.defaultFee,
+      result.recognition,
+      result.visa,
+      result.languageFloor,
+    ]) {
+      expect(verdict.citation).not.toBeNull();
+      expect(verdict.citation?.url).toMatch(/^https:\/\//);
+      expect(verdict.citation?.effectiveYear).toBeGreaterThanOrEqual(2022);
+      expect(verdict.reason.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('keeps an explicit null with a reason when a value is unsettled', () => {
+    const result = evaluateGermany(student({ diploma: COLOMBIAN_DIPLOMA }));
+    expect(result.defaultFee.value).toBeNull();
+    expect(result.defaultFee.reason.length).toBeGreaterThan(10);
+    expect(result.defaultFee.citation).not.toBeNull();
+  });
+});
+
+describe('evaluateCountryRules', () => {
+  it('dispatches Germany and returns null for countries without rules', () => {
+    const profile = student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA });
+    expect(evaluateCountryRules('DE', profile)).not.toBeNull();
+    expect(evaluateCountryRules('de', profile)?.country).toBe('DE');
+    expect(evaluateCountryRules('NL', profile)).toBeNull();
+  });
+
+  it('reports the snapshot year', () => {
+    const result = evaluateCountryRules('DE', student({}));
+    expect(result?.effectiveYear).toBe(2026);
+  });
+});

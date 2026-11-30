@@ -1,0 +1,716 @@
+/**
+ * Germany country rules (W2.D, first slice). Pure functions over the bundled
+ * anabin snapshot and the hand-curated policy block in data/rules/de.json.
+ * No network at runtime; the snapshot is refreshed by scripts/build-rules-de.ts.
+ */
+import type {
+  CountryRulesResult,
+  FeeStatus,
+  Money,
+  Profile,
+  ProfileField,
+  RecognitionClass,
+  RouteDeadline,
+  RuleCitation,
+  RuleVerdict,
+} from '../contracts';
+import { nameSimilarity, normalizeText } from '../normalize';
+import raw from '../../../data/rules/de.json';
+import type {
+  DeCase,
+  DeCertificate,
+  DeData,
+  DeInvolvedCertificate,
+  DeRule,
+  DeRulesFile,
+  DeSource,
+} from './types';
+
+export interface GermanyContext {
+  /** Federal state, e.g. "Baden-Württemberg" or "BW". */
+  region?: string;
+  institution?: 'public' | 'private';
+  /** ISO date; keeps deadline generation deterministic in tests. */
+  today?: string;
+}
+
+const data = raw as unknown as DeRulesFile;
+
+// ---------- decode the tuple-encoded snapshot once ----------
+
+const CLASSES: RecognitionClass[] = [
+  'direct',
+  'subject_restricted',
+  'foundation_year',
+  'unknown',
+];
+const ABBREVIATIONS = ['DZG', 'FZG', 'FSP', 'KZG'];
+
+function textAt(index: number): string | null {
+  return index < 0 ? null : (data.anabin.strings[index] ?? null);
+}
+
+function decodeRule(tuple: [number, number, number]): DeRule {
+  const [classIndex, years, textIndex] = tuple;
+  return {
+    a: ABBREVIATIONS[classIndex] ?? '',
+    c: CLASSES[classIndex] ?? 'unknown',
+    y: years,
+    t: textAt(textIndex),
+  };
+}
+
+function decodeInvolved(tuple: [number, number]): DeInvolvedCertificate {
+  return { n: textAt(tuple[0]) ?? '', t: textAt(tuple[1]) };
+}
+
+function decodeCase(tuple: [number, number, [number, number, number][], [number, number][]]): DeCase {
+  return {
+    id: textAt(tuple[0]) ?? '',
+    t: textAt(tuple[1]),
+    rules: tuple[2].map(decodeRule),
+    i: tuple[3].map(decodeInvolved),
+  };
+}
+
+const CERTIFICATES: DeCertificate[] = data.anabin.certificates.map((tuple) => ({
+  n: textAt(tuple[0]) ?? '',
+  k: textAt(tuple[1]) ?? '',
+  cc: tuple[2],
+  t: textAt(tuple[3]),
+  g: tuple[4].map(decodeCase),
+}));
+
+const BY_COUNTRY = new Map<string, DeCertificate[]>();
+for (const certificate of CERTIFICATES) {
+  if (!certificate.cc) continue;
+  const list = BY_COUNTRY.get(certificate.cc) ?? [];
+  list.push(certificate);
+  BY_COUNTRY.set(certificate.cc, list);
+}
+
+const DATA: DeData = {
+  effectiveYear: data.effectiveYear,
+  retrievedAt: data.retrievedAt,
+  sources: data.sources,
+  curated: data.curated,
+  certificates: CERTIFICATES,
+};
+
+/** Exposed for the data-integrity test; evaluated once. */
+export const GERMANY_DATA: DeData = DATA;
+
+// ---------- helpers ----------
+
+const EU_EEA_CH = new Set([
+  'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'GR', 'HU', 'IE', 'IT',
+  'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+  'IS', 'LI', 'NO', 'CH',
+]);
+
+function citation(key: keyof DeData['sources'], note?: string): RuleCitation {
+  const source: DeSource = data.sources[key];
+  return {
+    url: source.url,
+    effectiveYear: source.effectiveYear,
+    ...(note ? { note } : {}),
+  };
+}
+
+function clamp(value: string, max = 320): string {
+  return value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
+}
+
+function nationalities(profile: Profile): string[] {
+  const list = profile.nationalities ?? (profile.citizenship ? [profile.citizenship] : []);
+  return [...new Set(list.map((code) => code.trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)))];
+}
+
+function isBadenWuerttemberg(region: string | undefined): boolean {
+  if (!region) return false;
+  const normalized = normalizeText(region);
+  return (
+    normalized === 'bw' ||
+    normalized === 'de bw' ||
+    (normalized.includes('baden') && /wurttemberg|wuerttemberg/.test(normalized))
+  );
+}
+
+function money(amount: number, period: Money['period']): Money {
+  return { amount, currency: 'EUR', period };
+}
+
+function caseCondition(kase: DeCase): string | null {
+  for (const involved of kase.i) if (involved.t) return involved.t;
+  for (const rule of kase.rules) if (rule.t) return rule.t;
+  return kase.t;
+}
+
+function findCertificate(
+  countryCode: string,
+  pattern: RegExp,
+): DeCertificate | undefined {
+  return (BY_COUNTRY.get(countryCode) ?? []).find((certificate) => pattern.test(certificate.n));
+}
+
+// ---------- fees ----------
+
+function feeVerdicts(
+  profile: Profile,
+  ctx: GermanyContext,
+): { feeStatus: RuleVerdict<FeeStatus>; defaultFee: RuleVerdict<Money | null> } {
+  const nats = nationalities(profile);
+  const { publicTuition, bwNonEuTuition, semesterContribution } = DATA.curated.fees;
+  const contributions = `€${semesterContribution[0]}–${semesterContribution[1]}`;
+  const contributionNote = `every student also pays a semester contribution of ${contributions} (not tuition)`;
+
+  if (!nats.length) {
+    return {
+      feeStatus: {
+        value: 'unknown',
+        reason: 'Nationality is needed to decide between EU/EEA and non-EU tuition.',
+        citation: citation('fees'),
+        needs: ['nationalities'],
+      },
+      defaultFee: {
+        value: null,
+        reason: 'Set once nationality is known.',
+        citation: citation('fees'),
+        needs: ['nationalities'],
+      },
+    };
+  }
+
+  const home = nats.includes('DE');
+  const eu = nats.some((code) => EU_EEA_CH.has(code));
+  const status: FeeStatus = home ? 'home' : eu ? 'eu' : 'international';
+  const privateHei = ctx.institution === 'private';
+  const bw = isBadenWuerttemberg(ctx.region);
+
+  if (privateHei) {
+    return {
+      feeStatus: {
+        value: status,
+        reason: `Private higher education institutions set their own tuition; there is no national default. ${contributionNote}.`,
+        citation: citation('fees'),
+      },
+      defaultFee: {
+        value: null,
+        reason: 'Private HEIs publish their own tuition per programme.',
+        citation: citation('fees'),
+      },
+    };
+  }
+
+  if (home) {
+    return {
+      feeStatus: {
+        value: 'home',
+        reason: `German nationals pay no tuition at public HEIs; ${contributionNote}.`,
+        citation: citation('fees'),
+      },
+      defaultFee: {
+        value: money(publicTuition, 'semester'),
+        reason: 'Public HEI tuition is €0 per semester; the semester contribution is not tuition.',
+        citation: citation('fees'),
+      },
+    };
+  }
+
+  if (eu) {
+    return {
+      feeStatus: {
+        value: 'eu',
+        reason: `EU/EEA/Swiss nationals pay no tuition at public HEIs; ${contributionNote}.`,
+        citation: citation('fees'),
+      },
+      defaultFee: {
+        value: money(publicTuition, 'semester'),
+        reason: 'Public HEI tuition is €0 per semester for EU/EEA/Swiss nationals.',
+        citation: citation('fees'),
+      },
+    };
+  }
+
+  if (bw) {
+    return {
+      feeStatus: {
+        value: 'international',
+        reason: `Non-EU/EEA students at Baden-Württemberg public HEIs pay €${bwNonEuTuition} per semester (exemptions apply under LHGebG); ${contributionNote}.`,
+        citation: citation('bwFees'),
+      },
+      defaultFee: {
+        value: money(bwNonEuTuition, 'semester'),
+        reason: 'Baden-Württemberg charges non-EU/EEA students €1,500 per semester at public HEIs.',
+        citation: citation('bwFees'),
+      },
+    };
+  }
+
+  return {
+    feeStatus: {
+      value: 'international',
+      reason: `Most public HEIs charge no tuition; Bavaria lets some universities (e.g. TUM) charge non-EU students, so check the programme. ${contributionNote}.`,
+      citation: citation('fees'),
+    },
+    defaultFee: {
+      value: money(publicTuition, 'semester'),
+      reason: 'Public HEI tuition is €0 per semester outside Baden-Württemberg and the Bavarian fee programmes.',
+      citation: citation('fees'),
+    },
+  };
+}
+
+// ---------- recognition ----------
+
+function unknownRecognition(reason: string, needs: ProfileField[]): RuleVerdict<RecognitionClass> {
+  return { value: 'unknown', reason, citation: citation('recognition'), needs };
+}
+
+function isLanguageSubject(name: string): boolean {
+  const value = normalizeText(name);
+  if (/\bab initio\b/.test(value)) return true;
+  if (/\blanguage (a|b)\b/.test(value)) return true;
+  const language =
+    /\b(english|spanish|french|german|italian|japanese|chinese|russian|arabic|latin|portuguese|korean|hindi)\b/.test(
+      value,
+    );
+  return language && /\b(a|b)\b/.test(value);
+}
+
+function ibRecognition(
+  profile: Profile,
+  diploma: NonNullable<Profile['diploma']>,
+): RuleVerdict<RecognitionClass> {
+  const subjects = profile.grades?.ib?.subjects;
+  if (!subjects?.length) {
+    return unknownRecognition(
+      'Add your six IB subjects with level and score to check the KMK IB conditions.',
+      ['subjects'],
+    );
+  }
+
+  const rules = DATA.curated.ib;
+  const languages = subjects.filter((subject) => isLanguageSubject(subject.name)).length;
+  const maths = subjects.filter((subject) => /\bmath/i.test(subject.name));
+  const sciences = subjects.filter((subject) => /\b(biology|chemistry|physics)\b/i.test(subject.name));
+  const social = subjects.filter((subject) =>
+    /\b(history|geography|economics|psychology|philosophy|social anthropology|business and management|global politics)\b/i.test(
+      subject.name,
+    ),
+  );
+  const higherLevel = subjects.filter((subject) => subject.level === 'HL');
+
+  const below = subjects.filter((subject) => subject.score < rules.minGrade);
+  let gradesOk = below.length === 0;
+  if (below.length === 1 && below[0].score === 3) {
+    const total = subjects.reduce((sum, subject) => sum + subject.score, 0);
+    const compensator = subjects.some(
+      (subject) =>
+        subject !== below[0] &&
+        subject.score >= rules.compensationGrade &&
+        subject.level === below[0].level,
+    );
+    gradesOk = compensator && total >= rules.compensationTotal;
+  }
+
+  const missing: string[] = [];
+  if (subjects.length < rules.subjects) missing.push(`${rules.subjects} subjects (you listed ${subjects.length})`);
+  if (languages < rules.languages) missing.push('two languages (A or B)');
+  if (!maths.length) missing.push('mathematics');
+  if (!sciences.length) missing.push('a natural science (Biology, Chemistry or Physics)');
+  if (!social.length) missing.push('a social science');
+  if (higherLevel.length < rules.hlSubjects) missing.push(`${rules.hlSubjects} Higher Level subjects`);
+  if (!gradesOk) missing.push(`at least grade ${rules.minGrade} in every subject`);
+
+  const examYear = diploma.examYear ?? DATA.effectiveYear;
+  const mathsHigher = maths.some((subject) => subject.level === 'HL');
+  const scienceHigher = sciences.some((subject) => subject.level === 'HL');
+
+  if (missing.length) {
+    return {
+      value: 'foundation_year',
+      reason: `IB Diploma does not meet the KMK conditions: ${missing.join(', ')}. Without them KMK §2 sends you to the Feststellungsprüfung/Studienkolleg.`,
+      citation: citation('ib', 'KMK IB agreement, §1 and §2'),
+    };
+  }
+
+  if (!mathsHigher && !scienceHigher) {
+    return {
+      value: 'foundation_year',
+      reason:
+        'IB Diploma misses KMK §1b: at least one Higher Level subject must be mathematics or a natural science. Without it the route is the Feststellungsprüfung/Studienkolleg.',
+      citation: citation('ib', 'KMK IB agreement, §1b'),
+    };
+  }
+
+  if (mathsHigher) {
+    return {
+      value: 'direct',
+      reason:
+        'IB Diploma meets the KMK 2022 conditions (six subjects incl. two languages, mathematics, a natural science and a social science, grades ≥4, three HL) and mathematics is Higher Level: direct access to all subjects.',
+      citation: citation('ib', 'KMK IB agreement, §1; anabin IB-BV01'),
+    };
+  }
+
+  if (examYear <= 2020) {
+    return {
+      value: 'direct',
+      reason:
+        'IB Diploma meets the KMK conditions; up to and including examination year 2020, Mathematics SL with a Higher Level natural science gives general access.',
+      citation: citation('ib', 'KMK IB agreement, footnotes 3 and 4'),
+    };
+  }
+
+  return {
+    value: 'subject_restricted',
+    reason:
+      'IB Diploma meets the KMK conditions, but mathematics is Standard Level. Since examination year 2021 that gives subject-specific access (mathematical/scientific/technical fields) unless the school is listed in KMK Annex 1 or 2, which a profile cannot show — confirm the school list.',
+    citation: citation('ib', 'KMK IB agreement, §1b and footnote 3; anabin IB-BV02a/IB-BV02b'),
+  };
+}
+
+function usRecognition(profile: Profile): RuleVerdict<RecognitionClass> {
+  const hsd = findCertificate('US', /high school diploma/i);
+  if (!hsd) {
+    return unknownRecognition('anabin has no US High School Diploma entry in the snapshot.', ['diploma']);
+  }
+
+  const exams = profile.grades?.ap?.exams ?? [];
+  const qualifying = exams.filter((exam) => exam.score >= 3);
+  const hasMaths = qualifying.some((exam) => /calculus/i.test(exam.name));
+  const hasScience = qualifying.some((exam) => /biology|chemistry|physics/i.test(exam.name));
+  const hasLanguage = qualifying.some((exam) =>
+    /french|spanish|latin|german|english literature|english language/i.test(exam.name),
+  );
+  const apCase = hsd.g.find((kase) => kase.id === 'USA-BV07') ?? hsd.g.find((kase) => kase.id === 'USA-BV08');
+
+  if (qualifying.length >= 4 && hasMaths && hasScience && hasLanguage) {
+    return {
+      value: 'subject_restricted',
+      reason:
+        'US High School Diploma plus four AP exams with grade ≥3 covering mathematics, a natural science and a language: anabin USA-BV07 grants subject-restricted direct access. Verify the score report and the fourth subject group.',
+      citation: citation('recognition', `anabin USA-BV07${apCase?.id === 'USA-BV08' ? ' / USA-BV08' : ''}`),
+    };
+  }
+
+  const gpa = profile.grades?.us?.gpaUnweighted;
+  if (gpa !== undefined && gpa < 3) {
+    return {
+      value: 'unknown',
+      reason: `US High School Diploma alone does not open university access; anabin USA-BV01 requires an unweighted GPA of at least 3.0 for the Studienkolleg route, and your GPA is ${gpa}. Four qualifying AP exams would open the subject-restricted route.`,
+      citation: citation('recognition', 'anabin USA-BV01 and USA-BV07'),
+    };
+  }
+
+  const missingAp = qualifying.length
+    ? 'the AP set is incomplete (needs four exams ≥3 incl. calculus, a natural science and a language)'
+    : 'no AP exams are recorded';
+  return {
+    value: 'foundation_year',
+    reason: `US High School Diploma: ${missingAp}. anabin USA-BV01 sends HSD holders to the Feststellungsprüfung/Studienkolleg when the unweighted GPA is at least 3.0; four qualifying AP exams (USA-BV07) give subject-restricted direct access instead.`,
+    citation: citation('recognition', 'anabin USA-BV01 and USA-BV07'),
+  };
+}
+
+function colombiaRecognition(
+  profile: Profile,
+  diploma: NonNullable<Profile['diploma']>,
+): RuleVerdict<RecognitionClass> {
+  const certificate =
+    findCertificate('CO', /bachiller académico/i) ?? findCertificate('CO', /bachiller/i);
+  if (!certificate) {
+    return unknownRecognition('anabin has no Colombian Bachiller entry in the snapshot.', ['diploma']);
+  }
+
+  const exam = diploma.nationalExam;
+  const hasSaber = exam ? /saber/i.test(exam.name) : false;
+  const threshold = diploma.examYear !== undefined && diploma.examYear <= 2013 ? 40 : 200;
+  const score = hasSaber ? exam?.value : undefined;
+  const examNote = hasSaber
+    ? `Saber 11 score ${score} (threshold ${threshold} on this scale)`
+    : 'Saber 11 score not recorded (post-2014 threshold: 200)';
+  const caseGroup = certificate.g.find((kase) => kase.id === 'COL-BV01') ?? certificate.g[0];
+
+  if (profile.priorDegree) {
+    return {
+      value: 'subject_restricted',
+      reason: `anabin COL-BV01: ${examNote}; with one completed year of university study the Bachiller gives subject-restricted direct access (FZG, previous subject area). Confirm the transcript shows a full year.`,
+      citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
+    };
+  }
+
+  if (score !== undefined && score < threshold) {
+    return {
+      value: 'foundation_year',
+      reason: `anabin COL-BV01: ${examNote} is below the threshold, so the direct route is closed. The school-leaver route is the Feststellungsprüfung/Studienkolleg (FSP).`,
+      citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
+    };
+  }
+
+  return {
+    value: 'foundation_year',
+    reason: `anabin COL-BV01: ${examNote}. As a school leaver the route is the Feststellungsprüfung/Studienkolleg; with Saber 11 ≥200 and one completed year of university the same case gives subject-restricted direct access.`,
+    citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
+  };
+}
+
+function germanRecognition(diploma: NonNullable<Profile['diploma']>): RuleVerdict<RecognitionClass> {
+  const name = normalizeText(diploma.name ?? '');
+  if (!name) {
+    return unknownRecognition(
+      'Tell us which German certificate you hold (Abitur or Fachhochschulreife).',
+      ['diploma'],
+    );
+  }
+  if (/abitur|allgemeine hochschulreife/.test(name)) {
+    return {
+      value: 'direct',
+      reason: 'German Abitur / allgemeine Hochschulreife gives direct access to all subjects.',
+      citation: citation('germanAbitur'),
+    };
+  }
+  if (/fachhochschulreife/.test(name)) {
+    return {
+      value: 'subject_restricted',
+      reason: 'German Fachhochschulreife gives subject-restricted access (Fachhochschule / related fields).',
+      citation: citation('germanAbitur'),
+    };
+  }
+  return unknownRecognition(
+    `Unrecognised German certificate "${diploma.name}". Tell us whether it is Abitur or Fachhochschulreife.`,
+    ['diploma'],
+  );
+}
+
+interface CaseOutcome {
+  cls: RecognitionClass;
+  kase: DeCase;
+}
+
+const CASE_RANK: Record<RecognitionClass, number> = {
+  direct: 0,
+  subject_restricted: 1,
+  foundation_year: 2,
+  one_year_study: 3,
+  unknown: 4,
+};
+
+/** Case groups that depend on already holding another degree (e.g. an Associate Degree). */
+const DEGREE_CERTIFICATE =
+  /associate degree|bachelor|licenciado|título profesional|maestr[ií]a|master|doctorado|diplomado|ingeniero|t[eé]cnico superior|postgrado|studienabschluss|degree/i;
+
+/** Best case anabin offers for this certificate, given whether a degree is already held. */
+function bestCase(certificate: DeCertificate, hasDegree: boolean): CaseOutcome | null {
+  let best: CaseOutcome | null = null;
+  for (const kase of certificate.g) {
+    if (!hasDegree && kase.i.some((involved) => DEGREE_CERTIFICATE.test(involved.n))) continue;
+    const directNow = kase.rules.some((rule) => rule.c === 'direct' && rule.y === 0);
+    const subjectNow = kase.rules.some((rule) => rule.c === 'subject_restricted' && rule.y === 0);
+    const subjectWithStudy = kase.rules.some((rule) => rule.c === 'subject_restricted' && rule.y > 0);
+    const directWithStudy = kase.rules.some((rule) => rule.c === 'direct' && rule.y > 0);
+    const foundation = kase.rules.some((rule) => rule.c === 'foundation_year');
+
+    let cls: RecognitionClass;
+    if (directNow) cls = 'direct';
+    else if (subjectNow) cls = 'subject_restricted';
+    else if (hasDegree && (subjectWithStudy || directWithStudy)) cls = 'subject_restricted';
+    else if (foundation) cls = 'foundation_year';
+    else if (subjectWithStudy || directWithStudy) cls = 'one_year_study';
+    else cls = 'unknown';
+
+    if (!best || CASE_RANK[cls] < CASE_RANK[best.cls]) best = { cls, kase };
+  }
+  return best;
+}
+
+function genericRecognition(
+  profile: Profile,
+  diploma: NonNullable<Profile['diploma']>,
+): RuleVerdict<RecognitionClass> {
+  const country = (diploma.country ?? '').toUpperCase();
+  const certificates = BY_COUNTRY.get(country) ?? [];
+  if (!certificates.length) {
+    return unknownRecognition(
+      `No anabin school-leaving certificate is bundled for ${country || 'this country'}; tell us the diploma name so we can match it.`,
+      ['diploma'],
+    );
+  }
+
+  let certificate: DeCertificate | undefined;
+  const name = diploma.name?.trim();
+  if (name) {
+    let bestScore = 0;
+    for (const candidate of certificates) {
+      const score = nameSimilarity(name, candidate.n);
+      if (score > bestScore) {
+        bestScore = score;
+        certificate = candidate;
+      }
+    }
+    if (bestScore < 0.5) certificate = undefined;
+  } else if (certificates.length === 1) {
+    certificate = certificates[0];
+  }
+
+  if (!certificate) {
+    return unknownRecognition(
+      name
+        ? `No anabin certificate for ${country} matches "${name}" closely enough; tell us the exact certificate name.`
+        : `anabin lists ${certificates.length} certificates for ${country}; tell us which diploma you hold.`,
+      ['diploma'],
+    );
+  }
+
+  const outcome = bestCase(certificate, profile.priorDegree === true);
+  if (!outcome) {
+    return unknownRecognition(`anabin ${certificate.n} has no case groups.`, ['diploma']);
+  }
+
+  const condition = caseCondition(outcome.kase);
+  const detail = condition ? `: ${clamp(condition)}` : '.';
+  const reason =
+    outcome.cls === 'unknown'
+      ? `anabin ${certificate.n}, case ${outcome.kase.id}${detail} This certificate does not open university access (KZG).`
+      : `anabin ${certificate.n}, case ${outcome.kase.id}${detail}`;
+
+  return {
+    value: outcome.cls,
+    reason,
+    citation: citation('recognition', `anabin ${certificate.n}, ${outcome.kase.id}`),
+  };
+}
+
+function recognitionVerdict(profile: Profile): RuleVerdict<RecognitionClass> {
+  const diploma = profile.diploma;
+  if (!diploma) {
+    return unknownRecognition(
+      'Add your school-leaving diploma (kind, country, name) to check German recognition.',
+      ['diploma'],
+    );
+  }
+
+  if (diploma.kind === 'IB') return ibRecognition(profile, diploma);
+
+  const country = (diploma.country ?? '').toUpperCase();
+  if (diploma.kind === 'US_HSD' || diploma.kind === 'AP' || country === 'US') {
+    return usRecognition(profile);
+  }
+  if (country === 'CO') return colombiaRecognition(profile, diploma);
+  if (country === 'DE') return germanRecognition(diploma);
+  return genericRecognition(profile, diploma);
+}
+
+// ---------- routes and deadlines ----------
+
+function resolveIntakeYear(profile: Profile, ctx: GermanyContext): number {
+  if (profile.intakeYear) return profile.intakeYear;
+  const today = ctx.today ? new Date(ctx.today) : new Date();
+  const year = Number.isNaN(today.getTime()) ? DATA.effectiveYear : today.getUTCFullYear();
+  const winterDeadline = new Date(Date.UTC(year, 6, 15));
+  return today.getTime() <= winterDeadline.getTime() ? year : year + 1;
+}
+
+function deadlinesFor(
+  label: string,
+  profile: Profile,
+  ctx: GermanyContext,
+  summer: boolean,
+): RouteDeadline[] {
+  const year = resolveIntakeYear(profile, ctx);
+  const todayIso = ctx.today ?? new Date().toISOString().slice(0, 10);
+  const out: RouteDeadline[] = [];
+  if (summer) {
+    const date = `${year}-${DATA.curated.deadlines.summerEnd}`;
+    if (profile.intakeYear || date >= todayIso) {
+      out.push({ intake: `${year}-spring`, label: `${label}: summer semester`, date });
+    }
+  }
+  const winterDate = `${year}-${DATA.curated.deadlines.winterEnd}`;
+  if (profile.intakeYear || winterDate >= todayIso) {
+    out.push({ intake: `${year}-autumn`, label: `${label}: winter semester`, date: winterDate });
+  }
+  return out;
+}
+
+function routes(profile: Profile, ctx: GermanyContext): CountryRulesResult['routes'] {
+  return [
+    {
+      name: 'uni-assist',
+      url: data.sources.uniAssist.url,
+      deadlines: deadlinesFor('uni-assist', profile, ctx, true),
+    },
+    {
+      name: 'Direct application to the university',
+      url: data.sources.directApplication.url,
+      deadlines: deadlinesFor('Direct application', profile, ctx, true),
+    },
+    {
+      name: 'Hochschulstart (medicine, dentistry, veterinary medicine, pharmacy)',
+      url: data.sources.hochschulstart.url,
+      deadlines: deadlinesFor('Hochschulstart', profile, ctx, false),
+    },
+  ];
+}
+
+// ---------- visa and language ----------
+
+function visaVerdict(profile: Profile): RuleVerdict<{ required: boolean; fundsProof?: Money }> {
+  const nats = nationalities(profile);
+  if (!nats.length) {
+    return {
+      value: { required: false },
+      reason:
+        'Nationality is needed: EU/EEA/Swiss citizens need no student visa; everyone else needs a residence permit under §16b AufenthG.',
+      citation: citation('visa'),
+      needs: ['nationalities'],
+    };
+  }
+
+  const exempt = nats.some((code) => code === 'DE' || EU_EEA_CH.has(code));
+  if (exempt) {
+    return {
+      value: { required: false },
+      reason: 'EU/EEA/Swiss nationals do not need a student visa or residence permit for study in Germany.',
+      citation: citation('visa'),
+    };
+  }
+
+  return {
+    value: {
+      required: true,
+      fundsProof: money(DATA.curated.visa.fundsProofYear, 'year'),
+    },
+    reason: `Non-EU/EEA students need a student visa and a residence permit under §16b AufenthG. Proof of funds is €${DATA.curated.visa.fundsProofYear}/year (€${DATA.curated.visa.fundsProofMonth}/month, e.g. a blocked account).`,
+    citation: citation('funds'),
+  };
+}
+
+function languageFloorVerdict(): RuleVerdict<string | null> {
+  return {
+    value: null,
+    reason:
+      'Germany sets no national language floor: most programmes teach in German (often B2/DSH-2 or TestDaF 4×4 for admission), international programmes set their own English requirement, so check the programme.',
+    citation: citation('language'),
+  };
+}
+
+// ---------- entry point ----------
+
+/**
+ * Deterministic German country rules. Returns `null` only when called from the
+ * dispatcher for a country without rules; Germany always answers.
+ */
+export function evaluateGermany(profile: Profile, ctx: GermanyContext = {}): CountryRulesResult {
+  const { feeStatus, defaultFee } = feeVerdicts(profile, ctx);
+  return {
+    country: 'DE',
+    effectiveYear: data.effectiveYear,
+    feeStatus,
+    defaultFee,
+    recognition: recognitionVerdict(profile),
+    routes: routes(profile, ctx),
+    visa: visaVerdict(profile),
+    languageFloor: languageFloorVerdict(),
+  };
+}
