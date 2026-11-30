@@ -238,6 +238,19 @@ describe('Italian routes, visa and language', () => {
     expect(result.visa.citation?.url).toContain('Circolare_2026-2027');
   });
 
+  it('drops the Italian language floor when Annex 2 exempts the diploma', () => {
+    const euroBac = evaluateItaly(
+      student({ nationalities: ['DE'], diploma: { kind: 'EUROPEAN_BAC', country: 'BE' } }),
+    );
+    expect(euroBac.languageFloor.value).toBeNull();
+    expect(euroBac.languageFloor.reason).toContain('exempt');
+
+    const italian = evaluateItaly(
+      student({ nationalities: ['IT'], diploma: { kind: 'NATIONAL', country: 'IT', name: 'Diploma di maturità' } }),
+    );
+    expect(italian.languageFloor.value).toBeNull();
+  });
+
   it('states the B2 Italian rule and its exemptions', () => {
     const result = evaluateItaly(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }));
     expect(result.languageFloor.value).toBe('B2 Italian');

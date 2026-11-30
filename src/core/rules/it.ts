@@ -394,11 +394,26 @@ function visaVerdict(
   };
 }
 
-function languageFloorVerdict(): RuleVerdict<string | null> {
+function languageFloorVerdict(profile: Profile): RuleVerdict<string | null> {
+  const diploma = profile.diploma;
+  const country = (diploma?.country ?? '').toUpperCase();
+  const exempt =
+    diploma?.kind === 'EUROPEAN_BAC' ||
+    (diploma?.kind === 'NATIONAL' && (country === 'IT' || country === 'SM'));
+
+  if (exempt) {
+    return {
+      value: null,
+      reason:
+        'You are exempt from the Italian language test: the European Baccalaureate from a European School or an accredited European School, and an Italian (or San Marino) secondary diploma, are on the exemption list of the MUR circolare 2026/27 (section 6 and its Annex 2). The institution may still check the language a course is taught in.',
+      citation: citation('language', 'section 6 and Annex 2: exemptions from the Italian language test'),
+    };
+  }
+
   return {
     value: 'B2 Italian',
     reason:
-      'Institutions test Italian at B2 before the visa request for every Laurea, Laurea magistrale and single-cycle course, and upload the result to your pre-enrolment (MUR circolare 2026/27, section 6); a foundation course requires B1. You are exempt with an Italian secondary diploma from an Italian school abroad, the qualifications in Annex 2 (European Schools, the listed British, French, Spanish, Swiss and German schools in Italy, San Marino, the International School of Trieste and the IB schools on the ministerial list), Argentine complementary certificates, the Italian language and culture diplomas of the Universities for Foreigners of Perugia and Siena, and CLIQ C1/C2 certificates. Courses taught in English or another language instead certify B2 in the language of instruction, as the consulate also checks.',
+      'Institutions test Italian at B2 before the visa request for every Laurea, Laurea magistrale and single-cycle course, and upload the result to your pre-enrolment (MUR circolare 2026/27, section 6); a foundation course requires B1. You are exempt with an Italian secondary diploma from an Italian school abroad, the qualifications in Annex 2 (European Schools, the listed British, French, Spanish, Swiss and German schools in Italy, the International School of Trieste and the IB schools on the ministerial list), San Marino diplomas, Argentine complementary certificates, the Italian language and culture diplomas of the Universities for Foreigners of Perugia and Siena, and CLIQ C1/C2 certificates. Courses taught in English or another language instead require adequate knowledge of the language of instruction.',
     citation: citation('language', 'section 6: Italian B2 at enrolment and its exemptions'),
   };
 }
@@ -418,6 +433,6 @@ export function evaluateItaly(
     recognition: recognitionVerdict(profile),
     routes: routes(profile, ctx),
     visa: visaVerdict(profile),
-    languageFloor: languageFloorVerdict(),
+    languageFloor: languageFloorVerdict(profile),
   };
 }

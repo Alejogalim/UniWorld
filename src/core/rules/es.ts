@@ -298,6 +298,15 @@ function recognitionVerdict(profile: Profile): RuleVerdict<RecognitionClass> {
     };
   }
 
+  if (diploma.kind === 'A_LEVELS') {
+    return {
+      value: 'direct',
+      reason:
+        'UK GCE/IGCE A-levels sit in the UNEDasiss group that accesses Spanish universities without homologación (the United Kingdom is in the reciprocity group): request the accreditation with the Calificación de Acceso once you hold the A-levels that give access to university at home. PCE exams raise the admission grade — at least two weighted subjects is the usual advice for the systems in this group; each university’s admission criteria still apply, and a few universities do not use UNEDasiss.',
+      citation: citation('recognition', 'UNEDasiss: the United Kingdom accesses through the accreditation'),
+    };
+  }
+
   if (diploma.kind === 'NATIONAL' && country === 'ES') {
     return {
       value: 'direct',

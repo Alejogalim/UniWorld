@@ -125,6 +125,15 @@ describe('Spanish recognition', () => {
     expect(result.recognition.reason).toContain('CO');
   });
 
+  it('accepts UK A-levels through the accreditation group', () => {
+    const result = evaluateSpain(
+      student({ nationalities: ['GB'], diploma: { kind: 'A_LEVELS', country: 'GB' } }),
+    );
+    expect(result.recognition.value).toBe('direct');
+    expect(result.recognition.reason).toContain('A-levels');
+    expect(result.recognition.reason).not.toContain('outside the UNEDasiss reciprocity group');
+  });
+
   it('accepts a Spanish Bachillerato through the PAU', () => {
     const result = evaluateSpain(
       student({ nationalities: ['ES'], diploma: { kind: 'NATIONAL', country: 'ES', name: 'Bachillerato' } }),
