@@ -1,0 +1,12 @@
+{
+  "label": "w3c-after-prod",
+  "capturedAt": "2026-11-30T22:01:22.306Z",
+  "environment": "1440x900 @1x, ANGLE/OpenGL on NVIDIA RTX 5070, headless Chromium",
+  "build": "49af6de+dirty",
+  "runs": [],
+  "failures": [
+    "light: CDP Input.dispatchMouseEvent timed out after 30000 ms",
+    "dark: ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+    "reduced motion: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"
+  ]
+}

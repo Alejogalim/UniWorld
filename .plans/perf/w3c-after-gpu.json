@@ -1,0 +1,40 @@
+{
+  "label": "A2",
+  "capturedAt": "2026-11-30T22:00:04.489Z",
+  "environment": "1440x900 @1x, ANGLE/OpenGL on NVIDIA RTX 5070, headless Chromium",
+  "build": "49af6de+dirty",
+  "runs": [],
+  "startupRuns": [
+    {
+      "theme": "light",
+      "startup": {
+        "appReadyMs": 240,
+        "fcpMs": null,
+        "domContentLoadedMs": 118,
+        "loadEventMs": 119,
+        "js": {
+          "requests": 27,
+          "encodedBytes": 274247,
+          "decodedBytes": 832578
+        },
+        "allEncodedBytes": 324076
+      },
+      "fcpMs": 260,
+      "finderFirstFrameMs": 402.5,
+      "finderFirstFrameWarmMs": 390.9,
+      "finderCanvasMs": null,
+      "globeChunk": {
+        "requestedAt": 136,
+        "arrivedAt": 236.39999999850988,
+        "clickAt": 243.2
+      },
+      "geoChunk": {
+        "requestedAt": 651.3000000007451,
+        "arrivedAt": 653.1000000014901
+      },
+      "screenshots": [
+        ".plans/perf/A2-gpu-light-startup.png"
+      ]
+    }
+  ]
+}

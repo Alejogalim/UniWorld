@@ -1,0 +1,40 @@
+{
+  "label": "beforeS-2",
+  "capturedAt": "2026-11-30T21:57:54.905Z",
+  "environment": "1440x900 @1x, ANGLE/OpenGL on NVIDIA RTX 5070, headless Chromium",
+  "build": "49af6de+dirty",
+  "runs": [],
+  "startupRuns": [
+    {
+      "theme": "light",
+      "startup": {
+        "appReadyMs": 264,
+        "fcpMs": null,
+        "domContentLoadedMs": 169,
+        "loadEventMs": 169,
+        "js": {
+          "requests": 1,
+          "encodedBytes": 331093,
+          "decodedBytes": 1123793
+        },
+        "allEncodedBytes": 389621
+      },
+      "fcpMs": 288,
+      "finderFirstFrameMs": 552.8,
+      "finderFirstFrameWarmMs": 383.5,
+      "finderCanvasMs": null,
+      "globeChunk": {
+        "requestedAt": 272.80000000074506,
+        "arrivedAt": 347.69999999925494,
+        "clickAt": 265.6
+      },
+      "geoChunk": null,
+      "screenshots": [
+        ".plans/perf/beforeS-2-gpu-light-startup.png"
+      ]
+    }
+  ],
+  "failures": [
+    "dark: Inspected target navigated or closed (-32000)"
+  ]
+}
