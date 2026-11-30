@@ -35,8 +35,42 @@ import type { TokenUsage } from '../src/core/ai/types';
 
 const COST_CAP_USD = 0.03;
 
+/**
+ * The app paces every request per host in Rust (`src-tauri/src/net.rs`); a Bun script bypasses
+ * that, so the same gaps live here. Without them this smoke would page Bachelorsportal five times
+ * in half a second and report timings the real app can never reach.
+ */
+const PACING_MS: Record<string, number> = {
+  'omnisearch.bachelorsportal.com': 1_000,
+  'www.bachelorsportal.com': 2_000,
+  'data.education.gouv.fr': 250,
+  'data.gov.au': 250,
+  'opintopolku.fi': 250,
+  'www2.daad.de': 250,
+  'search-api-v2-prod-hxhpghhdg3dqdhft.uksouth-01.azurewebsites.net': 250,
+};
+const lastStartByHost = new Map<string, number>();
+
+async function waitForHost(url: string): Promise<void> {
+  let host: string;
+  try {
+    host = new URL(url).host.toLowerCase();
+  } catch {
+    return;
+  }
+  const gap = PACING_MS[host] ?? 0;
+  const last = lastStartByHost.get(host);
+  if (gap > 0 && last !== undefined) {
+    const wait = last + gap - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  lastStartByHost.set(host, Date.now());
+}
+
 const liveFetch: FetchPort = {
   async http(url: string, init?: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal?: AbortSignal }): Promise<FetchResult> {
+    init?.signal?.throwIfAborted();
+    await waitForHost(url);
     const response = await fetch(url, {
       method: init?.method ?? 'GET',
       headers: init?.headers,

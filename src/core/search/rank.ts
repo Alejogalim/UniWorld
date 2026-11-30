@@ -88,6 +88,9 @@ export async function aiRank(
   if (rows.length === 0) return { rows, aiCalls: 0 };
 
   const top = sortRanked(rows).slice(0, RANK_TOP_ROWS);
+  // One explanation line per row plus the JSON scaffolding runs past RANK_MAX_TOKENS at 60 rows,
+  // and a cut reply loses every explanation (there is exactly one call, so no retry can fix it).
+  const replyBudget = Math.min(8000, RANK_MAX_TOKENS + top.length * 80);
   let aiCalls = 0;
   let items: Array<{ id: string; career: number; whyFits: string }> = [];
   try {
@@ -105,7 +108,7 @@ export async function aiRank(
           json: true,
           jsonSchema: jsonSchemaFor(programmeRankWireSchema, 'programme_rank') ?? undefined,
           temperature: 0.2,
-          maxTokens: RANK_MAX_TOKENS * 2 ** attempt,
+          maxTokens: replyBudget * 2 ** attempt,
           reasoning: 'off',
           signal: options.signal,
           onUsage: options.onUsage,

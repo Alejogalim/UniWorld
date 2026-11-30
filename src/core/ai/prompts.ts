@@ -363,7 +363,7 @@ export function programmeRankPrompt(
       {
         id: 'string from input',
         career: 0.8,
-        whyFits: 'one line in the student language',
+        whyFits: 'one line in the given language',
       },
     ],
   };
@@ -375,8 +375,8 @@ export function programmeRankPrompt(
         'Never add a fact, number, requirement, language, university or programme that is not in the input.',
         'You may reorder and explain the given rows; you must not invent rows, and an id you were not given is ignored.',
         `career is 0 to 1: how well the programme's own title and fields match the student's chosen careers and field of study.`,
-        `Write whyFits in ${language}: ONE line naming real profile facts (their language level, their tuition status) and real row data (the field, the language of instruction, the tuition figure). No numbers that are not in the row.`,
-        'If tuition for this student is unknown, say it is not published; never call it free.',
+        `Write whyFits in ${language}, the app's interface language, even when the student speaks another language first: ONE line naming real profile facts (their language level, their tuition status) and real row data (the field, the language of instruction, the tuition figure). No numbers that are not in the row.`,
+        'Tuition: when freeForStudent is true, state that this student pays no tuition; when it is null, state that the tuition is not published; when it is false, never say free.',
         JSON_ONLY,
         'Return one item for every provided id and no others. Return only JSON matching this shape:',
         JSON.stringify(shape),

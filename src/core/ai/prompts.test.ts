@@ -164,6 +164,7 @@ describe('finder prompts', () => {
     const [system] = programmeRankPrompt(en, [{ id: 'bachelorsportal:1', title: 'BSc Nursing' }], 'English');
     expect(system!.content).toContain('must not invent rows');
     expect(system!.content).toContain('ONE line');
-    expect(system!.content).toContain('never call it free');
+    expect(system!.content).toContain('never say free');
+    expect(system!.content).toContain("the app's interface language");
   });
 });
