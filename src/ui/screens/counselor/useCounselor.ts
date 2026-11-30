@@ -154,7 +154,7 @@ async function switchOptionFor(sessionId: number | null): Promise<Provider | und
       [sessionId],
     );
     const current = rows[0]?.provider;
-    if (current !== 'openrouter' && current !== 'opencode') return undefined;
+    if (current !== 'openrouter' && current !== 'opencode' && current !== 'commandcode') return undefined;
     const other = otherProvider(current);
     const key = await getSecret(other);
     return key?.trim() ? other : undefined;

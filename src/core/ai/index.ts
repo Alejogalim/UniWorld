@@ -185,8 +185,9 @@ export async function resolveJobChoice(
     return { provider: 'opencode', model, reasoning };
   }
   if (preferred === 'commandcode' && commandcode) {
-    const model = (await deps.settings?.getModel('commandcode'))?.trim() || COMMANDCODE_MODEL;
-    return { provider: 'commandcode', model, reasoning };
+    // No Settings field stores a CommandCode model: `getModel('commandcode')` reads the
+    // OpenRouter `model` key, which would send an OpenRouter slug to another gateway.
+    return { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning };
   }
 
   if (job === 'chat') {
