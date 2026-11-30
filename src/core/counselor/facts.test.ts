@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import {
   COUNSELOR_AREAS,
+  REQUIRED_AREAS,
   coverageComplete,
   emptyAreaFacts,
   mergeAreaFacts,
   missingAreas,
+  openAreas,
   parseFactsBlock,
   stripFacts,
   visibleCounselorReply,
@@ -46,13 +48,18 @@ describe('parseFactsBlock', () => {
 });
 
 describe('coverage', () => {
-  it('needs one concrete phrase in every area', () => {
+  it('blocks on the five required areas only', () => {
     const facts = emptyAreaFacts();
     facts.interests = ['games'];
     expect(coverageComplete(facts)).toBe(false);
-    expect(missingAreas(facts).length).toBe(COUNSELOR_AREAS.length - 1);
-    for (const area of COUNSELOR_AREAS) facts[area] = [`${area} fact`];
+    expect(missingAreas(facts)).toEqual(['strengths', 'values', 'workStyle', 'limits']);
+    expect(openAreas(facts)).toContain('timeline');
+
+    for (const area of REQUIRED_AREAS) facts[area] = [`${area} fact`];
     expect(coverageComplete(facts)).toBe(true);
+    // Timeline, family pressure and after school stay open without blocking.
+    expect(missingAreas(facts)).toEqual([]);
+    expect(openAreas(facts)).toEqual(['timeline', 'familyPressure', 'afterSchool']);
   });
 
   it('merges only the areas the model reported', () => {

@@ -5,8 +5,7 @@ import type { FinderEvent, Scope, SearchInput, UniResult } from '@/core/contract
 import { FINDER_NEEDS_OPENROUTER, MissingKeyError } from '@/core';
 import type { CareerIdea } from '@/core/contracts';
 import { factsFromProfile } from '@/core/counselor/facts';
-import { normalizeText } from '@/core/normalize';
-import { COUNTRY_CODES, countryName } from '@/ui/data/countries';
+import { countriesInLimits } from './careerLimits';
 import { useProfile } from '@/store/profile';
 
 export const MAX_SHOWN_RESULTS = 12;
@@ -96,25 +95,6 @@ export function resetFinderState(): void {
   controllerByRun.get(runId - 1)?.abort();
   controllerByRun.delete(runId - 1);
   useFinder.setState({ ...INITIAL });
-}
-
-/** Country codes named in the counselor's limits ("I need to stay in Spain"). Latin-script names only. */
-export function countriesInLimits(limits: readonly string[], uiLang: string): string[] {
-  if (limits.length === 0) return [];
-  const text = ` ${normalizeText(limits.join(' '))} `;
-  const hits: string[] = [];
-  for (const code of COUNTRY_CODES) {
-    for (const name of new Set([countryName(code, 'en'), countryName(code, uiLang)])) {
-      const normalized = normalizeText(name);
-      if (normalized.length < 4) continue;
-      if (text.includes(` ${normalized} `)) {
-        hits.push(code);
-        break;
-      }
-    }
-    if (hits.length >= 5) break;
-  }
-  return hits;
 }
 
 /** Keeps results sorted by fit (best first) and capped; a repeated rorId replaces the old row. */

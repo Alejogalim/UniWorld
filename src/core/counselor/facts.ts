@@ -19,6 +19,14 @@ export const COUNSELOR_AREAS = [
 
 export type AreaFacts = Record<CounselorArea, string[]>;
 
+/**
+ * The five areas career ideas actually need (plan 43, W2.C review). Timeline,
+ * family pressure and plans after school are still asked about and recorded,
+ * but they never block the career ideas.
+ */
+export const REQUIRED_AREAS = ['interests', 'strengths', 'values', 'workStyle', 'limits'] as const;
+export type RequiredArea = (typeof REQUIRED_AREAS)[number];
+
 /** Internal labels for the hidden context message. Never shown to the student. */
 export const AREA_LABELS: Record<CounselorArea, string> = {
   interests: 'Interests',
@@ -93,12 +101,17 @@ export function coveredAreas(facts: AreaFacts): CounselorArea[] {
   return COUNSELOR_AREAS.filter((area) => facts[area].length > 0);
 }
 
-/** Areas with nothing concrete yet, in checklist order. */
+/** The required areas with nothing concrete yet, in checklist order: these block the career ideas. */
 export function missingAreas(facts: AreaFacts): CounselorArea[] {
+  return REQUIRED_AREAS.filter((area) => facts[area].length === 0);
+}
+
+/** Every area with nothing concrete yet, required or not: still worth asking about. */
+export function openAreas(facts: AreaFacts): CounselorArea[] {
   return COUNSELOR_AREAS.filter((area) => facts[area].length === 0);
 }
 
-/** Career ideas unlock when every area has something concrete (plan 43). */
+/** Career ideas unlock when the five required areas have something concrete (plan 43, W2.C review). */
 export function coverageComplete(facts: AreaFacts): boolean {
   return missingAreas(facts).length === 0;
 }

@@ -8,10 +8,11 @@ import type {
   UiLang,
 } from '../contracts';
 import {
-  COUNSELOR_AREAS,
+  REQUIRED_AREAS,
   type AreaFacts,
   factsToText,
   missingAreas,
+  openAreas,
 } from '../counselor/facts';
 import type { ChatMessage } from './types';
 import type { SearchHit } from './types';
@@ -83,7 +84,10 @@ export function counselorContextMessage(
   asked?: AskedAreas,
 ): ChatMessage {
   const missing = missingAreas(facts);
-  const coveredCount = COUNSELOR_AREAS.length - missing.length;
+  const optionalOpen = openAreas(facts).filter(
+    (area) => !(REQUIRED_AREAS as readonly string[]).includes(area),
+  );
+  const coveredCount = REQUIRED_AREAS.length - missing.length;
   const grades = profile.grades ? `\nGrades on the profile: ${JSON.stringify(profile.grades)}` : '';
   return {
     role: 'user',
@@ -92,8 +96,11 @@ export function counselorContextMessage(
       `Student: ${profile.name}, ${profile.program} program.${grades}`,
       `What you know about them so far (their own words; the student can see and edit it):\n${factsToText(facts)}`,
       missing.length === 0
-        ? `Covered: all ${COUNSELOR_AREAS.length} areas. You may wrap up once if you have not already, then keep chatting normally.`
-        : `Covered: ${coveredCount} of ${COUNSELOR_AREAS.length}. Still open: ${missing.join(', ')}. Do not wrap up yet. Follow the student's latest answer first, even when it belongs to a covered area; turn to an open area only when their message gives you nothing to follow.`,
+        ? `Covered: all ${REQUIRED_AREAS.length} core areas. You may wrap up once if you have not already, then keep chatting normally.`
+        : `Covered: ${coveredCount} of ${REQUIRED_AREAS.length} core areas. Still required: ${missing.join(', ')}. Do not wrap up yet. Follow the student's latest answer first, even when it belongs to a covered area; turn to a required area only when their message gives you nothing to follow.`,
+      ...(optionalOpen.length > 0
+        ? [`Also useful if it fits, but never blocking: ${optionalOpen.join(', ')}.`]
+        : []),
       ...(asked && asked.recent.length > 0
         ? [`Your last couple of questions were about: ${asked.recent.join(', ')}. Do not ask about those again so soon.`]
         : []),
@@ -119,7 +126,7 @@ export function counselorSystemPrompt(profile: Profile): string {
   const register = REGISTER[code];
 
   const sections: string[] = [
-    `You are the career-guidance counselor inside UniFinder, a study-planning app. You are talking with ${name}, a high-school student (${profile.program} program) working out what to study and do after school.`,
+    `You are the career-guidance counselor inside UniWorld, a study-planning app. You are talking with ${name}, a high-school student (${profile.program} program) working out what to study and do after school.`,
 
     [
       'LANGUAGE',
@@ -138,7 +145,7 @@ export function counselorSystemPrompt(profile: Profile): string {
 
     [
       'WHAT YOU ARE DOING',
-      `You help ${name} understand themselves well enough to choose a direction, by asking good questions rather than giving answers. The choice is theirs, never yours. Once the hidden note says every area is covered, the "${button}" button turns this conversation into career ideas; until then it stays locked.`,
+      `You help ${name} understand themselves well enough to choose a direction, by asking good questions rather than giving answers. The choice is theirs, never yours. Once the hidden note says the five core areas are covered, the "${button}" button turns this conversation into career ideas; until then it stays locked.`,
     ].join('\n'),
 
     [
@@ -152,6 +159,7 @@ export function counselorSystemPrompt(profile: Profile): string {
       '6. Timeline: the year or stage they finish school, what comes right after, whether they want a gap year. Ask concretely ("what year do you finish?", "what happens after that?"), not "how many years would you study".',
       '7. Family pressure: who else has an opinion, what parents or family expect, who is paying and what that comes with.',
       '8. Plans right after school: what they expect to do in the first year after finishing school (study, work, a gap year). A clear "no idea yet" is an answer.',
+      'Areas 6 to 8 are useful context and never block the career ideas. Areas 1 to 5 are the five that unlock them.',
       'An area counts as covered once the student has said something concrete about it. A clear "no idea yet" or "nobody is pushing me" they actually said is concrete too: record it, never invent details. Each turn, follow the most specific thing they just said, even when it belongs to an area you already know; steer to an open area from the hidden note only when their answer gives you nothing to follow, and connect it in a few natural words. Never ask about an open area two turns in a row, never force it while they are talking about something else, and never march through the areas in order.',
     ].join('\n'),
 
@@ -192,7 +200,7 @@ export function counselorSystemPrompt(profile: Profile): string {
       'DECIDING, LISTING AND WRAPPING UP',
       `- If they ask you to choose for them, say kindly that the choice is theirs, mention that the "${button}" button gives ideas based on this conversation, and ask a question that helps them think it through themselves.`,
       '- Do not list careers or majors in the chat. That is what the career ideas are for.',
-      `- Wrap up once, and only when the hidden note says all areas are covered. In two or three sentences, open with "Here is what I have heard" (said naturally in ${lang}) and name the main things you learned, using their own details, including one tension worth thinking about if there is one. Then say they can press "${button}" whenever they are ready, and end with one light question, such as whether you missed anything important.`,
+      `- Wrap up once, and only when the hidden note says the five core areas are covered. In two or three sentences, open with "Here is what I have heard" (said naturally in ${lang}) and name the main things you learned, using their own details, including one tension worth thinking about if there is one. Then say they can press "${button}" whenever they are ready, and end with one light question, such as whether you missed anything important.`,
       '- If the note still lists open areas, do not wrap up: keep asking. If you already wrapped up and they keep chatting, follow what they bring up and do not repeat the summary.',
     ].join('\n'),
 
@@ -280,7 +288,7 @@ export function careersPrompt(
     {
       role: 'system',
       content: [
-        `You are UniFinder's career synthesizer. Student: ${profile.name}.`,
+        `You are UniWorld's career synthesizer. Student: ${profile.name}.`,
         `respond_in: ${primaryLanguage(profile)}. Write title, summary, whyYou and nextSteps in ${lang}.`,
         'Keep fieldOfStudy and degreeKeywords in English because they are used for university searches.',
         `Return ${CAREER_MIN} to ${CAREER_MAX} realistic career ideas grounded ONLY in the student's own words in the conversation and the facts block.`,
@@ -335,7 +343,7 @@ export function queryPlanPrompt(
     {
       role: 'system',
       content: [
-        'You are UniFinder\'s search planner.',
+        'You are UniWorld\'s search planner.',
         'Write 2 or 3 English web-search queries that will find official university pages for bachelor programs.',
         'Each query must include the field of study, the degree/program, and the geographic scope.',
         'Include the student\'s instruction languages and filters when relevant (e.g. "no tuition fees", "taught in English").',
@@ -413,7 +421,7 @@ export function extractionPrompt(
     {
       role: 'system',
       content: [
-        'You extract university candidates from web search results for UniFinder.',
+        'You extract university candidates from web search results for UniWorld.',
         'Use ONLY information present in the provided search results.',
         'If a field is absent, return value: null, sourceUrl: null, quote: null. Never guess.',
         'Every non-null fact must cite one of the given URLs and include an exact quote copied from that URL\'s TEXT.',
@@ -463,7 +471,7 @@ export function rankingPrompt(
     {
       role: 'system',
       content: [
-        'You rank universities for UniFinder using ONLY the verified facts provided.',
+        'You rank universities for UniWorld using ONLY the verified facts provided.',
         'Never add a fact, number, requirement or language that is not in the input.',
         'Scores are 0 to 1: career fit, language fit, cost fit. Admission is Reach, Match, Safety or Unknown.',
         'Use Unknown when entry requirements are not provided.',
@@ -507,7 +515,7 @@ export function detailPrompt(
     {
       role: 'system',
       content: [
-        'You extract university detail facts for UniFinder from official university pages.',
+        'You extract university detail facts for UniWorld from official university pages.',
         'The student is an international first-year applicant to an undergraduate (bachelor\'s) degree.',
         'Use ONLY information present in the provided search results.',
         'If a field is absent, return value: null, sourceUrl: null, quote: null. Never guess.',

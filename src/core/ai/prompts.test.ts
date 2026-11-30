@@ -56,6 +56,19 @@ describe('counselorSystemPrompt', () => {
     expect(counselorSystemPrompt(vi)).toContain('"Xem gợi ý nghề nghiệp của tôi"');
   });
 
+  it('names the app UniWorld and writes the facts in the reply language', () => {
+    expect(counselorSystemPrompt(en)).toContain('inside UniWorld');
+    expect(counselorSystemPrompt(en)).not.toContain('UniFinder');
+    expect(counselorSystemPrompt(es)).toContain('in Spanish');
+    expect(counselorSystemPrompt(vi)).toContain('in Vietnamese');
+  });
+
+  it('marks only the five core areas as blocking', () => {
+    const system = counselorSystemPrompt(en);
+    expect(system).toContain('Areas 6 to 8 are useful context and never block the career ideas');
+    expect(system).toContain('the five core areas are covered');
+  });
+
   it('has the eight-area checklist, the rules and the safety override', () => {
     const system = counselorSystemPrompt(en);
     expect(system).toContain('YOUR HIDDEN CHECKLIST');
@@ -98,12 +111,13 @@ describe('counselorContextMessage', () => {
     expect(context.role).toBe('user');
     expect(context.content).toContain('Interests: draws comics; builds robots');
     expect(context.content).toContain('Strengths and grades: (nothing yet)');
-    expect(context.content).toContain('Still open: strengths, workStyle, limits, timeline, familyPressure, afterSchool');
-    expect(context.content).toContain('Covered: 2 of 8');
+    expect(context.content).toContain('Still required: strengths, workStyle, limits');
+    expect(context.content).toContain('Covered: 2 of 5 core areas');
+    expect(context.content).toContain('never blocking: timeline, familyPressure, afterSchool');
     expect(context.content).toContain('Do not wrap up yet');
 
     const complete = counselorContextMessage(en, { ...emptyFacts, ...Object.fromEntries(Object.keys(emptyFacts).map((area) => [area, ['said something']])) } as AreaFacts);
-    expect(complete.content).toContain('Covered: all 8 areas');
+    expect(complete.content).toContain('Covered: all 5 core areas');
     expect(complete.content).toContain('You may wrap up once');
   });
 

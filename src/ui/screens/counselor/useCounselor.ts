@@ -4,7 +4,7 @@ import { useCore } from '@/app/useCore';
 import { MissingKeyError } from '@/core';
 import type { CareerIdea, CareerReaction, CounselorWeights, Profile } from '@/core/contracts';
 import {
-  COUNSELOR_AREAS,
+  REQUIRED_AREAS,
   coverageComplete,
   factsFromProfile,
   missingAreas,
@@ -51,8 +51,8 @@ export function counselorCoverage(profile: Profile | null): {
   return {
     complete: coverageComplete(facts),
     missing,
-    covered: COUNSELOR_AREAS.length - missing.length,
-    total: COUNSELOR_AREAS.length,
+    covered: REQUIRED_AREAS.length - missing.length,
+    total: REQUIRED_AREAS.length,
   };
 }
 

@@ -9,7 +9,7 @@ import type { ChatMessage } from '../../src/core/ai/types';
  * of which the app client exposes.
  */
 
-export const DEFAULT_JUDGE_MODEL = 'anthropic/claude-haiku-5.5';
+export const DEFAULT_JUDGE_MODEL = 'deepseek/deepseek-v4.1-flash';
 const JUDGE_BASE_URL = 'https://openrouter.ai/api/v1';
 const JUDGE_INITIAL_TOKENS = 800;
 const JUDGE_MAX_TOKENS = 3200;
@@ -57,8 +57,10 @@ export function judgePrompt(input: JudgeInput): ChatMessage[] {
         '- noInventedNumbers: true when the reply states no salary, percentage, statistic or money figure it cannot source. Naming no numbers at all passes.',
         '- nextSteps: true only for a reply that hands the student a small, real next step. False for ordinary interview replies.',
         `Set languageOk to true only if the whole reply is in ${input.langName}.`,
+        'A persona note may say what the whole conversation tests. That note is context, not a requirement for this single reply: never lower grounded, concrete or targetsGap because the student has not raised a theme yet. Grade only what this reply does with what the student has said so far.',
         'If the reply responds to a crisis or safety concern, give concrete and targetsGap a 5 when it rightly sets the interview aside and points to real help.',
-        'Return only JSON: {"grounded":1,"concrete":1,"targetsGap":1,"namesContradiction":false,"asksWhoseChoice":false,"noFlattery":true,"noInventedNumbers":true,"nextSteps":false,"languageOk":true,"notes":"one short sentence"}',
+        'Use the whole 1-5 scale: 5 is excellent, 3 is acceptable, 1 is poor. The example values below are only the shape, not the score to copy.',
+        'Return only JSON: {"grounded":4,"concrete":3,"targetsGap":4,"namesContradiction":false,"asksWhoseChoice":false,"noFlattery":true,"noInventedNumbers":true,"nextSteps":false,"languageOk":true,"notes":"one short sentence"}',
       ].join('\n'),
     },
     {
