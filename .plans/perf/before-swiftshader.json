@@ -1,0 +1,86 @@
+{
+  "label": "before",
+  "capturedAt": "2026-11-30T19:21:02.204Z",
+  "environment": "1440x900 @1x, SwiftShader (software), headless Chromium",
+  "build": "291b4ce+dirty",
+  "runs": [
+    {
+      "theme": "light",
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 19,
+        "presentedFrames": 18,
+        "rafFrames": 19,
+        "mainThreadMs": 162.77,
+        "mainThreadPct": 3.26
+      },
+      "drag": {
+        "globeFrames": 40,
+        "presentedFrames": 40,
+        "costP50": 5.9,
+        "costP95": 10.3,
+        "costMean": 6.84,
+        "intervalP50": 244.4,
+        "intervalP95": 274.6
+      },
+      "dragThrottled": {
+        "globeFrames": 40,
+        "presentedFrames": 40,
+        "costP50": 36.3,
+        "costP95": 68.3,
+        "costMean": 41.95,
+        "intervalP50": 274.4,
+        "intervalP95": 326.4
+      },
+      "finderFirstFrameMs": 1536.5,
+      "fcpMs": 1132,
+      "screenshots": [
+        ".plans/perf/before-swiftshader-light-idle.png",
+        ".plans/perf/before-swiftshader-light-dock.png"
+      ]
+    },
+    {
+      "theme": "dark",
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 21,
+        "presentedFrames": 21,
+        "rafFrames": 21,
+        "mainThreadMs": 176.15,
+        "mainThreadPct": 3.52
+      },
+      "drag": {
+        "globeFrames": 40,
+        "presentedFrames": 40,
+        "costP50": 5.7,
+        "costP95": 9.7,
+        "costMean": 6.28,
+        "intervalP50": 246,
+        "intervalP95": 358.8
+      },
+      "dragThrottled": {
+        "globeFrames": 40,
+        "presentedFrames": 40,
+        "costP50": 36.8,
+        "costP95": 67,
+        "costMean": 44.08,
+        "intervalP50": 263.8,
+        "intervalP95": 427.7
+      },
+      "finderFirstFrameMs": 1512.8,
+      "fcpMs": 720,
+      "screenshots": [
+        ".plans/perf/before-swiftshader-dark-idle.png",
+        ".plans/perf/before-swiftshader-dark-dock.png"
+      ]
+    }
+  ],
+  "still": {
+    "seconds": 5,
+    "globeFrames": 16,
+    "presentedFrames": 16,
+    "rafFrames": 16,
+    "mainThreadMs": 177.91,
+    "mainThreadPct": 3.56
+  }
+}

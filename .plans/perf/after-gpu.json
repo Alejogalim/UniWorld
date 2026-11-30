@@ -1,0 +1,86 @@
+{
+  "label": "after",
+  "capturedAt": "2026-11-30T19:32:08.926Z",
+  "environment": "1440x900 @1x, ANGLE/OpenGL on NVIDIA RTX 5070, headless Chromium",
+  "build": "291b4ce+dirty",
+  "runs": [
+    {
+      "theme": "light",
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 0,
+        "presentedFrames": 284,
+        "rafFrames": 284,
+        "mainThreadMs": 177.14,
+        "mainThreadPct": 3.54
+      },
+      "drag": {
+        "globeFrames": 79,
+        "presentedFrames": 81,
+        "costP50": 2.6,
+        "costP95": 3.8,
+        "costMean": 2.77,
+        "intervalP50": 16.6,
+        "intervalP95": 17.3
+      },
+      "dragThrottled": {
+        "globeFrames": 74,
+        "presentedFrames": 88,
+        "costP50": 12,
+        "costP95": 14.6,
+        "costMean": 12.46,
+        "intervalP50": 16.8,
+        "intervalP95": 20.9
+      },
+      "finderFirstFrameMs": 538.5,
+      "fcpMs": 788,
+      "screenshots": [
+        ".plans/perf/after-gpu-light-idle.png",
+        ".plans/perf/after-gpu-light-dock.png"
+      ]
+    },
+    {
+      "theme": "dark",
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 0,
+        "presentedFrames": 300,
+        "rafFrames": 300,
+        "mainThreadMs": 147.19,
+        "mainThreadPct": 2.94
+      },
+      "drag": {
+        "globeFrames": 81,
+        "presentedFrames": 76,
+        "costP50": 2.7,
+        "costP95": 4.3,
+        "costMean": 2.93,
+        "intervalP50": 16.5,
+        "intervalP95": 17.3
+      },
+      "dragThrottled": {
+        "globeFrames": 71,
+        "presentedFrames": 79,
+        "costP50": 11.9,
+        "costP95": 20.2,
+        "costMean": 12.84,
+        "intervalP50": 16.8,
+        "intervalP95": 28.4
+      },
+      "finderFirstFrameMs": 589.3,
+      "fcpMs": 628,
+      "screenshots": [
+        ".plans/perf/after-gpu-dark-idle.png",
+        ".plans/perf/after-gpu-dark-dock.png"
+      ]
+    }
+  ],
+  "still": {
+    "seconds": 5,
+    "globeFrames": 0,
+    "presentedFrames": 0,
+    "rafFrames": 300,
+    "mainThreadMs": 58.77,
+    "mainThreadPct": 1.18
+  }
+}
