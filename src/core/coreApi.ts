@@ -18,7 +18,8 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
   const deps: CoreDeps = {
     ...options.deps,
     searches:
-      options.deps.searches ?? (options.deps.sql ? new SqlSearchCache(options.deps.sql) : undefined),
+      options.deps.searches ??
+      (options.deps.sql ? new SqlSearchCache(options.deps.sql, options.deps.profile) : undefined),
     details:
       options.deps.details ?? (options.deps.sql ? new SqlDetailCache(options.deps.sql) : undefined),
     counselorStore:

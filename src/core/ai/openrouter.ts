@@ -41,7 +41,16 @@ interface Annotation {
   url_citation?: UrlCitation;
 }
 
-function citationsFrom(payload: unknown, fallbackText: string): SearchHit[] {
+/**
+ * Search hits from the provider's annotations.
+ *
+ * `url_citation.content` / `annotation.content` is the snippet the search engine
+ * (Exa) returned for that URL — real page text, so it stays quotable.
+ * `start_index`/`end_index` point into the *model's own reply*, so that text is
+ * deliberately NOT used: a hit built from it would let the model's prose
+ * validate itself. Hits without an engine snippet carry an empty `text`.
+ */
+function citationsFrom(payload: unknown): SearchHit[] {
   const { annotations } = extractContent(payload);
   const hits: SearchHit[] = [];
   for (const raw of annotations) {
@@ -49,22 +58,21 @@ function citationsFrom(payload: unknown, fallbackText: string): SearchHit[] {
     const citation = annotation.url_citation;
     const url = citation?.url ?? annotation.url;
     if (!url) continue;
-    const content =
-      citation?.content ??
-      annotation.content ??
-      (citation?.start_index !== undefined && citation?.end_index !== undefined
-        ? fallbackText.slice(citation.start_index, citation.end_index)
-        : '');
+    const content = citation?.content ?? annotation.content ?? '';
     hits.push({
       url,
       title: citation?.title ?? annotation.title ?? url,
-      text: content ?? '',
+      text: content,
     });
   }
   return hits;
 }
 
-/** Last-resort fallback when the provider returns links in markdown only. */
+/**
+ * Last-resort fallback when the provider returns links in the markdown body.
+ * Only the URL and link text are kept: the surrounding prose is the model's own
+ * reply, so these hits can be fetched for evidence but never quoted directly.
+ */
 function markdownLinks(text: string): SearchHit[] {
   const hits: SearchHit[] = [];
   const regex = /\[([^\]]{1,200})\]\((https?:\/\/[^\s)]+)\)/g;
@@ -72,7 +80,7 @@ function markdownLinks(text: string): SearchHit[] {
     const title = match[1] ?? '';
     const url = match[2];
     if (!url) continue;
-    hits.push({ url, title: title || url, text });
+    hits.push({ url, title: title || url, text: '' });
   }
   return hits;
 }
@@ -199,8 +207,7 @@ export class OpenRouterClient implements AiClient {
     if (!response.ok) throw new ProviderError(await readError(response), response.status);
 
     const payload: unknown = await response.json();
-    const content = extractContent(payload).content;
-    const hits = citationsFrom(payload, content);
+    const hits = citationsFrom(payload);
     if (hits.length > 0) return hits;
 
     return this.searchWithServerTool(messages, maxResults, options);
@@ -238,7 +245,7 @@ export class OpenRouterClient implements AiClient {
     }
     const toolPayload: unknown = await toolResponse.json();
     const toolContent = extractContent(toolPayload).content;
-    const toolHits = citationsFrom(toolPayload, toolContent);
+    const toolHits = citationsFrom(toolPayload);
     return toolHits.length > 0 ? toolHits : markdownLinks(toolContent);
   }
 

@@ -9,8 +9,12 @@ interface PageRow {
 }
 
 /**
- * SQL-backed raw page cache (table `page_cache`, migration 004). The TTL is
- * enforced by the fetcher, so stale rows are simply ignored and reused.
+ * SQL-backed raw page cache (table `page_cache`, migrations 004 + 005). The TTL
+ * is enforced by the fetcher, so stale rows are simply ignored and reused.
+ *
+ * Both `text` and `html` are written: the fetcher serves a cached page only when
+ * it has HTML (link discovery needs the anchors), so dropping `html` turned the
+ * cache into a guaranteed miss on every repeat visit.
  */
 export class SqlPageCache implements PageCache {
   constructor(private readonly sql: SqlClient) {}
@@ -33,10 +37,8 @@ export class SqlPageCache implements PageCache {
 
   async put(url: string, page: CachedPage): Promise<void> {
     await this.sql.execute(
-      // The `html` column stays for schema stability but is no longer written
-      // (defaults to NULL): link discovery always refetches when html is null.
-      'INSERT OR REPLACE INTO page_cache (url, title, text, fetched_at) VALUES (?, ?, ?, ?)',
-      [url, page.title, page.text, page.fetchedAt],
+      'INSERT OR REPLACE INTO page_cache (url, title, text, html, fetched_at) VALUES (?, ?, ?, ?, ?)',
+      [url, page.title, page.text, page.html ?? null, page.fetchedAt],
     );
   }
 }

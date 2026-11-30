@@ -24,7 +24,7 @@ import {
   type FactKind,
 } from '../grounding/citationValidator';
 import type { RorStore } from '../grounding/rorStore';
-import { normalizeUrl } from '../normalize';
+import { hostOf, normalizeUrl } from '../normalize';
 import type { CoreDeps, Logger } from '../ports';
 import { uniDetailAiSchema, type UniDetailAi } from '../schemas';
 import {
@@ -155,6 +155,35 @@ async function searchAll(
 
 export interface DetailOptions {
   refresh?: boolean;
+  /** Aborted when the student leaves the page: stops searches, fetches and AI calls. */
+  signal?: AbortSignal;
+}
+
+/** The error an aborted caller should see (its own reason when it has one). */
+function abortError(signal: AbortSignal): unknown {
+  return signal.reason ?? new Error('Aborted');
+}
+
+/**
+ * Bare hostnames for `allowedDomains` and the official-source check: ROR records
+ * mix bare domains ("tum.de") with full URLs ("https://www.tum.de/"), and the
+ * search API only understands hostnames.
+ */
+export function officialDomains(record: {
+  domains?: string[] | null;
+  website?: string | null;
+}): string[] {
+  const hosts = new Set<string>();
+  for (const value of [...(record.domains ?? []), record.website ?? null]) {
+    if (!value) continue;
+    const trimmed = value.trim().toLowerCase();
+    if (!trimmed) continue;
+    const host = hostOf(trimmed.includes('://') ? trimmed : `https://${trimmed}`);
+    if (!host) continue;
+    // A `www.` entry is the same site as its bare host: keep one, the bare one.
+    hosts.add(host.replace(/^www\./, ''));
+  }
+  return [...hosts];
 }
 
 /**
@@ -182,6 +211,8 @@ export async function loadDetail(
   program: string,
   options: DetailOptions = {},
 ): Promise<UniDetail> {
+  const signal = options.signal;
+  if (signal?.aborted) throw abortError(signal);
   const now = deps.now?.() ?? new Date();
   const checkedAt = now.toISOString();
   const record = ror.byRorId(rorId);
@@ -213,8 +244,10 @@ export async function loadDetail(
     }
   }
 
+  if (signal?.aborted) throw abortError(signal);
   const provider = await detailProvider(deps);
-  const client = await createAiClient(provider, deps);
+  if (signal?.aborted) throw abortError(signal);
+  const client = await createAiClient(provider, deps, { signal });
   // Budget: every provider call (search or chat) counts against DETAIL_MAX_AI_CALLS.
   let aiCalls = 0;
   const budgeted: AiClient = {
@@ -232,27 +265,24 @@ export async function loadDetail(
 
   let hits: SearchHit[] = [];
   if (provider === 'openrouter') {
-    const allowedDomains = [
-      ...new Set([
-        ...record.domains,
-        ...(record.website ? [record.website] : []),
-      ]),
-    ];
+    // Bare hostnames only: the record mixes domains with a full website URL.
+    const allowedDomains = officialDomains(record);
     const queries = detailQueries(record.name, program);
     hits = await searchAll(
       budgeted,
       queries,
-      { allowedDomains, maxResults: DETAIL_SEARCH_MAX_RESULTS },
+      { allowedDomains, maxResults: DETAIL_SEARCH_MAX_RESULTS, signal },
       deps.logger,
     );
     if (hits.length === 0 && aiCalls < DETAIL_MAX_AI_CALLS) {
       hits = await searchAll(
         budgeted,
         queries,
-        { maxResults: DETAIL_SEARCH_MAX_RESULTS },
+        { maxResults: DETAIL_SEARCH_MAX_RESULTS, signal },
         deps.logger,
       );
     }
+    if (signal?.aborted) throw abortError(signal);
     hits = await enrichHitsWithPages(deps.http, record, hits, {
       maxCharsPerHit: DETAIL_MAX_CHARS_PER_HIT,
       maxPages: DETAIL_ENRICH_PAGES,
@@ -260,6 +290,7 @@ export async function loadDetail(
       pageCache: deps.pages,
       timeoutMs: PAGE_FETCH_TIMEOUT_MS,
       deadline: Date.now() + DETAIL_ENRICH_TIMEOUT_MS,
+      signal,
       logger: deps.logger,
     });
   } else {
@@ -271,6 +302,7 @@ export async function loadDetail(
       timeoutMs: PAGE_FETCH_TIMEOUT_MS,
       deadline: Date.now() + 60_000,
       keywords,
+      signal,
     });
     hits = pages.map((hit) => ({
       ...hit,
@@ -278,6 +310,7 @@ export async function loadDetail(
     }));
   }
 
+  if (signal?.aborted) throw abortError(signal);
   if (hits.length === 0) {
     deps.logger?.warn?.(`No detail sources for ${record.name}`);
     return emptyDetail(record.ror_id, program, checkedAt);
@@ -302,6 +335,7 @@ export async function loadDetail(
           json: true,
           temperature: 0.1,
           maxTokens: nextTokenBudget(DETAIL_MAX_TOKENS, attempt),
+          signal,
         }),
       logger: deps.logger,
     });
@@ -316,7 +350,7 @@ export async function loadDetail(
   }
 
   const index = CitationIndex.fromHits(hits);
-  const domains = [...record.domains, ...(record.website ? [record.website] : [])];
+  const domains = officialDomains(record);
   const optionsFor = (kind: FactKind, extra: { minTokenSupport?: number } = {}) => ({
     kind,
     officialDomains: domains,
@@ -360,6 +394,9 @@ export async function loadDetail(
       `Detail for ${record.name} found ${foundFactCount(detail)} fact(s); cached for a day only.`,
     );
   }
+  // A load cancelled while the model was replying is not worth caching: the
+  // student left, and a half-finished run must not become the next 30-day answer.
+  if (signal?.aborted) throw abortError(signal);
   if (deps.details) await deps.details.put(detail);
   return detail;
 }
