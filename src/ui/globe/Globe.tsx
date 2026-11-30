@@ -34,6 +34,8 @@ const PIXEL_RATIO_CAP = 1.5;
 const IDLE_MS = 500;
 /** One slow arrival turn (DESIGN: the globe rotates at 0.35 deg/s), then the scene rests. */
 const SPIN_MS = 1800;
+/** three-globe's build-in: the scene scales 0 → 1 over 600 ms after the globe layer is ready. */
+const BUILD_IN_MS = 700;
 
 interface Palette {
   ocean: string;
@@ -288,16 +290,46 @@ export default function GlobeView({
     // --- On-demand rendering -------------------------------------------------------
     // globe.gl runs its own rAF loop that renders every frame. It is stopped whenever nothing is
     // moving, and `wake` restarts it for as long as the interaction needs.
+    //
+    // A pause freezes whatever the last frame drew, and two things outlive a wall-clock window on a
+    // software renderer: one frame can take longer than the window, and three-globe builds the scene in
+    // with a 600 ms scale tween (a pause inside it leaves the sphere small or invisible until the next
+    // interaction). So the loop sleeps only once the build-in is behind it and a frame has drawn past the
+    // window. `lastFrameAt` is the timestamp of the last frame the compositor ran while awake.
     let idleTimer = 0;
     let spinTimer = 0;
+    let frameWatch = 0;
+    let lastFrameAt = 0;
+    /** First frame after the scene exists, plus the build-in: no pause before a frame has drawn past it. */
+    let builtInAt = 0;
+    const watchFrame = () => {
+      lastFrameAt = performance.now();
+      if (!builtInAt) builtInAt = lastFrameAt + BUILD_IN_MS;
+      frameWatch = requestAnimationFrame(watchFrame);
+    };
+    const pause = () => {
+      if (frameWatch) cancelAnimationFrame(frameWatch);
+      frameWatch = 0;
+      globe.pauseAnimation();
+    };
     const wake = (ms = IDLE_MS) => {
       if (document.hidden) return;
       globe.resumeAnimation();
+      if (!frameWatch) frameWatch = requestAnimationFrame(watchFrame);
       window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(() => {
+      const deadline = Math.max(performance.now() + ms, builtInAt);
+      let attempts = 0;
+      const check = () => {
+        // 50 retries bound the wait at ~5 s: a lost context or a stalled renderer must not keep a timer alive.
+        if ((performance.now() < deadline || lastFrameAt < deadline) && attempts < 50) {
+          attempts += 1;
+          idleTimer = window.setTimeout(check, 100);
+          return;
+        }
         idleTimer = 0;
-        globe.pauseAnimation();
-      }, ms);
+        pause();
+      };
+      idleTimer = window.setTimeout(check, Math.max(0, deadline - performance.now()));
     };
     const stopSpin = () => {
       window.clearTimeout(spinTimer);
@@ -320,7 +352,7 @@ export default function GlobeView({
       if (document.hidden) {
         window.clearTimeout(idleTimer);
         idleTimer = 0;
-        globe.pauseAnimation();
+        pause();
       } else {
         wake(IDLE_MS);
       }
@@ -416,6 +448,8 @@ export default function GlobeView({
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearTimeout(idleTimer);
       window.clearTimeout(spinTimer);
+      if (frameWatch) cancelAnimationFrame(frameWatch);
+      frameWatch = 0;
       cancelAnimationFrame(s.frame);
       s.frame = 0;
       s.appliedKey = '';

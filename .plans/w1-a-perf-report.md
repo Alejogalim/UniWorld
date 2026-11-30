@@ -74,3 +74,69 @@ The software path is the reason for the change: the globe used to repaint the wh
 - **DESIGN.md is now out of date** where it describes the dock: "an 18px backdrop blur with 1.4 saturation" (§ Surfaces / Atlas). The planner owns that file; the description should become the static frosted surface.
 - Headless Chromium cannot exercise globe hover/selection through `Input.dispatchMouseEvent` — the same is true before and after this change (verified against the stashed old code), so hover and selection were not covered by the harness; they are covered only by the real app.
 - The harness keeps frames flowing with `Page.startScreencast`; without it headless stops issuing frames after ~4 s. Numbers are comparable only within this harness, not to a real display.
+
+## Checker pass (W1.A, 2026-11-30)
+
+Read the diff against the task spec, opened both screenshot pairs, and re-ran the harness once
+(`VITE_STUB=1 bun run dev` + `bun scripts/perf/measure.ts --label check`, GPU, both themes).
+Raw numbers: `check-gpu.json`; screenshots: `check-gpu-*-idle.png`, `check-gpu-*-dock.png`.
+Build checked at `11f5291` + the fix below.
+
+### Defect found and fixed: the loop could sleep inside three-globe's build-in
+
+`wake` paused on a wall-clock timer. A pause freezes whatever the last frame drew, and three-globe
+builds the scene in with a scale tween (1e-6 → 1 over 600 ms, started at construction) plus a 1200 ms
+intro rotation. When a frame takes longer than the quiet window, the timer expires before the next frame
+is drawn and the loop sleeps mid-build-in: the sphere is left small, or invisible, until the student
+touches the globe.
+
+Evidence:
+
+- `.plans/perf/after-gpu-light-idle.png` / `after-gpu-dark-idle.png` (captured by this branch before the
+  fix): sphere silhouette 575 / 577 px where the settled size is 771 px, i.e. frozen at ~0.75 scale.
+- A throttled repro (20× CPU, `Emulation.setCPUThrottlingRate`): 8 s after opening Atlas the canvas is
+  empty (no sphere at all); the first pointer move draws it at the full 771 px. `check-gpu-light-idle.png`
+  from the pre-fix harness run shows the same class of failure at 240 px.
+- Reduced motion was the worst case: `startSpin` returns early, so the only wake at mount was the
+  ResizeObserver's 400 ms, which ends inside the 600 ms build-in.
+
+Fix (`src/ui/globe/Globe.tsx`): the pause is no longer a bare timer. A one-frame watcher records
+`lastFrameAt`; `wake` computes `deadline = max(now + ms, firstFrame + BUILD_IN_MS)` and the loop sleeps
+only when a frame has been **drawn** past that deadline (50 × 100 ms retries bound the wait at ~5 s, so a
+lost context cannot keep a timer alive). The watcher is cancelled on pause and on unmount. Net effect:
+every wake is guaranteed at least one painted frame, and no wake can freeze the build-in.
+
+### Post-fix numbers (same harness, both themes, loaded machine)
+
+| Metric | report (builder) | checker run |
+|---|---|---|
+| Idle 5 s, globe frames (light / dark) | 0 / 0 | **0 / 0** |
+| Idle 5 s, main thread (light / dark) | 3.5% / 2.9% | **3.0% / 2.8%** |
+| Reduced motion, globe frames / main thread | 0 / 1.2% | **0 / 1.1%** |
+| Drag cost p50 / p95, light | 2.6 / 3.8 ms | **2.5 / 4.4 ms** |
+| Drag cost p50 / p95, dark | 2.7 / 4.3 ms | **2.9 / 5.4 ms** |
+| Drag 4× p50 / p95, light | 12.0 / 14.6 ms | **11.5 / 14.2 ms** |
+| Drag 4× p50 / p95, dark | 11.9 / 20.2 ms | **12.0 / 14.8 ms** |
+| Finder first frame | 539 / 589 ms | **563 / 596 ms** |
+| Idle sphere silhouette (light / dark) | 575 / 577 px (frozen) | **771 / 823 px** (matches `before-gpu`: 770 / 819) |
+
+Visual parity after the fix: sphere size, atmosphere rim, hairlines and the frosted dock read the same as
+`before-gpu-*`; the dock copy is more legible than the blurred build. Edges: AA off leaves the land/ocean
+step visible at 1× as a low-contrast grey edge, not as jaggies; the silhouette is carried by the rim.
+
+### Corrections to this report
+
+- P3 says "No `backdrop-filter` is left in `src/`". Not true: `src/ui/screens/myUnis/TrackedUniEditor.tsx:149`
+  still has `backdrop-blur` on the detail page's sticky header. It is not over the canvas, so it is cheap,
+  but the claim needed the qualifier "over the globe".
+- `DESIGN.md` has a second stale line besides the dock's blur: § The Globe still says "Idle rotation at
+  0.35 degrees per second", and the Don'ts still allow the globe's idle rotation. Both now describe the
+  1.8 s arrival turn instead; the planner owns that edit.
+
+### Open problem found while reading (not a regression, needs a real-app hover check)
+
+Side walls exist only on raised/highlighted countries, so every hover change flips `includeSides` for two
+countries and makes three-globe regenerate both `ConicPolygonGeometry`s (`objMatch` compares
+`includeSides`), where the old build only recoloured materials. The harness cannot hover (headless does not
+route `Input.dispatchMouseEvent` hover into globe.gl), so this path is unmeasured; at curvature 4 the caps
+are a sixth of the old triangles, but a hover sweep on the real app is still worth doing.
