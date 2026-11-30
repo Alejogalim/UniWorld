@@ -1,10 +1,12 @@
 import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
-import type { UniDetail, UniResult } from '../core/contracts';
+import type { Profile, SearchInput, UniDetail, UniResult } from '../core/contracts';
 import { BunSqlClient } from '../core/adapters/bunSql';
+import { fetchUniversityPages } from '../core/finder/webFetch';
+import { FIXTURE_RECORDS } from '../core/grounding/fixtures';
 import { SqlCounselorStore } from './counselor';
 import { SqlDetailCache } from './detailCache';
-import { SqlSearchCache } from './search';
+import { SqlSearchCache, profileKey } from './search';
 import { SqlPageCache } from './pageCache';
 import { pruneCaches } from './prune';
 
@@ -65,7 +67,7 @@ function client(): BunSqlClient {
   return new BunSqlClient(db);
 }
 
-const input = {
+const input: SearchInput = {
   careers: ['Computer Science', 'Data Science'],
   scope: { kind: 'countries' as const, codes: ['ES'] },
   filters: {
@@ -192,6 +194,49 @@ describe('SqlSearchCache', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]!.created_at).toBe('second');
     expect(rows[0]!.rejected_count).toBe(1);
+  });
+});
+
+describe('SqlSearchCache profile key (F7)', () => {
+  const ana: Profile = {
+    name: 'Ana',
+    primaryLang: 'en',
+    uiLang: 'en',
+    languages: [
+      { lang: 'en', level: 'C1' },
+      { lang: 'de', level: 'B1' },
+    ],
+    program: 'IB',
+    grades: { ib: { predictedTotal: 36 } },
+    citizenship: 'ES',
+    residence: 'ES',
+  };
+  const ben: Profile = { ...ana, name: 'Ben', grades: { ib: { predictedTotal: 30 } } };
+
+  it('does not serve results written for another profile', async () => {
+    const sql = client();
+    let current: Profile | null = ana;
+    const cache = new SqlSearchCache(sql, { get: async () => current });
+    await cache.put(input, { results: [result], rejectedCount: 0, createdAt: 'x' });
+    expect((await cache.get(input))?.results[0]?.name).toBe('University of Barcelona');
+
+    current = ben;
+    expect(await cache.get(input)).toBeNull();
+
+    // Same fields in a different order are the same profile.
+    current = { ...ana, languages: [...ana.languages].reverse() };
+    expect((await cache.get(input))?.results[0]?.name).toBe('University of Barcelona');
+  });
+
+  it('hashes only the fields the finder ranks with, canonically', () => {
+    expect(profileKey(ana)).toBe(profileKey({ ...ana }));
+    expect(profileKey(null)).toBe('none');
+    expect(profileKey(ana)).not.toBe(profileKey(ben));
+    expect(profileKey({ ...ana, primaryLang: 'de' })).not.toBe(profileKey(ana));
+    expect(profileKey({ ...ana, citizenship: 'DE' })).not.toBe(profileKey(ana));
+    expect(profileKey({ ...ana, residence: 'DE' })).not.toBe(profileKey(ana));
+    expect(profileKey({ ...ana, program: 'AP' })).not.toBe(profileKey(ana));
+    expect(profileKey({ ...ana, grades: { ib: { predictedTotal: 40 } } })).not.toBe(profileKey(ana));
   });
 });
 
@@ -323,7 +368,7 @@ describe('pruneCaches', () => {
 });
 
 describe('SqlPageCache', () => {
-  it('stores and reads text, title and fetchedAt; html is never written', async () => {
+  it('stores and reads text, title, html and fetchedAt', async () => {
     const sql = client();
     const cache = new SqlPageCache(sql);
     await cache.put('https://www.ub.edu/', {
@@ -337,8 +382,45 @@ describe('SqlPageCache', () => {
     expect(found?.text).toBe('Hello world');
     expect(found?.title).toBe('UB');
     expect(found?.fetchedAt).toBe('2026-11-25T00:00:00.000Z');
-    expect(found?.html).toBeUndefined();
+    // The fetcher only serves a cached page when it has the HTML (anchors): a
+    // NULL html column made every repeat visit a guaranteed network call (F1).
+    expect(found?.html).toBe('<html>Hello world</html>');
     const rows = await sql.query<{ html: string | null }>('SELECT html FROM page_cache');
-    expect(rows[0]!.html).toBeNull();
+    expect(rows[0]!.html).toBe('<html>Hello world</html>');
+  });
+
+  it('serves a cached page to the next fetch: no second network call (F1)', async () => {
+    const sql = client();
+    const cache = new SqlPageCache(sql);
+    const record = FIXTURE_RECORDS[0]!; // University of Barcelona
+    const calls: string[] = [];
+    const home = `<html><head><title>UB</title></head><body>
+<p>The University of Barcelona is a public university located in Barcelona, Spain.</p>
+<a href="/admissions">Admissions</a>
+</body></html>`;
+    const http = {
+      async fetch(url: string) {
+        calls.push(url);
+        const body = url === 'https://www.ub.edu/' ? home : '';
+        return {
+          ok: body !== '',
+          status: body ? 200 : 404,
+          text: async () => body,
+          json: async () => ({}),
+        };
+      },
+    };
+    // One page is enough to prove the cache serves: the homepage visit itself.
+    const first = await fetchUniversityPages(http, record, 'Law', undefined, 1, { pageCache: cache });
+    expect(first.map((hit) => hit.url)).toEqual(['https://www.ub.edu/']);
+    const networkCalls = calls.length;
+    expect(networkCalls).toBeGreaterThan(0);
+
+    const second = await fetchUniversityPages(http, record, 'Law', undefined, 1, { pageCache: cache });
+    // The same URL is served from the page cache: no second GET for it. (Probe
+    // seeds like welcome.<domain> are 404s and are not cached, so they may retry.)
+    const refetched = calls.slice(networkCalls).filter((url) => url === 'https://www.ub.edu/');
+    expect(refetched).toEqual([]);
+    expect(second.map((hit) => hit.url)).toEqual(first.map((hit) => hit.url));
   });
 });

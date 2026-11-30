@@ -144,6 +144,7 @@ export function UniDetailView({
   const [detail, setDetail] = useState<UniDetailData | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const requestRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<unknown>(null);
@@ -153,18 +154,24 @@ export function UniDetailView({
 
   const load = (refresh: boolean) => {
     if (!program) return;
+    // A new load (refresh, or another university) cancels the one in flight: its
+    // searches, page fetches and AI calls stop and it never writes the cache.
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     const id = ++requestRef.current;
     setStatus('loading');
     setLoadError(null);
     core.finder
-      .detail(rorId, program, refresh ? { refresh: true } : undefined)
+      .detail(rorId, program, { refresh: refresh || undefined, signal: controller.signal })
       .then((d) => {
         if (id !== requestRef.current) return;
         setDetail(d);
         setStatus('ready');
       })
       .catch((err: unknown) => {
-        if (id !== requestRef.current) return;
+        // Leaving the page or switching university is not a failure to show.
+        if (id !== requestRef.current || controller.signal.aborted) return;
         setLoadError(err);
         setStatus('error');
       });
@@ -173,6 +180,8 @@ export function UniDetailView({
   useEffect(() => {
     setDetail(null);
     load(false);
+    // Unmount (back, another screen) stops the load; so does a rorId/program change.
+    return () => abortRef.current?.abort();
     // Reload only when the university or program changes; Refresh is explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rorId, program]);

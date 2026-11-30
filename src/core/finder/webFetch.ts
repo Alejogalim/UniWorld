@@ -21,6 +21,13 @@ export interface FetchPagesOptions {
   deadline?: number;
   /** Hosts the final URL may redirect to (official domains only). */
   allowedHosts?: Set<string>;
+  /** Aborted when the student leaves the detail page; stops all further fetches. */
+  signal?: AbortSignal;
+}
+
+/** The error an aborted caller should see (its own reason when it has one). */
+function abortError(signal: AbortSignal): unknown {
+  return signal.reason ?? new Error('Aborted');
 }
 
 function pageIsFresh(page: CachedPage, now = Date.now()): boolean {
@@ -291,6 +298,7 @@ async function fetchPage(
   logger?: Logger,
   options: FetchPagesOptions = {},
 ): Promise<{ url: string; html: string; text: string; title: string | null } | null> {
+  if (options.signal?.aborted) throw abortError(options.signal);
   if (options.deadline && Date.now() >= options.deadline) return null;
   const cache = options.pageCache;
   const cacheKey = normalizeUrl(url);
@@ -313,11 +321,17 @@ async function fetchPage(
     }
   }
 
+  // The student may have left while the cache was being read.
+  if (options.signal?.aborted) throw abortError(options.signal);
+
   const controller = new AbortController();
   const timeoutMs = options.deadline
     ? Math.max(250, Math.min(options.timeoutMs ?? PAGE_FETCH_TIMEOUT_MS, options.deadline - Date.now()))
     : (options.timeoutMs ?? PAGE_FETCH_TIMEOUT_MS);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const external = options.signal;
+  const abortFromCaller = () => controller.abort();
+  if (external) external.addEventListener('abort', abortFromCaller, { once: true });
   try {
     const response = await http.fetch(url, {
       method: 'GET',
@@ -333,6 +347,8 @@ async function fetchPage(
       return null;
     }
     const html = await response.text();
+    // A losing race: the caller aborted while the body was streaming in.
+    if (external?.aborted) throw abortError(external);
     const finalUrl = response.url ?? url;
     if (options.allowedHosts && !isAllowedUrl(finalUrl, options.allowedHosts)) {
       logger?.debug?.(`Fetch ${url} redirected off the official domains: ${finalUrl}`);
@@ -364,12 +380,15 @@ async function fetchPage(
     }
     return page;
   } catch (error) {
+    // An abort is not a failed page: the caller must see it to stop and skip the cache.
+    if (external?.aborted) throw abortError(external);
     logger?.debug?.(
       `Fetch ${url} failed: ${error instanceof Error ? error.message : String(error)}`,
     );
     return null;
   } finally {
     clearTimeout(timer);
+    external?.removeEventListener('abort', abortFromCaller);
   }
 }
 
@@ -700,6 +719,8 @@ export interface EnrichHitsOptions {
   pageCache?: PageCache;
   timeoutMs?: number;
   deadline?: number;
+  /** Aborted when the student leaves the detail page; stops all further fetches. */
+  signal?: AbortSignal;
   logger?: Logger;
 }
 
@@ -727,10 +748,15 @@ export async function enrichHitsWithPages(
     timeoutMs: options.timeoutMs,
     deadline: options.deadline,
     allowedHosts: allowed,
+    signal: options.signal,
   };
   const pages = await Promise.all(
     targets.map(({ hit }) =>
-      fetchPage(http, hit.url, options.logger, pageOptions).catch(() => null),
+      fetchPage(http, hit.url, options.logger, pageOptions).catch((error: unknown) => {
+        // Never swallow the caller's abort: it must reach loadDetail.
+        if (options.signal?.aborted) throw error;
+        return null;
+      }),
     ),
   );
   const out = hits.map((hit) => ({ ...hit }));
