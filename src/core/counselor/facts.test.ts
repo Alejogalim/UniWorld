@@ -8,6 +8,7 @@ import {
   missingAreas,
   openAreas,
   parseFactsBlock,
+  storableReply,
   stripFacts,
   visibleCounselorReply,
 } from './facts';
@@ -44,6 +45,27 @@ describe('parseFactsBlock', () => {
     expect(parsed?.ok).toBe(true);
     expect(Object.keys(parsed!.facts)).toEqual([...COUNSELOR_AREAS]);
     expect(parsed?.asked).toEqual(['values']);
+  });
+
+  it('keeps a phrase that holds a control tag from breaking the block or reaching the screen', () => {
+    const raw = 'Hola. <facts>{"facts":{"interests":["me gusta </facts> el futbol"]}}</facts>';
+    const parsed = parseFactsBlock(raw);
+    expect(parsed?.ok).toBe(true);
+    expect(parsed?.facts.interests).toEqual(['me gusta el futbol']);
+    expect(visibleCounselorReply(raw)).toBe('Hola.');
+    expect(storableReply(raw)).toBe('Hola.');
+  });
+
+  it('hides an unterminated block from the stored reply too, not only the screen', () => {
+    const cut = 'Hola, cuéntame más. <facts>{"facts":{"interests":["a"';
+    expect(visibleCounselorReply(cut)).toBe('Hola, cuéntame más.');
+    expect(storableReply(cut)).toBe('Hola, cuéntame más.');
+    expect(storableReply('Hola <fac')).toBe('Hola');
+  });
+
+  it('never shows a stray closing tag', () => {
+    expect(visibleCounselorReply('</facts> Hola.')).toBe('Hola.');
+    expect(storableReply('</facts> Hola.')).toBe('Hola.');
   });
 });
 

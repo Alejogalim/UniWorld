@@ -124,7 +124,7 @@ export type CounselorArea =
 /** What the counselor learned, stored on the profile so it survives new conversations. */
 export interface CounselorFacts {
   facts: Record<CounselorArea, string[]>;
-  /** Areas with something concrete; career ideas unlock when every area is covered. */
+  /** Areas with something concrete; career ideas unlock once the five core areas are covered. */
   covered: CounselorArea[];
   updatedAt: string; // ISO date-time
 }
@@ -456,8 +456,9 @@ export interface CoreApi {
   counselor: {
     start(): Promise<{ sessionId: number }>;
     /**
-     * Sends a student message; resolves to the full assistant reply as streamed
-     * (visible text plus the hidden `<facts>` block the UI persists).
+     * Sends a student message and resolves to the visible reply only: the core
+     * stores that text and applies the reply's hidden `<facts>` block to the
+     * profile, so no protocol text ever reaches the UI or the history.
      */
     send(
       sessionId: number,

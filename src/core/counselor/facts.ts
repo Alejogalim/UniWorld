@@ -42,6 +42,12 @@ export const AREA_LABELS: Record<CounselorArea, string> = {
 /** At most this many phrases per area, so a long chat cannot bloat the prompt. */
 const MAX_ITEMS = 5;
 const MAX_ITEM_CHARS = 120;
+/**
+ * A phrase is shown as a chip and read as text, never as markup: a student who
+ * types "</facts>" must not carry the tag into the stored JSON (and so into
+ * the block's own delimiter). Comparisons like "grades < 80" keep their sign.
+ */
+const TAG_LIKE = /<\/?[a-z][^>]*>/gi;
 
 export function emptyAreaFacts(): AreaFacts {
   return {
@@ -67,7 +73,7 @@ export function cleanItems(value: unknown): string[] {
   const out: string[] = [];
   for (const item of value) {
     if (typeof item !== 'string') continue;
-    const clean = item.replace(/\s+/g, ' ').trim().slice(0, MAX_ITEM_CHARS);
+    const clean = item.replace(TAG_LIKE, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_ITEM_CHARS);
     if (!clean) continue;
     if (out.some((existing) => existing.toLowerCase() === clean.toLowerCase())) continue;
     out.push(clean);
@@ -141,6 +147,7 @@ export function factsToText(facts: AreaFacts): string {
 
 const FACTS_OPEN = /<\s*facts\s*>/i;
 const FACTS_CLOSE = /<\s*\/\s*facts\s*>/i;
+const FACTS_CLOSE_ALL = /<\s*\/\s*facts\s*>/gi;
 const FACTS_BLOCK = /<\s*facts\s*>([\s\S]*?)<\s*\/\s*facts\s*>/gi;
 
 export interface ParsedFacts {
@@ -174,16 +181,40 @@ function parseJsonLoose(raw: string): unknown {
   }
 }
 
+/** Where the hidden block starts in a raw reply, or -1. By protocol it is the very last thing. */
+function blockStart(raw: string): number {
+  return raw.search(FACTS_OPEN);
+}
+
 /**
- * Reads the last `<facts>{json}</facts>` block in a raw reply.
+ * The block's JSON, or null. Everything after the first `<facts>` is protocol,
+ * so a phrase that itself holds "</facts>" (a student said the tag, the model
+ * copied it) cannot cut the block short: the last closing tag that yields JSON
+ * wins, and an unterminated block is read up to the end of the reply.
+ */
+function readBlockPayload(raw: string): unknown {
+  const start = blockStart(raw);
+  if (start < 0) return null;
+  const open = FACTS_OPEN.exec(raw.slice(start));
+  if (!open) return null;
+  const body = raw.slice(start + open.index + open[0].length);
+  const closes = [...body.matchAll(FACTS_CLOSE_ALL)];
+  if (closes.length === 0) return parseJsonLoose(body);
+  for (let index = closes.length - 1; index >= 0; index--) {
+    const payload = parseJsonLoose(body.slice(0, closes[index]!.index));
+    if (payload && typeof payload === 'object') return payload;
+  }
+  return null;
+}
+
+/**
+ * Reads the `<facts>{json}</facts>` block in a raw reply.
  * Malformed JSON is reported as `ok: false` so the caller keeps the previous
  * facts instead of wiping them (plan 43).
  */
 export function parseFactsBlock(raw: string): ParsedFacts | null {
-  let match: RegExpExecArray | null = null;
-  for (const candidate of raw.matchAll(FACTS_BLOCK)) match = candidate;
-  if (!match) return null;
-  const payload = parseJsonLoose(match[1] ?? '');
+  if (blockStart(raw) < 0) return null;
+  const payload = readBlockPayload(raw);
   if (!payload || typeof payload !== 'object') {
     return { facts: emptyAreaFacts(), reported: {}, asked: [], ok: false };
   }
@@ -202,9 +233,15 @@ export function parseFactsBlock(raw: string): ParsedFacts | null {
   return { facts: readAreaFacts(source), reported, asked, ok: true };
 }
 
-/** The reply with every complete facts block removed. */
+/**
+ * The reply with the hidden block removed. A block that started but never
+ * closed (a cut-off stream) is removed from its open tag to the end, and a stray
+ * closing tag never shows either: the student never sees protocol text.
+ */
 export function stripFacts(raw: string): string {
-  return raw.replace(FACTS_BLOCK, '').trim();
+  const start = blockStart(raw);
+  const visiblePart = start >= 0 ? raw.slice(0, start) : raw;
+  return visiblePart.replace(FACTS_CLOSE_ALL, '').trim();
 }
 
 /**
@@ -239,7 +276,7 @@ export function visibleCounselorReply(raw: string): string {
   return visibleReply(hidePartialFacts(stripFacts(raw)));
 }
 
-/** The reply stored in history: plain text, no block, no control tags. */
+/** The reply stored in history: plain text, no block, no control tags, no half-typed tag. */
 export function storableReply(raw: string): string {
-  return stripReplyTags(stripFacts(raw));
+  return stripReplyTags(hidePartialFacts(stripFacts(raw)));
 }
