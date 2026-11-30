@@ -463,7 +463,8 @@ export function FinderScreen() {
         </div>
 
         <div className="mt-auto flex w-full flex-col items-end gap-3">
-          {hintOpen && (
+          {/* The suggestion is about the 3D globe; in 2D it has nothing to offer and no action. */}
+          {hintOpen && mapMode === '3d' && (
             <div
               data-perf-hint
               role="status"
