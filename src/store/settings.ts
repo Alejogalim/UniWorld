@@ -6,7 +6,9 @@ export type SettingKey =
   | 'model'
   | 'model_opencode'
   | 'default_provider'
-  | 'deadline_notify_state';
+  | 'deadline_notify_state'
+  | 'map_mode'
+  | 'perf_hint_seen';
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const db = await getDb();

@@ -3,6 +3,11 @@
     "coverage": "Bao phủ đã xác minh: {{countries}}",
     "decoration": "Bản đồ chỉ để trang trí; hãy dùng danh sách quốc gia để chọn quốc gia."
   },
+  "map": {
+    "view": "Chế độ bản đồ",
+    "threeD": "3D",
+    "twoD": "2D"
+  },
   "sections": {
     "careers": "Nghề nghiệp",
     "scope": "Nơi muốn học",
@@ -135,5 +140,10 @@
   },
   "errors": {
     "onboardFirst": "Hãy hoàn tất hồ sơ trước khi tìm kiếm."
+  },
+  "perf": {
+    "message": "Hiệu ứng chuyển động nặng trên thiết bị này. Chuyển sang 2D để mượt hơn.",
+    "switch": "Chuyển sang 2D",
+    "dismiss": "Bỏ qua gợi ý"
   }
 }

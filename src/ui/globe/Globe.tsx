@@ -3,28 +3,14 @@ import Globe, { type GlobeInstance } from 'globe.gl';
 import { useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import type { Continent, UiLang } from '@/core/contracts';
+import type { UiLang } from '@/core/contracts';
 import { SUPPORTED_COUNTRIES } from '@/core/config';
 import { countryName } from '@/ui/data/countries';
-import { continentOf, loadCountries, viewForCountry, type CountryFeature, type GeoView } from './geo';
+import { continentOf, loadCountries, viewForCountry, type CountryFeature } from './geo';
+import type { MapViewProps } from './mapView';
 
-export interface GlobeViewProps {
-  /** ISO codes of the selected countries. */
-  selected: Set<string>;
-  highlightContinent: Continent | null;
-  onToggleCountry: (iso: string) => void;
-  /** Changes identity to request a camera move. */
-  flyTo: GeoView | null;
-  /** Country to focus from the list; null clears the label. */
-  focusCountry: string | null;
-  /** Raw list hover, applied immediately so the globe stops turning before the camera tween starts. */
-  listHover: boolean;
-  /** Fill the parent (full-bleed background) instead of drawing a square. */
-  fill?: boolean;
-  /** Keep the sphere centred on this element instead of the canvas (the Finder globe runs under the rail). */
-  centerOn?: RefObject<HTMLElement | null>;
-  theme: 'light' | 'dark';
-}
+/** The 3D globe and the 2D map take the same props, so the Finder never branches on the mode. */
+export type GlobeViewProps = MapViewProps;
 
 /** Curvature of the country caps in degrees: 4 is smooth at this camera distance with a third of the triangles of 2. */
 const POLYGON_CURVATURE = 4;
