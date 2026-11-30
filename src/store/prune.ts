@@ -1,4 +1,5 @@
-import { DETAIL_CACHE_TTL_MS, PAGE_CACHE_TTL_MS, SEARCH_CACHE_TTL_MS } from '../core/config';
+import { PAGE_CACHE_TTL_MS } from '../core/config';
+import { SOURCE_CACHE_TTL_MS } from '../core/sources/cache';
 import type { SqlClient } from '../core/ports';
 
 /**
@@ -19,10 +20,7 @@ export async function pruneCaches(sql: SqlClient, now: Date = new Date()): Promi
   await sql.execute('DELETE FROM page_cache WHERE fetched_at < ?', [
     new Date(now.getTime() - PAGE_CACHE_TTL_MS).toISOString(),
   ]);
-  await sql.execute('DELETE FROM uni_search WHERE created_at < ?', [
-    new Date(now.getTime() - SEARCH_CACHE_TTL_MS).toISOString(),
-  ]);
-  await sql.execute('DELETE FROM uni_detail_cache WHERE checked_at < ?', [
-    new Date(now.getTime() - DETAIL_CACHE_TTL_MS).toISOString(),
+  await sql.execute('DELETE FROM source_cache WHERE fetched_at < ?', [
+    new Date(now.getTime() - SOURCE_CACHE_TTL_MS).toISOString(),
   ]);
 }

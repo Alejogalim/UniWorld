@@ -9,9 +9,6 @@ import type {
   CounselorWeights,
   Profile,
   Provider,
-  SearchInput,
-  UniDetail,
-  UniResult,
 } from './contracts';
 import type { UniversityRecord } from './grounding/types';
 
@@ -112,27 +109,6 @@ export interface RegistryPort {
 
 // ---------- Persistence ports (SQL in the app, JSON in the CLI) ----------
 
-export interface CachedSearch {
-  results: UniResult[];
-  rejectedCount: number;
-  createdAt: string;
-}
-
-export interface SearchCache {
-  get(input: SearchInput): Promise<CachedSearch | null>;
-  put(input: SearchInput, value: CachedSearch): Promise<void>;
-}
-
-export interface CachedDetail {
-  detail: UniDetail;
-  checkedAt: string;
-}
-
-export interface DetailCache {
-  get(rorId: string, program: string): Promise<CachedDetail | null>;
-  put(detail: UniDetail): Promise<void>;
-}
-
 export interface CachedPage {
   /** Final URL after redirects. */
   url: string;
@@ -186,8 +162,6 @@ export interface CoreDeps {
   settings?: SettingsStore;
   profile: ProfileStore;
   sql?: SqlClient;
-  searches?: SearchCache;
-  details?: DetailCache;
   pages?: PageCache;
   counselorStore?: CounselorPersistence;
   /** Directory used by the CLI for its JSON cache. Unused in the app. */

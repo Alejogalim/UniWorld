@@ -1,27 +1,21 @@
-import type { CoreApi, Provider } from './contracts';
+import type { CoreApi, FetchPort, Provider } from './contracts';
 import { Counselor } from './counselor/index';
 import { listProviderModels, testProviderConnection } from './ai/index';
-import { createFinder, type FinderApi } from './finder/index';
+import { createSearchEngine } from './search/index';
 import type { RorStore } from './grounding/rorStore';
 import type { CoreDeps } from './ports';
-import { SqlSearchCache } from '../store/search';
-import { SqlDetailCache } from '../store/detailCache';
 import { SqlCounselorStore } from '../store/counselor';
 
 export interface CoreApiOptions {
   deps: CoreDeps;
   ror: RorStore;
+  /** Source-first finder transport: Rust HTTP + hidden-webview fetch in the app. */
+  fetch: FetchPort;
 }
 
 export function createCoreApi(options: CoreApiOptions): CoreApi {
-  const { ror } = options;
   const deps: CoreDeps = {
     ...options.deps,
-    searches:
-      options.deps.searches ??
-      (options.deps.sql ? new SqlSearchCache(options.deps.sql, options.deps.profile) : undefined),
-    details:
-      options.deps.details ?? (options.deps.sql ? new SqlDetailCache(options.deps.sql) : undefined),
     counselorStore:
       options.deps.counselorStore ??
       (options.deps.sql ? new SqlCounselorStore(options.deps.sql) : undefined),
@@ -32,7 +26,7 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
     throw new Error('createCoreApi needs a counselor store or a SqlClient');
   }
   const counselor = new Counselor(deps, counselorStore);
-  const finder: FinderApi = createFinder({ deps, ror });
+  const finder = createSearchEngine({ deps, fetch: options.fetch, logger: deps.logger });
 
   return {
     testConnection: (provider: Provider) => testProviderConnection(provider, deps),
@@ -49,7 +43,6 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
     },
     finder: {
       search: (input, onEvent, opts) => finder.search(input, onEvent, opts),
-      detail: (rorId: string, program: string, opts) => finder.detail(rorId, program, opts),
     },
   };
 }
