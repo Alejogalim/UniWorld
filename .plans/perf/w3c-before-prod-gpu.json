@@ -1,0 +1,103 @@
+{
+  "label": "base2-prod",
+  "capturedAt": "2026-11-30T21:41:12.432Z",
+  "environment": "1440x900 @1x, ANGLE/OpenGL on NVIDIA RTX 5070, headless Chromium",
+  "build": "49af6de+dirty",
+  "runs": [
+    {
+      "theme": "light",
+      "startup": {
+        "appReadyMs": 394,
+        "fcpMs": null,
+        "domContentLoadedMs": 250,
+        "loadEventMs": 250,
+        "js": {
+          "requests": 1,
+          "encodedBytes": 331093,
+          "decodedBytes": 1123793
+        },
+        "allEncodedBytes": 389621
+      },
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 0,
+        "presentedFrames": 289,
+        "rafFrames": 289,
+        "mainThreadMs": 144.1,
+        "mainThreadPct": 2.88
+      },
+      "drag": {
+        "globeFrames": 79,
+        "presentedFrames": 80,
+        "costP50": 2.2,
+        "costP95": 3.4,
+        "costMean": 2.3,
+        "intervalP50": 16.7,
+        "intervalP95": 17.3
+      },
+      "dragThrottled": {
+        "globeFrames": 81,
+        "presentedFrames": 91,
+        "costP50": 9.1,
+        "costP95": 14,
+        "costMean": 9.85,
+        "intervalP50": 16.1,
+        "intervalP95": 19
+      },
+      "finderFirstFrameMs": 464.4,
+      "finderFirstFrameWarmMs": 449.2,
+      "globeChunk": {
+        "requestedAt": 408.80000000074506,
+        "arrivedAt": 532.3000000007451,
+        "clickAt": 395.9
+      },
+      "fcpMs": 432,
+      "screenshots": [
+        ".plans/perf/base2-prod-gpu-light-idle.png",
+        ".plans/perf/base2-prod-gpu-light-dock.png",
+        ".plans/perf/base2-prod-gpu-light-2d-idle.png",
+        ".plans/perf/base2-prod-gpu-light-2d-selected.png",
+        ".plans/perf/base2-prod-gpu-light-2d-dock.png"
+      ],
+      "map2d": {
+        "firstFrameMs": 342.3,
+        "idle": {
+          "seconds": 5,
+          "canvasFrames": 0,
+          "presentedFrames": 300,
+          "mainThreadMs": 127.56,
+          "mainThreadPct": 2.55
+        },
+        "panZoom": {
+          "frames": 126,
+          "presentedFrames": 122,
+          "frameCostP50": 0.1,
+          "frameCostP95": 0.1,
+          "frameCostMean": 0.07,
+          "frameIntervalP50": 16.7,
+          "frameIntervalP95": 16.8,
+          "redraws": 1,
+          "redrawCostP50": 0.8,
+          "redrawCostP95": 0.8
+        },
+        "panZoomThrottled": {
+          "frames": 118,
+          "presentedFrames": 118,
+          "frameCostP50": 0.1,
+          "frameCostP95": 0.6,
+          "frameCostMean": 0.15,
+          "frameIntervalP50": 16.7,
+          "frameIntervalP95": 16.7,
+          "redraws": 2,
+          "redrawCostP50": 0.1,
+          "redrawCostP95": 0.8
+        },
+        "screenshots": [
+          ".plans/perf/base2-prod-gpu-light-2d-idle.png",
+          ".plans/perf/base2-prod-gpu-light-2d-selected.png",
+          ".plans/perf/base2-prod-gpu-light-2d-dock.png"
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 /** Minimal Chrome DevTools Protocol client over Bun's built-in WebSocket. No dependencies. */
 
+/** How long a single DevTools request may take before it counts as lost. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
 export interface CdpMessage {
   id?: number;
   method?: string;
@@ -43,7 +46,21 @@ export class Cdp {
   send<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}): Promise<T> {
     const id = ++this.nextId;
     const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-    this.pending.set(id, { resolve, reject });
+    // A renderer that stops answering (throttled, blocked on the GPU) must not hang the whole run.
+    const timer = setTimeout(() => {
+      this.pending.delete(id);
+      reject(new Error(`CDP ${method} timed out after ${REQUEST_TIMEOUT_MS} ms`));
+    }, REQUEST_TIMEOUT_MS);
+    this.pending.set(id, {
+      resolve: (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      reject: (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    });
     this.ws.send(JSON.stringify({ id, method, params }));
     return promise as Promise<T>;
   }

@@ -5,8 +5,10 @@
  * numbers + screenshots. No app code is changed: the injection only mocks Tauri IPC and
  * counts WebGL frames.
  *
- *   VITE_STUB=1 bun run dev                     # port 1420
- *   bun scripts/perf/measure.ts --label before  # --gl=gpu|swiftshader, --light|--dark
+ *   VITE_STUB=1 bun run dev                     # port 1420 (dev, unbundled modules)
+ *   VITE_STUB=1 bun run build && bun run preview --port 4173
+ *   bun scripts/perf/measure.ts --label before --url=http://localhost:4173/
+ *                                               # --gl=gpu|swiftshader, --light|--dark, --split
  *
  * Headless stops issuing frames when nothing asks for them, so every run keeps a screencast
  * open: that is also the honest "frames presented" counter. A frame's cost is measured from
@@ -17,14 +19,28 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { launchChromium, openPage, type Cdp } from './cdp';
 
 const URL_APP = 'http://localhost:1420/';
+/** Production build under `vite preview`: the bytes a student's WebView actually downloads. */
 const OUT = '.plans/perf';
 const IDLE_MS = 5000;
 const DRAG_STEPS = 40;
 const DRAG_STEP_MS = 16;
 const VIEWPORT = { width: 1440, height: 900 };
 
+interface StartupStats {
+  /** Navigation start -> the shell's Find link exists: the app is ready to be used. */
+  appReadyMs: number | null;
+  fcpMs: number | null;
+  domContentLoadedMs: number | null;
+  loadEventMs: number | null;
+  /** Script resources the page pulled before app-ready, from Resource Timing. */
+  js: { requests: number; encodedBytes: number; decodedBytes: number };
+  /** Documents/styles too, so the whole startup transfer is visible. */
+  allEncodedBytes: number;
+}
+
 interface ThemeRun {
   theme: 'light' | 'dark';
+  startup: StartupStats;
   idle: {
     seconds: number;
     globeFrames: number;
@@ -35,7 +51,17 @@ interface ThemeRun {
   };
   drag: DragStats;
   dragThrottled: DragStats;
+  /** Click the Find link the instant it appeared: the globe chunk is still being fetched. */
   finderFirstFrameMs: number;
+  /** The same click after the page settled and the Finder's background prefetch finished. */
+  finderFirstFrameWarmMs: number;
+  /** When the globe chunk arrived, relative to the first click: shows what the click waited for. */
+  globeChunk: { requestedAt: number; arrivedAt: number; clickAt: number } | null;
+  /** Click -> the globe canvas entering the DOM (chunk loading + the Finder's first commit). */
+  finderCanvasMs: number | null;
+  /** The same, for the warm click. */
+  finderCanvasWarmMs: number | null;
+  geoChunk: { requestedAt: number; arrivedAt: number } | null;
   fcpMs: number | null;
   screenshots: string[];
   /** The 2D Equal Earth map, measured after the 3D pass in the same page. */
@@ -71,13 +97,29 @@ interface DragStats {
   intervalP95: number;
 }
 
+/** One theme's startup numbers, without the idle/drag/2D passes. */
+interface StartupRun {
+  theme: 'light' | 'dark';
+  startup: StartupStats;
+  fcpMs: number | null;
+  finderFirstFrameMs: number;
+  finderFirstFrameWarmMs: number;
+  finderCanvasMs: number | null;
+  globeChunk: { requestedAt: number; arrivedAt: number; clickAt: number } | null;
+  geoChunk: { requestedAt: number; arrivedAt: number } | null;
+  screenshots: string[];
+}
+
 interface RunResult {
   label: string;
   capturedAt: string;
   environment: string;
   build: string;
   runs: ThemeRun[];
+  startupRuns?: StartupRun[];
   still?: ThemeRun['idle'];
+  /** A theme whose run broke off. Its numbers are missing; the ones already written still stand. */
+  failures?: string[];
 }
 
 interface Sample {
@@ -118,6 +160,11 @@ const argValue = (name: string) => {
 const label = argValue('label') ?? 'run';
 const gl: 'gpu' | 'swiftshader' = argValue('gl') === 'swiftshader' ? 'swiftshader' : 'gpu';
 const onlyTheme = args.includes('--dark') ? 'dark' : args.includes('--light') ? 'light' : null;
+/** Optional: poll for the globe canvas so the click path splits into chunk load and scene build.
+ *  Off by default: every poll is a task on the renderer, which is exactly what is being timed. */
+const splitTiming = args.includes('--split');
+/** Startup pass only: app ready -> click -> first globe pixel, cold and warm. Used by W3.C. */
+const startupOnly = args.includes('--startup');
 const snapshot = `${label}-${gl}`;
 const injectSource = await Bun.file(new URL('./inject.js', import.meta.url)).text();
 
@@ -249,24 +296,111 @@ async function screenshot(cdp: Cdp, path: string): Promise<void> {
   await writeFile(path, Buffer.from(res.data, 'base64'));
 }
 
-async function openFinder(cdp: Cdp): Promise<{ finderFirstFrameMs: number; fcpMs: number | null }> {
+async function openFinder(
+  cdp: Cdp,
+  options: { waitForGlobe?: boolean } = {},
+): Promise<{
+  finderFirstFrameMs: number;
+  fcpMs: number | null;
+  globeChunk: { requestedAt: number; arrivedAt: number; clickAt: number } | null;
+  /** Click -> the globe canvas entering the DOM: chunk loading plus the Finder's first commit. */
+  finderCanvasMs: number | null;
+  /** The country geometry the map fetches when it mounts. */
+  geoChunk: { requestedAt: number; arrivedAt: number } | null;
+}> {
+  // The warm pass waits for the setTimeout in main.tsx to have brought the globe chunk in.
+  if (options.waitForGlobe) {
+    await waitFor(
+      cdp,
+      `performance.getEntriesByType('resource').some((e) => /\/Globe-[^/]*\.js$/.test(e.name) && e.responseEnd > 0)`,
+      10_000,
+    ).catch(() => undefined);
+    // The chunk still has to be parsed and its module evaluated; give the page the pause a student
+    // would take before clicking.
+    await Bun.sleep(1500);
+  }
   await evaluate(cdp, `window.__perf.mark('finderClick')`);
   await evaluate(cdp, `document.querySelector('a[href="/finder"]').click()`);
+  // Polled from outside the page so the app is not instrumented for it: the moment the globe's
+  // canvas exists splits "chunk loading + first commit" from "WebGL scene construction". Only with
+  // --split, because each poll is a main-thread task in the window being measured.
+  let canvasAt: number | null = null;
+  if (splitTiming) {
+    const canvasDeadline = Date.now() + 4000;
+    while (canvasAt === null && Date.now() < canvasDeadline) {
+      canvasAt = await evaluate<number | null>(
+        cdp,
+        `document.querySelector('canvas') ? Math.round(performance.now() * 10) / 10 : null`,
+      );
+      if (canvasAt === null) await Bun.sleep(10);
+    }
+  }
   await waitFor(cdp, 'window.__perf.firstClear !== null');
-  const m = await evaluate<{ firstClear: number; click: number; fcp: number | null }>(
+  const m = await evaluate<{
+    firstClear: number;
+    click: number;
+    fcp: number | null;
+    globe: { requestedAt: number; arrivedAt: number } | null;
+    geo: { requestedAt: number; arrivedAt: number } | null;
+  }>(
     cdp,
     `(() => {
       const paint = performance.getEntriesByName('first-contentful-paint')[0];
-      return { firstClear: window.__perf.firstClear, click: window.__perf.marks.finderClick, fcp: paint ? paint.startTime : null };
+      const globe = performance.getEntriesByType('resource').find((e) => /\\/Globe-[^/]*\\.js$/.test(e.name));
+      const geo = performance.getEntriesByType('resource').find((e) => /countries-[^/]*\\.geojson$/.test(e.name));
+      return {
+        firstClear: window.__perf.firstClear,
+        click: window.__perf.marks.finderClick,
+        fcp: paint ? paint.startTime : null,
+        globe: globe ? { requestedAt: globe.startTime, arrivedAt: globe.responseEnd } : null,
+        geo: geo ? { requestedAt: geo.startTime, arrivedAt: geo.responseEnd } : null,
+      };
     })()`,
   );
-  return { finderFirstFrameMs: round(m.firstClear - m.click), fcpMs: m.fcp === null ? null : round(m.fcp) };
+  return {
+    finderFirstFrameMs: round(m.firstClear - m.click),
+    fcpMs: m.fcp === null ? null : round(m.fcp),
+    globeChunk: m.globe ? { ...m.globe, clickAt: round(m.click) } : null,
+    finderCanvasMs: canvasAt === null ? null : round(canvasAt - m.click),
+    geoChunk: m.geo,
+  };
+}
+
+/** What the page had downloaded by the time the shell was ready, plus the paint milestones. */
+async function startupStats(cdp: Cdp): Promise<StartupStats> {
+  return evaluate<StartupStats>(
+    cdp,
+    `(() => {
+      const nav = performance.getEntriesByType('navigation')[0];
+      const paint = performance.getEntriesByName('first-contentful-paint')[0];
+      const js = { requests: 0, encodedBytes: 0, decodedBytes: 0 };
+      let allEncodedBytes = 0;
+      let appReadyMs = null;
+      for (const e of performance.getEntriesByType('resource')) {
+        allEncodedBytes += e.encodedBodySize || 0;
+        if (!(e.name.endsWith('.js') || e.initiatorType === 'script')) continue;
+        js.requests += 1;
+        js.encodedBytes += e.encodedBodySize || 0;
+        js.decodedBytes += e.decodedBodySize || 0;
+      }
+      // Capture time: this runs immediately after the Find link appeared (50 ms poll interval).
+      appReadyMs = Math.round(performance.now());
+      return {
+        appReadyMs,
+        fcpMs: paint ? Math.round(paint.startTime) : null,
+        domContentLoadedMs: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
+        loadEventMs: nav ? Math.round(nav.loadEventEnd) : null,
+        js,
+        allEncodedBytes,
+      };
+    })()`,
+  );
 }
 
 async function prepare(
   base: string,
   media: { colorScheme: 'light' | 'dark'; reducedMotion: boolean },
-): Promise<{ cdp: Cdp; id: string; frames: FrameCounter }> {
+): Promise<{ cdp: Cdp; id: string; frames: FrameCounter; startup: StartupStats }> {
   const { cdp, id } = await openPage(base);
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
@@ -284,9 +418,10 @@ async function prepare(
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: injectSource });
   const frames = new FrameCounter(cdp);
   await frames.start();
-  await cdp.send('Page.navigate', { url: URL_APP });
+  await cdp.send('Page.navigate', { url: argValue('url') ?? URL_APP });
   await waitFor(cdp, `document.querySelector('a[href="/finder"]')`, 30_000);
-  return { cdp, id, frames };
+  const startup = await startupStats(cdp);
+  return { cdp, id, frames, startup };
 }
 
 async function close(base: string, cdp: Cdp, id: string): Promise<void> {
@@ -466,13 +601,23 @@ async function dismissHint(cdp: Cdp): Promise<void> {
 }
 
 async function runTheme(base: string, theme: 'light' | 'dark'): Promise<ThemeRun> {
-  const { cdp, id, frames } = await prepare(base, { colorScheme: theme, reducedMotion: false });
+  const { cdp, id, frames, startup } = await prepare(base, { colorScheme: theme, reducedMotion: false });
   const t0 = performance.now();
   const step = (name: string) => log(`[${theme} +${Math.round(performance.now() - t0)}ms] ${name}`);
   try {
     step('app ready');
     const opened = await openFinder(cdp);
-    step(`globe first frame ${opened.finderFirstFrameMs}ms`);
+    step(`globe first frame ${opened.finderFirstFrameMs}ms (cold, prefetch still in flight)`);
+
+    // Second pass on a fresh document: the page settles, the prefetch in main.tsx finishes, then the
+    // student clicks. This is the timing a real student sees; the cold number is the worst case.
+    const timeOrigin = await evaluate<number>(cdp, 'performance.timeOrigin');
+    await cdp.send('Page.reload', {});
+    // Page.reload resolves before the navigation starts, so wait for the new document first.
+    await waitFor(cdp, `performance.timeOrigin !== ${timeOrigin}`, 20_000);
+    await waitFor(cdp, `document.querySelector('a[href="/finder"]')`, 30_000);
+    const warm = await openFinder(cdp, { waitForGlobe: true });
+    step(`globe first frame ${warm.finderFirstFrameMs}ms (warm)`);
     // Arrival spin, geometry upload and first paint settle before measuring idle.
     await Bun.sleep(3000);
 
@@ -542,10 +687,16 @@ async function runTheme(base: string, theme: 'light' | 'dark'): Promise<ThemeRun
 
     return {
       theme,
+      startup,
       idle,
       drag: dragResult,
       dragThrottled: throttledResult,
       finderFirstFrameMs: opened.finderFirstFrameMs,
+      finderFirstFrameWarmMs: warm.finderFirstFrameMs,
+      globeChunk: opened.globeChunk,
+      finderCanvasMs: opened.finderCanvasMs,
+      geoChunk: opened.geoChunk,
+      finderCanvasWarmMs: warm.finderCanvasMs,
       fcpMs: opened.fcpMs,
       screenshots: shots,
       map2d: twoD,
@@ -582,6 +733,36 @@ async function runStill(base: string): Promise<ThemeRun['idle']> {
   }
 }
 
+/** Cold and warm click on a freshly loaded app, then one screenshot. About 5 s per theme. */
+async function runStartup(base: string, theme: 'light' | 'dark'): Promise<StartupRun> {
+  const { cdp, id, startup } = await prepare(base, { colorScheme: theme, reducedMotion: false });
+  try {
+    const cold = await openFinder(cdp);
+    const timeOrigin = await evaluate<number>(cdp, 'performance.timeOrigin');
+    await cdp.send('Page.reload', {});
+    await waitFor(cdp, `performance.timeOrigin !== ${timeOrigin}`, 20_000);
+    await waitFor(cdp, `document.querySelector('a[href="/finder"]')`, 30_000);
+    const warm = await openFinder(cdp, { waitForGlobe: true });
+    await Bun.sleep(800);
+    const shot = `${OUT}/${snapshot}-${theme}-startup.png`;
+    await screenshot(cdp, shot);
+    log(`[${theme}] startup: cold ${cold.finderFirstFrameMs}ms, warm ${warm.finderFirstFrameMs}ms, fcp ${cold.fcpMs}ms`);
+    return {
+      theme,
+      startup,
+      fcpMs: cold.fcpMs,
+      finderFirstFrameMs: cold.finderFirstFrameMs,
+      finderFirstFrameWarmMs: warm.finderFirstFrameMs,
+      finderCanvasMs: cold.finderCanvasMs,
+      globeChunk: cold.globeChunk,
+      geoChunk: cold.geoChunk,
+      screenshots: [shot],
+    };
+  } finally {
+    await close(base, cdp, id);
+  }
+}
+
 async function gitBuild(): Promise<string> {
   const head = Bun.spawnSync({ cmd: ['git', 'rev-parse', '--short', 'HEAD'], stdout: 'pipe' }).stdout.toString().trim();
   const dirty = Bun.spawnSync({ cmd: ['git', 'status', '--porcelain'], stdout: 'pipe' }).stdout.toString().trim();
@@ -593,22 +774,48 @@ async function main(): Promise<void> {
   const browser = await launchChromium({ ...VIEWPORT, port: 9411, gl });
   try {
     const runs: ThemeRun[] = [];
-    const themes: ('light' | 'dark')[] = onlyTheme ? [onlyTheme] : ['light', 'dark'];
-    for (const theme of themes) runs.push(await runTheme(browser.base, theme));
-    const still = onlyTheme ? undefined : await runStill(browser.base);
-    const result: RunResult = {
-      label,
-      capturedAt: new Date().toISOString(),
-      environment:
-        gl === 'gpu'
-          ? `${VIEWPORT.width}x${VIEWPORT.height} @1x, ANGLE/OpenGL on NVIDIA RTX 5070, headless Chromium`
-          : `${VIEWPORT.width}x${VIEWPORT.height} @1x, SwiftShader (software), headless Chromium`,
-      build: await gitBuild(),
-      runs,
-      ...(still ? { still } : {}),
+    const startupRuns: StartupRun[] = [];
+    const failures: string[] = [];
+    let still: ThemeRun['idle'] | undefined;
+    const environment =
+      gl === 'gpu'
+        ? `${VIEWPORT.width}x${VIEWPORT.height} @1x, ANGLE/OpenGL on NVIDIA RTX 5070, headless Chromium`
+        : `${VIEWPORT.width}x${VIEWPORT.height} @1x, SwiftShader (software), headless Chromium`;
+    const build = await gitBuild();
+    // Written after every pass: a late stall in one theme must not throw away the numbers before it.
+    const save = async () => {
+      const result: RunResult = {
+        label,
+        capturedAt: new Date().toISOString(),
+        environment,
+        build,
+        runs,
+        ...(startupRuns.length > 0 ? { startupRuns } : {}),
+        ...(still ? { still } : {}),
+        ...(failures.length > 0 ? { failures } : {}),
+      };
+      await writeFile(`${OUT}/${snapshot}.json`, `${JSON.stringify(result, null, 2)}\n`);
+      return result;
     };
-    await writeFile(`${OUT}/${snapshot}.json`, `${JSON.stringify(result, null, 2)}\n`);
-    log(JSON.stringify(result, null, 2));
+    const themes: ('light' | 'dark')[] = onlyTheme ? [onlyTheme] : ['light', 'dark'];
+    for (const theme of themes) {
+      try {
+        if (startupOnly) startupRuns.push(await runStartup(browser.base, theme));
+        else runs.push(await runTheme(browser.base, theme));
+      } catch (err) {
+        failures.push(`${theme}: ${err instanceof Error ? err.message : String(err)}`);
+        log(`[${theme}] aborted: ${failures[failures.length - 1]}`);
+      }
+      await save();
+    }
+    if (!onlyTheme && !startupOnly) {
+      try {
+        still = await runStill(browser.base);
+      } catch (err) {
+        failures.push(`reduced motion: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    log(JSON.stringify(await save(), null, 2));
   } finally {
     browser.kill();
   }
