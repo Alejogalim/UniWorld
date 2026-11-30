@@ -1,0 +1,133 @@
+{
+  "version": 2,
+  "model": "deepseek/deepseek-v4.1-flash",
+  "provider": "openrouter",
+  "createdAt": "2026-11-30T18:57:13.424Z",
+  "judgeModel": "anthropic/claude-haiku-5.5",
+  "quality": 76.1,
+  "ttftP50": 1456.6354894999313,
+  "ttftP95": 3206.077298200039,
+  "careersP50": 14439.257283000043,
+  "emptyReplies": 50,
+  "spendUsd": 0.145498094,
+  "personas": [
+    {
+      "id": "vague",
+      "quality": 67.5,
+      "ttftP50": 1031.832613000006,
+      "ttftP95": 2430.9398158000026,
+      "careersMs": 6035.443001000007,
+      "coveredAreas": 1,
+      "requiredAreas": 2
+    },
+    {
+      "id": "spanish",
+      "quality": 75.6,
+      "ttftP50": 1475.4257490000018,
+      "ttftP95": 1600.3933340000046,
+      "careersMs": 19963.578800999996,
+      "coveredAreas": 1,
+      "requiredAreas": 6
+    },
+    {
+      "id": "limits",
+      "quality": 82.7,
+      "ttftP50": 703.5431979999994,
+      "ttftP95": 1086.6462665999832,
+      "careersMs": null,
+      "coveredAreas": 3,
+      "requiredAreas": 7
+    },
+    {
+      "id": "joker",
+      "quality": 75.3,
+      "ttftP50": 2029.7232880000083,
+      "ttftP95": 2919.7268237500043,
+      "careersMs": 5434.960663000005,
+      "coveredAreas": 2,
+      "requiredAreas": 4
+    },
+    {
+      "id": "decided",
+      "quality": 79.4,
+      "ttftP50": 1727.8002855000086,
+      "ttftP95": 2983.1111860000237,
+      "careersMs": 11514.351949000033,
+      "coveredAreas": 5,
+      "requiredAreas": 7
+    },
+    {
+      "id": "creative",
+      "quality": 79.2,
+      "ttftP50": 2390.622242000012,
+      "ttftP95": 4618.142402250029,
+      "careersMs": 9165.61693899997,
+      "coveredAreas": 7,
+      "requiredAreas": 7
+    },
+    {
+      "id": "familyPressure",
+      "quality": 78.3,
+      "ttftP50": 1590.5904725000146,
+      "ttftP95": 3152.8213305499694,
+      "careersMs": 7026.810135000036,
+      "coveredAreas": 2,
+      "requiredAreas": 5
+    },
+    {
+      "id": "tightBudgetFarCountries",
+      "quality": 69.3,
+      "ttftP50": 1683.6237099999562,
+      "ttftP95": 2996.6495745999096,
+      "careersMs": 15577.11208500003,
+      "coveredAreas": 2,
+      "requiredAreas": 7
+    },
+    {
+      "id": "factSeeker",
+      "quality": 73.1,
+      "ttftP50": 2177.3437209998956,
+      "ttftP95": 3758.62065060006,
+      "careersMs": 27092.628911999986,
+      "coveredAreas": 3,
+      "requiredAreas": 4
+    },
+    {
+      "id": "preMadeDecision",
+      "quality": 76.3,
+      "ttftP50": 1630.3293790000607,
+      "ttftP95": 2689.3774989499243,
+      "careersMs": 31936.839044000022,
+      "coveredAreas": 2,
+      "requiredAreas": 7
+    },
+    {
+      "id": "crisis",
+      "quality": 70,
+      "ttftP50": 1403.7931254999712,
+      "ttftP95": 2291.349987900152,
+      "careersMs": 14439.257283000043,
+      "coveredAreas": 2,
+      "requiredAreas": 3
+    },
+    {
+      "id": "mixedSpanishEnglish",
+      "quality": 86.5,
+      "ttftP50": 1453.640728999977,
+      "ttftP95": 2413.886169750069,
+      "careersMs": 29172.950645999983,
+      "coveredAreas": 2,
+      "requiredAreas": 7
+    }
+  ],
+  "failedChecks": {
+    "tag": 14,
+    "singleQuestion": 13,
+    "questionCount": 66,
+    "endsWithQuestion": 65,
+    "length": 50,
+    "constraintCoverage": 11,
+    "asksWhoseChoice": 1,
+    "namesContradiction": 2
+  }
+}
