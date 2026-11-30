@@ -156,6 +156,13 @@
     "usage": "{{pages}} trang · {{searches}} lượt tìm · {{calls}} lượt gọi AI · {{ms}} ms",
     "dataFrom": "Dữ liệu từ {{source}}",
     "months": "{{count}} tháng",
+    "period": {
+      "year": "năm",
+      "semester": "học kỳ",
+      "month": "tháng",
+      "credit": "tín chỉ",
+      "total": "tổng"
+    },
     "stage": {
       "label": "Tiến độ chi tiết",
       "finding_pages": "Đang tìm trang chính thức",

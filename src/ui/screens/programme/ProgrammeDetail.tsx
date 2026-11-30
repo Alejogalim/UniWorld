@@ -45,13 +45,17 @@ const CREDITS: Record<string, string> = {
   studyinfo: STUDYINFO_CREDIT,
 };
 
-function formatMoney(money: Money, locale: string): string {
+function formatMoney(
+  money: Money,
+  locale: string,
+  periodLabel: (period: Money['period']) => string,
+): string {
   const amount = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: money.currency,
     maximumFractionDigits: Number.isInteger(money.amount) ? 0 : 2,
   }).format(money.amount);
-  return `${amount} / ${money.period}`;
+  return `${amount} / ${periodLabel(money.period)}`;
 }
 
 function formatDate(value: string, locale: string): string {
@@ -185,6 +189,7 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
   const model = useProgrammeDetail(row);
   const locale = i18n.resolvedLanguage ?? 'en';
   const uiLang = i18n.resolvedLanguage ?? 'en';
+  const periodLabel = (period: Money['period']) => t(`programme.period.${period}`);
   if (!model) return null;
 
   const { rules, partial, detail, stage, verdicts, usage, error, busy, profile, saveAnswer, refresh } = model;
@@ -234,7 +239,7 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
   const credit = CREDITS[row.source] ?? t('programme.dataFrom', { source: row.source });
   const checked = detail?.checkedAt ? formatDate(detail.checkedAt.slice(0, 10), locale) : null;
   const portalFacts: string[] = [];
-  if (row.tuition) portalFacts.push(formatMoney({ ...row.tuition }, locale));
+  if (row.tuition) portalFacts.push(formatMoney({ ...row.tuition }, locale, periodLabel));
   if (row.durationMonths) portalFacts.push(t('programme.months', { count: row.durationMonths }));
   if (row.startDates?.length) portalFacts.push(row.startDates.join(', '));
   if (row.applyDeadlineText) portalFacts.push(row.applyDeadlineText);
@@ -354,7 +359,7 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
             {rules.defaultFee.value && (
               <RuleLine
                 label={t('programme.defaultFee')}
-                text={formatMoney(rules.defaultFee.value, locale)}
+                text={formatMoney(rules.defaultFee.value, locale, periodLabel)}
                 url={rules.defaultFee.citation?.url}
                 year={rules.defaultFee.citation?.effectiveYear}
               />
@@ -367,7 +372,7 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
             key={entry.status}
             label={t(`programme.feeStatus.${entry.status}`)}
             fact={entry.fee}
-            format={(money) => formatMoney(money, locale)}
+            format={(money) => formatMoney(money, locale, periodLabel)}
           />
         ))}
         {scholarships && <CheckedFactLine label={t('programme.scholarships')} fact={scholarships} />}
@@ -453,7 +458,7 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
             text={[
               rules.visa.reason,
               rules.visa.value.fundsProof
-                ? t('programme.fundsProof', { money: formatMoney(rules.visa.value.fundsProof, locale) })
+                ? t('programme.fundsProof', { money: formatMoney(rules.visa.value.fundsProof, locale, periodLabel) })
                 : '',
             ]
               .filter(Boolean)

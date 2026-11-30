@@ -194,7 +194,7 @@ function abortError(signal: AbortSignal): unknown {
   return signal.reason ?? new Error('Aborted');
 }
 
-/** Page discovery gets 12s; the whole open is cancelled at 30s so nothing runs forever. */
+/** Page discovery gets 10s; the whole open is cancelled at 40s so nothing runs forever. */
 const DETAIL_PAGE_DEADLINE_MS = 10_000;
 const RUN_BUDGET_MS = 40_000;
 /** First facts are capped at 12s: whatever sections streamed by then are shown. */

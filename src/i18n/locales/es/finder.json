@@ -156,6 +156,13 @@
     "usage": "{{pages}} páginas · {{searches}} búsquedas · {{calls}} llamadas de IA · {{ms}} ms",
     "dataFrom": "Datos de {{source}}",
     "months": "{{count}} meses",
+    "period": {
+      "year": "año",
+      "semester": "semestre",
+      "month": "mes",
+      "credit": "crédito",
+      "total": "total"
+    },
     "stage": {
       "label": "Progreso del detalle",
       "finding_pages": "Buscando las páginas oficiales",
