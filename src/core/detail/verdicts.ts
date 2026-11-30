@@ -20,28 +20,35 @@ const LEVEL_RANK: Record<Level, number> = {
   A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6, native: 6,
 };
 
-/** CEFR band a test score certifies (published conversion tables). */
+/**
+ * CEFR band a test score certifies. Sources, checked 2026-11-30:
+ * IELTS (ielts.org CEFR chart): B1 4.0–5.0, B2 5.5–6.5, C1 7.0–8.0, C2 8.5–9.0.
+ * TOEFL iBT 0–120 (ETS score-scale-update 2026): B1 44+, B2 72+, C1 95+, C2 114+.
+ * Duolingo (CIOL-validated DET–CEFR alignment, 2024): B1 60–95, B2 100–125, C1 130–150, C2 155–160.
+ * PTE Academic (Pearson): B1 43+, B2 59+, C1 76+, C2 85+.
+ * Cambridge English Scale: B1 140+, B2 160+, C1 180+, C2 200+.
+ */
 export function cefrOf(kind: string, score: number): Level | null {
   const test = kind.trim().toUpperCase();
   if (test === 'IELTS') {
-    if (score >= 8) return 'C2';
-    if (score >= 6.5) return 'C1';
+    if (score >= 8.5) return 'C2';
+    if (score >= 7) return 'C1';
     if (score >= 5.5) return 'B2';
-    if (score >= 4.5) return 'B1';
+    if (score >= 4) return 'B1';
     return 'A2';
   }
   if (test === 'TOEFL') {
-    if (score >= 110) return 'C2';
+    if (score >= 114) return 'C2';
     if (score >= 95) return 'C1';
     if (score >= 72) return 'B2';
-    if (score >= 42) return 'B1';
+    if (score >= 44) return 'B1';
     return 'A2';
   }
   if (test === 'DUOLINGO') {
-    if (score >= 135) return 'C2';
-    if (score >= 125) return 'C1';
-    if (score >= 95) return 'B2';
-    if (score >= 65) return 'B1';
+    if (score >= 155) return 'C2';
+    if (score >= 130) return 'C1';
+    if (score >= 100) return 'B2';
+    if (score >= 60) return 'B1';
     return 'A2';
   }
   if (test === 'PTE') {

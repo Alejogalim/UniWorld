@@ -55,24 +55,31 @@ function quoteHasNumber(quote: string, amount: number): boolean {
   return (normalized.match(/\d[\d.,\s]*/g) ?? []).some((token) => digitsOf(token) === wanted);
 }
 
-const CURRENCY_SYMBOLS: Record<string, string[]> = {
-  EUR: ['€', 'eur', 'euro'],
-  USD: ['$', 'usd', 'dollar'],
-  GBP: ['£', 'gbp', 'pound'],
-  AUD: ['aud', 'a$', 'australian dollar'],
-  CAD: ['cad', 'c$', 'canadian dollar'],
-  CHF: ['chf', 'franc'],
-  SEK: ['sek', 'krona', 'kronor'],
-  NOK: ['nok', 'krone'],
-  DKK: ['dkk', 'krone'],
-  JPY: ['jpy', 'yen', '¥'],
+/**
+ * Currency marks, split into symbols (checked on the raw quote, because
+ * normalisation drops punctuation) and words (checked as whole tokens, so
+ * "eur" can never ride on "Europe" and "cad" on "Cadenabbia").
+ */
+const CURRENCY_MARKS: Record<string, { symbols: string[]; words: string[] }> = {
+  EUR: { symbols: ['€'], words: ['eur', 'euro', 'euros'] },
+  USD: { symbols: ['$', 'us$'], words: ['usd', 'dollar', 'dollars'] },
+  GBP: { symbols: ['£'], words: ['gbp', 'pound', 'pounds'] },
+  AUD: { symbols: ['a$', 'au$'], words: ['aud', 'australian'] },
+  CAD: { symbols: ['c$', 'ca$'], words: ['cad', 'canadian'] },
+  CHF: { symbols: [], words: ['chf', 'franc', 'francs'] },
+  SEK: { symbols: [], words: ['sek', 'krona', 'kronor'] },
+  NOK: { symbols: [], words: ['nok', 'krone', 'kroner'] },
+  DKK: { symbols: [], words: ['dkk', 'krone', 'kroner'] },
+  JPY: { symbols: ['¥'], words: ['jpy', 'yen'] },
 };
 
 function quoteHasCurrency(quote: string, currency: string): boolean {
-  const normalized = normalizeQuoteText(quote);
-  const code = currency.trim().toUpperCase();
-  if (normalized.includes(code.toLowerCase())) return true;
-  return (CURRENCY_SYMBOLS[code] ?? []).some((symbol) => normalized.includes(symbol));
+  const marks = CURRENCY_MARKS[currency.trim().toUpperCase()];
+  if (!marks) return false;
+  const raw = quote.toLowerCase();
+  if (marks.symbols.some((symbol) => raw.includes(symbol))) return true;
+  const words = new Set(normalizeQuoteText(quote).split(' '));
+  return marks.words.some((word) => words.has(word));
 }
 
 function quoteHasMoney(quote: string, money: Money): boolean {
@@ -84,21 +91,36 @@ const MONTHS = [
   'july', 'august', 'september', 'october', 'november', 'december',
 ];
 
-/** An ISO date is supported by the quote when its day, month name and year are all there. */
+/**
+ * An ISO date is supported by the quote when its day, month and year are all
+ * there. The day must be its own token (or a numeric form of the whole date),
+ * so a claim of the 1st never rides on the "15" of a different date.
+ */
 export function quoteHasDate(quote: string, iso: string): boolean {
-  const normalized = normalizeQuoteText(quote);
-  if (normalized.includes(iso)) return true;
   const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!parsed) return false;
   const [year, month, day] = [parsed[1]!, parsed[2]!, parsed[3]!];
-  const dayNumber = String(Number(day));
   const monthName = MONTHS[Number(month) - 1];
-  if (!monthName || !normalized.includes(year)) return false;
-  if (!normalized.includes(monthName)) {
-    // Numeric dates (15/01/2027 and 01/15/2027) are accepted in either order.
-    return normalized.includes(`${day}/${month}`) || normalized.includes(`${month}/${day}`);
+  const normalized = normalizeQuoteText(quote);
+  const tokensInQuote = new Set(normalized.split(' '));
+  if (!monthName || !tokensInQuote.has(year)) return false;
+
+  const dayForms = [day, String(Number(day))];
+  if (tokensInQuote.has(monthName)) {
+    return dayForms.some((form) =>
+      new RegExp(`(?:^|\\s)${form}(?:st|nd|rd|th)?(?:\\s|$)`).test(normalized),
+    );
   }
-  return normalized.includes(dayNumber);
+  // Numeric dates lose their separators in normalisation ("15/01/2027" →
+  // "15 01 2027"), so day, month and year may appear in either order.
+  const monthForms = [month, String(Number(month))];
+  return dayForms.some((dayForm) =>
+    monthForms.some((monthForm) =>
+      new RegExp(
+        `(?:^|\\s)(?:${dayForm}\\s+${monthForm}|${monthForm}\\s+${dayForm})\\s+${year}(?:\\s|$)`,
+      ).test(normalized),
+    ),
+  );
 }
 
 /** At least 60% of the claim's words must be in the quote, and every digit must be there. */
@@ -154,8 +176,13 @@ export interface ValidateOptions {
   officialUrl: string | null;
 }
 
+/**
+ * A URL counts as official only when it sits on the university's registrable
+ * domain. No known official domain means officialness cannot be proven, so the
+ * check fails closed: a third-party page can never verify anything.
+ */
 export function isOfficialUrl(url: string, officialDomains: string[] | undefined): boolean {
-  if (!officialDomains || officialDomains.length === 0) return true;
+  if (!officialDomains || officialDomains.length === 0) return false;
   const host = hostOf(url);
   if (!host) return false;
   const hosts = new Set<string>();

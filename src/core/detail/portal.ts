@@ -136,8 +136,11 @@ export async function fetchBpPortal(
   const finalUrl = await resolveFinalUrl(deps, link.href, signal);
   const finalHost = hostOf(finalUrl);
   if (!finalHost || isPortalHost(finalHost)) return { row: mapped, officialUrl: null };
+  // Only the university's own registrable domain counts as its official page:
+  // without a known website there is no domain to compare against, so the
+  // outbound link is not trusted.
   const websiteHost = row.university.website ? hostOf(row.university.website) : null;
-  if (websiteHost && registrableDomain(finalHost) !== registrableDomain(websiteHost)) {
+  if (!websiteHost || registrableDomain(finalHost) !== registrableDomain(websiteHost)) {
     return { row: mapped, officialUrl: null };
   }
   return { row: mapped, officialUrl: finalUrl };
