@@ -2,9 +2,10 @@
  * Personal verdicts (plan 44, layer 4): code, never AI.
  *
  * Compares the student's profile with the verified requirements, the country
- * rules and the published deadlines. `meets` is only produced from a verified
- * fact or a cited rule; a requirement we could not read becomes `unknown`, and
- * a missing profile answer becomes `needs_answer` with the fields to ask for.
+ * rules and the published deadlines. `meets`/`not_yet` are only used for
+ * requirements the student can satisfy; fee status and visa are information
+ * (`unknown`). Every verdict carries an i18n key and params so the UI renders
+ * it in en/es/vi; `text` stays as the English core fallback.
  */
 import type {
   CheckedFact,
@@ -12,7 +13,9 @@ import type {
   Level,
   PersonalVerdict,
   Profile,
+  ProfileField,
   ProgrammeDetail,
+  Verdict,
 } from '../contracts';
 import { normalizeText } from '../normalize';
 
@@ -68,7 +71,26 @@ export function cefrOf(kind: string, score: number): Level | null {
   return null;
 }
 
-function requirementFor(detail: ProgrammeDetail, profile: Profile): { diploma: string; text: CheckedFact<string> } | null {
+/** `needs` is either a real list of questions or absent, never an empty array. */
+function needsOf(needs: ProfileField[] | undefined): ProfileField[] | undefined {
+  return needs && needs.length > 0 ? needs : undefined;
+}
+
+function verdictOf(
+  item: PersonalVerdict['item'],
+  verdict: Verdict,
+  text: string,
+  key: string,
+  params?: Record<string, string | number>,
+  needs?: ProfileField[],
+): PersonalVerdict {
+  return { item, verdict, text, key, ...(params ? { params } : {}), needs: needsOf(needs) };
+}
+
+function requirementFor(
+  detail: ProgrammeDetail,
+  profile: Profile,
+): { diploma: string; text: CheckedFact<string> } | null {
   const wanted = [
     profile.diploma?.name,
     profile.diploma?.kind === 'IB' ? 'IB' : null,
@@ -102,41 +124,140 @@ export function ibThreshold(text: string): number | null {
   return value >= 24 && value <= 45 ? value : null;
 }
 
-function languageVerdict(detail: ProgrammeDetail, rules: CountryRulesResult | null, profile: Profile): PersonalVerdict | null {
+function languageVerdict(
+  detail: ProgrammeDetail,
+  rules: CountryRulesResult | null,
+  profile: Profile,
+): PersonalVerdict | null {
   const tests = detail.languageTests.filter(
     (entry) => entry.min.status === 'verified' || entry.min.status === 'conflicting',
   );
   const english = tests.find((entry) => normalizeText(entry.lang).startsWith('en')) ?? tests[0];
   if (english && typeof english.min.value === 'number') {
+    const min = english.min.value;
     const has = profile.languageTests ?? [];
     const same = has.find((test) => test.kind === english.kind);
     if (same) {
-      return same.score >= english.min.value
-        ? { item: 'language', verdict: 'meets', text: `Your ${same.kind} ${same.score} meets the published ${english.kind} ${english.min.value} minimum.` }
-        : { item: 'language', verdict: 'not_yet', text: `Your ${same.kind} ${same.score} is below the published ${english.kind} ${english.min.value} minimum.` };
+      return same.score >= min
+        ? verdictOf(
+            'language',
+            'meets',
+            `Your ${same.kind} ${same.score} meets the published ${english.kind} ${min} minimum.`,
+            'programme.verdictText.language.sameMeets',
+            { kind: same.kind, score: same.score, min },
+          )
+        : verdictOf(
+            'language',
+            'not_yet',
+            `Your ${same.kind} ${same.score} is below the published ${english.kind} ${min} minimum.`,
+            'programme.verdictText.language.sameNotYet',
+            { kind: same.kind, score: same.score, min },
+          );
     }
     const converted = has
       .map((test) => ({ test, cefr: cefrOf(test.kind, test.score) }))
-      .filter((entry): entry is { test: typeof has[number]; cefr: Level } => entry.cefr !== null);
-    const requiredCefr = cefrOf(english.kind, english.min.value);
+      .filter((entry): entry is { test: (typeof has)[number]; cefr: Level } => entry.cefr !== null);
+    const requiredCefr = cefrOf(english.kind, min);
     if (requiredCefr && converted.length > 0) {
       const best = converted.reduce((a, b) => (LEVEL_RANK[a.cefr] >= LEVEL_RANK[b.cefr] ? a : b));
+      const params = {
+        kind: best.test.kind,
+        score: best.test.score,
+        cefr: best.cefr,
+        reqKind: english.kind,
+        min,
+        reqCefr: requiredCefr,
+      };
       return LEVEL_RANK[best.cefr] >= LEVEL_RANK[requiredCefr]
-        ? { item: 'language', verdict: 'meets', text: `Your ${best.test.kind} ${best.test.score} (${best.cefr}) meets the ${english.kind} ${english.min.value} minimum (${requiredCefr}).` }
-        : { item: 'language', verdict: 'not_yet', text: `Your ${best.test.kind} ${best.test.score} (${best.cefr}) is below the ${english.kind} ${english.min.value} minimum (${requiredCefr}).` };
+        ? verdictOf(
+            'language',
+            'meets',
+            `Your ${best.test.kind} ${best.test.score} (${best.cefr}) meets the ${english.kind} ${min} minimum (${requiredCefr}).`,
+            'programme.verdictText.language.convertedMeets',
+            params,
+          )
+        : verdictOf(
+            'language',
+            'not_yet',
+            `Your ${best.test.kind} ${best.test.score} (${best.cefr}) is below the ${english.kind} ${min} minimum (${requiredCefr}).`,
+            'programme.verdictText.language.convertedNotYet',
+            params,
+          );
     }
-    return { item: 'language', verdict: 'needs_answer', text: 'Add your English test and score.', needs: ['languageTests'] };
+    return verdictOf(
+      'language',
+      'needs_answer',
+      'Add your English test and score.',
+      'programme.verdictText.language.needTest',
+      undefined,
+      ['languageTests'],
+    );
   }
 
   const floor = rules?.languageFloor.value ?? null;
   if (floor && /^[ABC][12]$/.test(floor)) {
     const level = profile.languages.find((entry) => entry.lang === 'en')?.level;
-    if (!level) return { item: 'language', verdict: 'needs_answer', text: 'Add your English level.', needs: ['languageTests'] };
+    if (!level) {
+      return verdictOf(
+        'language',
+        'needs_answer',
+        'Add your English level.',
+        'programme.verdictText.language.needLevel',
+        undefined,
+        ['languageTests'],
+      );
+    }
     return LEVEL_RANK[level] >= LEVEL_RANK[floor as Level]
-      ? { item: 'language', verdict: 'meets', text: `Your English ${level} meets the ${floor} national floor.` }
-      : { item: 'language', verdict: 'not_yet', text: `Your English ${level} is below the ${floor} national floor.` };
+      ? verdictOf(
+          'language',
+          'meets',
+          `Your English ${level} meets the ${floor} national floor.`,
+          'programme.verdictText.language.floorMeets',
+          { level, floor },
+        )
+      : verdictOf(
+          'language',
+          'not_yet',
+          `Your English ${level} is below the ${floor} national floor.`,
+          'programme.verdictText.language.floorNotYet',
+          { level, floor },
+        );
   }
   return null;
+}
+
+/** One deadline verdict per intake, earliest date per intake. */
+function deadlineVerdicts(detail: ProgrammeDetail, now: number): PersonalVerdict[] {
+  const earliest = new Map<string, string>();
+  for (const entry of detail.deadlines) {
+    const date = entry.date;
+    if (date.status !== 'verified' && date.status !== 'conflicting') continue;
+    if (typeof date.value !== 'string' || Number.isNaN(Date.parse(date.value))) continue;
+    const current = earliest.get(entry.intake);
+    if (!current || Date.parse(date.value) < Date.parse(current)) {
+      earliest.set(entry.intake, date.value);
+    }
+  }
+  return [...earliest.entries()]
+    .sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]))
+    .map(([intake, date]) => {
+      const upcoming = Date.parse(date) > now;
+      return upcoming
+        ? verdictOf(
+            'deadline',
+            'meets',
+            `${intake} deadline: ${date}.`,
+            'programme.verdictText.deadline.upcoming',
+            { intake, date },
+          )
+        : verdictOf(
+            'deadline',
+            'not_yet',
+            `The ${intake} deadline (${date}) has passed.`,
+            'programme.verdictText.deadline.passed',
+            { intake, date },
+          );
+    });
 }
 
 /**
@@ -154,18 +275,54 @@ export function computeVerdicts(
   if (rules) {
     const recognition = rules.recognition;
     if (recognition.value === 'direct') {
-      verdicts.push({ item: 'recognition', verdict: 'meets', text: recognition.reason });
+      verdicts.push(
+        verdictOf(
+          'recognition',
+          'meets',
+          recognition.reason,
+          'programme.verdictText.recognition.direct',
+        ),
+      );
     } else if (recognition.value === 'subject_restricted') {
-      verdicts.push({ item: 'recognition', verdict: 'needs_answer', text: recognition.reason, needs: recognition.needs ?? ['subjects'] });
-    } else if (recognition.value === 'foundation_year' || recognition.value === 'one_year_study') {
-      verdicts.push({ item: 'recognition', verdict: 'not_yet', text: recognition.reason });
+      verdicts.push(
+        verdictOf(
+          'recognition',
+          'needs_answer',
+          recognition.reason,
+          'programme.verdictText.recognition.subjectRestricted',
+          undefined,
+          recognition.needs ?? ['subjects'],
+        ),
+      );
+    } else if (recognition.value === 'foundation_year') {
+      verdicts.push(
+        verdictOf(
+          'recognition',
+          'not_yet',
+          recognition.reason,
+          'programme.verdictText.recognition.foundationYear',
+        ),
+      );
+    } else if (recognition.value === 'one_year_study') {
+      verdicts.push(
+        verdictOf(
+          'recognition',
+          'not_yet',
+          recognition.reason,
+          'programme.verdictText.recognition.oneYear',
+        ),
+      );
     } else {
-      verdicts.push({
-        item: 'recognition',
-        verdict: 'needs_answer',
-        text: recognition.reason,
-        needs: recognition.needs ?? (profile.diploma ? [] : ['diploma']),
-      });
+      verdicts.push(
+        verdictOf(
+          'recognition',
+          'needs_answer',
+          recognition.reason,
+          'programme.verdictText.recognition.unknown',
+          undefined,
+          recognition.needs ?? (profile.diploma ? [] : ['diploma']),
+        ),
+      );
     }
   }
 
@@ -176,12 +333,33 @@ export function computeVerdicts(
     const predicted = profile.grades?.ib?.predictedTotal;
     if (threshold !== null) {
       if (predicted === undefined) {
-        verdicts.push({ item: 'grades', verdict: 'needs_answer', text: `The programme asks for ${threshold} IB points.`, needs: ['grades'] });
+        verdicts.push(
+          verdictOf(
+            'grades',
+            'needs_answer',
+            `The programme asks for ${threshold} IB points.`,
+            'programme.verdictText.grades.need',
+            { points: threshold },
+            ['grades'],
+          ),
+        );
       } else {
         verdicts.push(
           predicted >= threshold
-            ? { item: 'grades', verdict: 'meets', text: `Your predicted ${predicted} points meet the published ${threshold}.` }
-            : { item: 'grades', verdict: 'not_yet', text: `Your predicted ${predicted} points are below the published ${threshold}.` },
+            ? verdictOf(
+                'grades',
+                'meets',
+                `Your predicted ${predicted} points meet the published ${threshold}.`,
+                'programme.verdictText.grades.meets',
+                { predicted, points: threshold },
+              )
+            : verdictOf(
+                'grades',
+                'not_yet',
+                `Your predicted ${predicted} points are below the published ${threshold}.`,
+                'programme.verdictText.grades.notYet',
+                { predicted, points: threshold },
+              ),
         );
       }
     }
@@ -192,8 +370,22 @@ export function computeVerdicts(
     const subjects = profile.grades?.ib?.subjects ?? [];
     verdicts.push(
       subjects.length === 0
-        ? { item: 'subjects', verdict: 'needs_answer', text: 'Add your IB subjects and levels.', needs: ['subjects'] }
-        : { item: 'subjects', verdict: 'needs_answer', text: 'Check the subject list against the published requirement.', needs: ['subjects'] },
+        ? verdictOf(
+            'subjects',
+            'needs_answer',
+            'Add your IB subjects and levels.',
+            'programme.verdictText.subjects.need',
+            undefined,
+            ['subjects'],
+          )
+        : verdictOf(
+            'subjects',
+            'needs_answer',
+            'Check the subject list against the published requirement.',
+            'programme.verdictText.subjects.check',
+            undefined,
+            ['subjects'],
+          ),
     );
   }
 
@@ -201,50 +393,64 @@ export function computeVerdicts(
   if (language) verdicts.push(language);
 
   if (rules) {
+    // Fee status is information, not a requirement: never "you meet this".
     const status = rules.feeStatus;
     verdicts.push(
       status.value === 'unknown'
-        ? {
-            item: 'fees',
-            verdict: 'needs_answer',
-            text: status.reason,
-            needs: status.needs ?? ['nationalities'],
-          }
-        : { item: 'fees', verdict: 'meets', text: status.reason },
+        ? verdictOf(
+            'fees',
+            'needs_answer',
+            status.reason,
+            'programme.verdictText.fees.need',
+            undefined,
+            status.needs ?? ['nationalities'],
+          )
+        : verdictOf(
+            'fees',
+            'unknown',
+            status.reason,
+            `programme.verdictText.fees.info.${status.value}`,
+          ),
     );
 
+    // Visa is information too: needing one is not a failed requirement.
     const visa = rules.visa;
     if (visa.value.required === true) {
       const funds = visa.value.fundsProof
-        ? ` Proof of funds: ${visa.value.fundsProof.amount} ${visa.value.fundsProof.currency}.`
-        : '';
-      verdicts.push({ item: 'visa', verdict: 'not_yet', text: `You will need a student visa.${funds}` });
+        ? `${visa.value.fundsProof.amount} ${visa.value.fundsProof.currency}`
+        : null;
+      verdicts.push(
+        verdictOf(
+          'visa',
+          'unknown',
+          visa.reason,
+          funds ? 'programme.verdictText.visa.requiredFunds' : 'programme.verdictText.visa.required',
+          funds ? { funds } : undefined,
+        ),
+      );
     } else if (visa.value.required === false) {
-      verdicts.push({ item: 'visa', verdict: 'meets', text: visa.reason });
+      verdicts.push(
+        verdictOf(
+          'visa',
+          'unknown',
+          visa.reason,
+          'programme.verdictText.visa.notRequired',
+        ),
+      );
     } else {
-      verdicts.push({
-        item: 'visa',
-        verdict: 'needs_answer',
-        text: visa.reason,
-        needs: visa.needs ?? ['nationalities'],
-      });
+      verdicts.push(
+        verdictOf(
+          'visa',
+          'needs_answer',
+          visa.reason,
+          'programme.verdictText.visa.need',
+          undefined,
+          visa.needs ?? ['nationalities'],
+        ),
+      );
     }
   }
 
-  const next = detail.deadlines
-    .map((entry) => entry.date)
-    .filter((date) => (date.status === 'verified' || date.status === 'conflicting') && Boolean(date.value))
-    .map((date) => date.value as string)
-    .filter((date) => !Number.isNaN(Date.parse(date)))
-    .sort()[0];
-  if (next) {
-    const upcoming = Date.parse(next) > now;
-    verdicts.push(
-      upcoming
-        ? { item: 'deadline', verdict: 'meets', text: `Next deadline: ${next}.` }
-        : { item: 'deadline', verdict: 'not_yet', text: `The published deadline ${next} has passed.` },
-    );
-  }
-
+  verdicts.push(...deadlineVerdicts(detail, now));
   return verdicts;
 }

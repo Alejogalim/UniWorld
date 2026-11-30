@@ -338,7 +338,11 @@ export type Verdict = 'meets' | 'not_yet' | 'needs_answer' | 'unknown';
 export interface PersonalVerdict {
   item: 'recognition' | 'subjects' | 'grades' | 'language' | 'fees' | 'visa' | 'deadline';
   verdict: Verdict;
+  /** English core sentence; the UI renders `key`/`params` in the student's language. */
   text: string;
+  /** i18n key (finder namespace) for the localized sentence. */
+  key?: string;
+  params?: Record<string, string | number>;
   needs?: ProfileField[];
 }
 
