@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.core.json --noEmit",
     "build:ror": "bun run scripts/build-ror.ts",
     "build:rules:de": "bun run scripts/build-rules-de.ts",
+    "build:careers": "bun run scripts/build-career-facts.ts",
     "search": "bun run scripts/search.ts",
     "provider": "bun run scripts/test-provider.ts",
     "counselor": "bun run scripts/counselor.ts",

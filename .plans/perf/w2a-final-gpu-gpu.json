@@ -1,0 +1,170 @@
+{
+  "label": "w2a-final-gpu",
+  "capturedAt": "2026-11-30T20:22:04.503Z",
+  "environment": "1440x900 @1x, ANGLE/OpenGL on NVIDIA RTX 5070, headless Chromium",
+  "build": "c1b0fc6+dirty",
+  "runs": [
+    {
+      "theme": "light",
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 0,
+        "presentedFrames": 285,
+        "rafFrames": 285,
+        "mainThreadMs": 120.86,
+        "mainThreadPct": 2.42
+      },
+      "drag": {
+        "globeFrames": 79,
+        "presentedFrames": 81,
+        "costP50": 2.2,
+        "costP95": 2.9,
+        "costMean": 2.28,
+        "intervalP50": 16.6,
+        "intervalP95": 17.2
+      },
+      "dragThrottled": {
+        "globeFrames": 72,
+        "presentedFrames": 82,
+        "costP50": 11.5,
+        "costP95": 17.3,
+        "costMean": 12.35,
+        "intervalP50": 16.3,
+        "intervalP95": 26.5
+      },
+      "finderFirstFrameMs": 644.4,
+      "fcpMs": 616,
+      "screenshots": [
+        ".plans/perf/w2a-final-gpu-gpu-light-idle.png",
+        ".plans/perf/w2a-final-gpu-gpu-light-dock.png",
+        ".plans/perf/w2a-final-gpu-gpu-light-2d-idle.png",
+        ".plans/perf/w2a-final-gpu-gpu-light-2d-selected.png",
+        ".plans/perf/w2a-final-gpu-gpu-light-2d-dock.png"
+      ],
+      "map2d": {
+        "firstFrameMs": 489.1,
+        "idle": {
+          "seconds": 5,
+          "canvasFrames": 0,
+          "presentedFrames": 298,
+          "mainThreadMs": 229.33,
+          "mainThreadPct": 4.59
+        },
+        "panZoom": {
+          "frames": 127,
+          "presentedFrames": 124,
+          "frameCostP50": 0,
+          "frameCostP95": 0.2,
+          "frameCostMean": 0.06,
+          "frameIntervalP50": 16.7,
+          "frameIntervalP95": 16.7,
+          "redraws": 1,
+          "redrawCostP50": 0.4,
+          "redrawCostP95": 0.4
+        },
+        "panZoomThrottled": {
+          "frames": 118,
+          "presentedFrames": 118,
+          "frameCostP50": 0.1,
+          "frameCostP95": 0.7,
+          "frameCostMean": 0.23,
+          "frameIntervalP50": 16.7,
+          "frameIntervalP95": 16.7,
+          "redraws": 3,
+          "redrawCostP50": 0.7,
+          "redrawCostP95": 1.6
+        },
+        "screenshots": [
+          ".plans/perf/w2a-final-gpu-gpu-light-2d-idle.png",
+          ".plans/perf/w2a-final-gpu-gpu-light-2d-selected.png",
+          ".plans/perf/w2a-final-gpu-gpu-light-2d-dock.png"
+        ]
+      }
+    },
+    {
+      "theme": "dark",
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 0,
+        "presentedFrames": 300,
+        "rafFrames": 300,
+        "mainThreadMs": 120.03,
+        "mainThreadPct": 2.4
+      },
+      "drag": {
+        "globeFrames": 81,
+        "presentedFrames": 75,
+        "costP50": 2.4,
+        "costP95": 3.9,
+        "costMean": 2.58,
+        "intervalP50": 16.6,
+        "intervalP95": 17.3
+      },
+      "dragThrottled": {
+        "globeFrames": 79,
+        "presentedFrames": 87,
+        "costP50": 9.8,
+        "costP95": 11.6,
+        "costMean": 9.88,
+        "intervalP50": 16.2,
+        "intervalP95": 18.9
+      },
+      "finderFirstFrameMs": 485.7,
+      "fcpMs": 528,
+      "screenshots": [
+        ".plans/perf/w2a-final-gpu-gpu-dark-idle.png",
+        ".plans/perf/w2a-final-gpu-gpu-dark-dock.png",
+        ".plans/perf/w2a-final-gpu-gpu-dark-2d-idle.png",
+        ".plans/perf/w2a-final-gpu-gpu-dark-2d-selected.png",
+        ".plans/perf/w2a-final-gpu-gpu-dark-2d-dock.png"
+      ],
+      "map2d": {
+        "firstFrameMs": 394.1,
+        "idle": {
+          "seconds": 5,
+          "canvasFrames": 0,
+          "presentedFrames": 300,
+          "mainThreadMs": 119.84,
+          "mainThreadPct": 2.4
+        },
+        "panZoom": {
+          "frames": 127,
+          "presentedFrames": 112,
+          "frameCostP50": 0.1,
+          "frameCostP95": 0.1,
+          "frameCostMean": 0.06,
+          "frameIntervalP50": 16.7,
+          "frameIntervalP95": 16.7,
+          "redraws": 1,
+          "redrawCostP50": 0.3,
+          "redrawCostP95": 0.3
+        },
+        "panZoomThrottled": {
+          "frames": 119,
+          "presentedFrames": 111,
+          "frameCostP50": 0.1,
+          "frameCostP95": 0.7,
+          "frameCostMean": 0.19,
+          "frameIntervalP50": 16.7,
+          "frameIntervalP95": 16.7,
+          "redraws": 3,
+          "redrawCostP50": 0.3,
+          "redrawCostP95": 2.1
+        },
+        "screenshots": [
+          ".plans/perf/w2a-final-gpu-gpu-dark-2d-idle.png",
+          ".plans/perf/w2a-final-gpu-gpu-dark-2d-selected.png",
+          ".plans/perf/w2a-final-gpu-gpu-dark-2d-dock.png"
+        ]
+      }
+    }
+  ],
+  "still": {
+    "seconds": 5,
+    "globeFrames": 0,
+    "presentedFrames": 0,
+    "rafFrames": 300,
+    "mainThreadMs": 58.02,
+    "mainThreadPct": 1.16
+  }
+}
