@@ -18,7 +18,7 @@
 //!
 //! Requests are serialised (one hidden window) and rate limited to one navigation per host per 2 s.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -49,6 +49,8 @@ fn hard_timeout() -> Duration {
 }
 /// Poll interval while waiting for the page.
 const POLL: Duration = Duration::from_millis(400);
+/// Bound on cancels that arrive before their request is registered; see `HiddenBrowser::cancel`.
+const MAX_EARLY_CANCELS: usize = 256;
 /// A single `eval_with_callback` that does not answer within this window is considered lost
 /// (the document was replaced by a navigation while the script was in flight).
 const EVAL_TIMEOUT: Duration = Duration::from_secs(3);
@@ -323,6 +325,8 @@ pub struct HiddenBrowser {
     window: AsyncMutex<Option<WebviewWindow<Wry>>>,
     last_hit: Mutex<HashMap<String, Instant>>,
     cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Cancels that arrived while their `invoke` was still in flight; consumed by `begin`.
+    early_cancels: Mutex<HashSet<String>>,
     next_id: AtomicU64,
 }
 
@@ -332,6 +336,7 @@ impl Default for HiddenBrowser {
             window: AsyncMutex::new(None),
             last_hit: Mutex::new(HashMap::new()),
             cancels: Mutex::new(HashMap::new()),
+            early_cancels: Mutex::new(HashSet::new()),
             // Seed from the pid so request ids (and the sessionStorage markers that survive a
             // navigation inside the page) never collide with a previous process run.
             next_id: AtomicU64::new(std::process::id() as u64 * 1_000_000),
@@ -343,7 +348,12 @@ impl HiddenBrowser {
     /// Registers the cancellation flag for `request_id` before the request starts, so a cancel
     /// that arrives while the request is queued for the shared window still works.
     pub fn begin(&self, request_id: &str) -> Arc<AtomicBool> {
-        let flag = Arc::new(AtomicBool::new(false));
+        // A cancel that beat the IPC message here starts the request already cancelled.
+        let cancelled_early = match self.early_cancels.lock() {
+            Ok(mut early) => early.remove(request_id),
+            Err(_) => false,
+        };
+        let flag = Arc::new(AtomicBool::new(cancelled_early));
         if let Ok(mut cancels) = self.cancels.lock() {
             cancels.insert(request_id.to_string(), flag.clone());
         }
@@ -351,7 +361,7 @@ impl HiddenBrowser {
     }
 
     pub fn cancel(&self, request_id: &str) -> bool {
-        match self.cancels.lock() {
+        let flagged = match self.cancels.lock() {
             Ok(cancels) => match cancels.get(request_id) {
                 Some(flag) => {
                     flag.store(true, Ordering::Relaxed);
@@ -359,6 +369,20 @@ impl HiddenBrowser {
                 }
                 None => false,
             },
+            Err(_) => false,
+        };
+        if flagged {
+            return true;
+        }
+        // Nothing registered yet: remember it so the request stops the moment it starts.
+        match self.early_cancels.lock() {
+            Ok(mut early) => {
+                if early.len() >= MAX_EARLY_CANCELS {
+                    early.clear();
+                }
+                early.insert(request_id.to_string());
+                true
+            }
             Err(_) => false,
         }
     }
@@ -658,6 +682,15 @@ pub async fn webview_fetch(
     timeout_ms: Option<u64>,
     request_id: String,
 ) -> Result<FetchOutcome, String> {
+    // The window is a real page; only public https documents may load in it, so the command
+    // cannot be used to read `file:` URLs or reach a service on the user's machine.
+    let parsed = Url::parse(&url).map_err(|e| format!("bad url: {e}"))?;
+    if parsed.scheme() != "https" {
+        return Err("only https pages can be fetched".to_string());
+    }
+    if parsed.host_str().map(crate::net::blocked_host).unwrap_or(true) {
+        return Err("local and private addresses are not allowed".to_string());
+    }
     let timeout = Duration::from_millis(
         timeout_ms
             .unwrap_or(DEFAULT_READY_TIMEOUT_MS)
@@ -1522,4 +1555,32 @@ fn script_daad_api() -> &'static str {
   out.net = (window.__uniworld_net || []).slice(-3);
   return out;
 }"#
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cancel_before_begin_flags_the_request() {
+        let browser = HiddenBrowser::default();
+        // The cancel can arrive while the `invoke` is still in flight.
+        assert!(browser.cancel("early"));
+        let flag = browser.begin("early");
+        assert!(flag.load(Ordering::Relaxed));
+        browser.end("early");
+        // The tombstone is consumed once, so a later request with the same id starts clean.
+        let next = browser.begin("early");
+        assert!(!next.load(Ordering::Relaxed));
+        browser.end("early");
+    }
+
+    #[test]
+    fn cancel_of_a_live_request_flags_it() {
+        let browser = HiddenBrowser::default();
+        let flag = browser.begin("live");
+        assert!(browser.cancel("live"));
+        assert!(flag.load(Ordering::Relaxed));
+        browser.end("live");
+    }
 }

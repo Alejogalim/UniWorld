@@ -12,7 +12,7 @@
 //! Outbound requests are https only. Errors are plain strings that are safe to show; nothing in
 //! here panics on bad input.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -28,6 +28,8 @@ const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const MAX_TIMEOUT_MS: u64 = 120_000;
 /// How often a waiting request checks its cancellation flag.
 const CANCEL_POLL: Duration = Duration::from_millis(50);
+/// Bound on cancels that arrive before their request is registered; see `net_cancel`.
+const MAX_EARLY_CANCELS: usize = 256;
 
 /// Per-host minimum interval between the *starts* of two requests to that host.
 ///
@@ -77,6 +79,8 @@ pub struct NetState {
     pacing: Pacing,
     last_hit: Mutex<HashMap<String, Instant>>,
     cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Cancels that arrived while their `invoke` was still in flight; consumed by `register`.
+    early_cancels: Mutex<HashSet<String>>,
 }
 
 impl Default for NetState {
@@ -88,9 +92,13 @@ impl Default for NetState {
 impl NetState {
     pub fn new(pacing: Pacing) -> Result<Self, String> {
         let client = reqwest::Client::builder()
-            // Redirects stay on https; a redirect to http is surfaced as the 3xx response.
+            // Redirects stay on https and on the public internet; a redirect to http or to a
+            // loopback/private address is surfaced as the 3xx response instead of being followed.
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.url().scheme() != "https" {
+                    return attempt.stop();
+                }
+                if attempt.url().host_str().map(blocked_host).unwrap_or(true) {
                     return attempt.stop();
                 }
                 if attempt.previous().len() >= 10 {
@@ -111,12 +119,18 @@ impl NetState {
             pacing,
             last_hit: Mutex::new(HashMap::new()),
             cancels: Mutex::new(HashMap::new()),
+            early_cancels: Mutex::new(HashSet::new()),
         })
     }
 
     fn register(&self, id: Option<&str>) -> Option<Arc<AtomicBool>> {
         let id = id?;
-        let flag = Arc::new(AtomicBool::new(false));
+        // A cancel that beat the IPC message here starts the request already cancelled.
+        let cancelled_early = match self.early_cancels.lock() {
+            Ok(mut early) => early.remove(id),
+            Err(_) => false,
+        };
+        let flag = Arc::new(AtomicBool::new(cancelled_early));
         if let Ok(mut cancels) = self.cancels.lock() {
             cancels.insert(id.to_string(), flag.clone());
         }
@@ -131,28 +145,43 @@ impl NetState {
         }
     }
 
-    /// Waits until this host may be hit again. Reserves the slot before returning, so concurrent
-    /// callers for the same host do not all fire at once.
+    /// Waits until this host may be hit again. The slot is reserved under the lock *before*
+    /// sleeping, so concurrent callers for one host get consecutive slots instead of all waking
+    /// at the same instant.
     async fn pace(&self, host: &str) {
         let gap = self.pacing.interval_for(host);
         if gap.is_zero() {
             return;
         }
-        let wait = {
-            let last = match self.last_hit.lock() {
-                Ok(last) => last,
-                Err(_) => return,
-            };
-            last.get(host).map(|t| gap.saturating_sub(t.elapsed()))
+        let wait = match self.last_hit.lock() {
+            Ok(mut last) => reserve(&mut last, host, gap, Instant::now()),
+            Err(_) => return,
         };
         if let Some(wait) = wait {
-            if !wait.is_zero() {
-                tokio::time::sleep(wait).await;
-            }
+            tokio::time::sleep(wait).await;
         }
-        if let Ok(mut last) = self.last_hit.lock() {
-            last.insert(host.to_string(), Instant::now());
-        }
+    }
+}
+
+/// Reserves the next start slot for `host` and returns how long the caller must wait for it.
+///
+/// Called with `last_hit` locked: the reservation is `max(now, previous + gap)`, so N concurrent
+/// callers are spaced `gap` apart even though none of them holds the lock while sleeping.
+fn reserve(
+    last: &mut HashMap<String, Instant>,
+    host: &str,
+    gap: Duration,
+    now: Instant,
+) -> Option<Duration> {
+    let target = match last.get(host) {
+        Some(previous) => (*previous + gap).max(now),
+        None => now,
+    };
+    last.insert(host.to_string(), target);
+    if target > now {
+        Some(target - now)
+    } else {
+        None
     }
 }
 
@@ -208,14 +237,66 @@ fn timeout_of(ms: Option<u64>) -> Duration {
     Duration::from_millis(ms)
 }
 
-/// Only https, no credentials embedded in the URL, and a real host.
+/// Hosts `net_*` will never contact: the loopback interface, private/link-local ranges and the
+/// local hostnames. `net_fetch` is reachable from the app webview, so it must not become a way to
+/// reach a service on the user's machine. (A public name that resolves to a private address is
+/// still possible; that needs a custom DNS resolver, which this app does not have.)
+pub(crate) fn blocked_host(host: &str) -> bool {
+    let lower = host.trim_end_matches('.').to_ascii_lowercase();
+    // `Url::host_str` keeps the brackets around an IPv6 literal.
+    let host = lower
+        .strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(&lower);
+    if host.is_empty() {
+        return true;
+    }
+    if host == "localhost" || host.ends_with(".localhost") {
+        return true;
+    }
+    if host.parse::<std::net::Ipv4Addr>().map(blocked_ipv4).unwrap_or(false) {
+        return true;
+    }
+    if host.parse::<std::net::Ipv6Addr>().map(blocked_ipv6).unwrap_or(false) {
+        return true;
+    }
+    false
+}
+
+fn blocked_ipv4(ip: std::net::Ipv4Addr) -> bool {
+    let o = ip.octets();
+    ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_broadcast()
+        || ip.is_documentation()
+        || o[0] == 0
+        || (o[0] == 100 && (64..128).contains(&o[1])) // carrier-grade NAT 100.64.0.0/10
+}
+
+fn blocked_ipv6(ip: std::net::Ipv6Addr) -> bool {
+    let o = ip.octets();
+    ip.is_loopback()
+        || ip.is_unspecified()
+        || ip.is_multicast()
+        || (o[0] & 0xfe) == 0xfc // unique local fc00::/7
+        || (o[0] == 0xfe && (o[1] & 0xc0) == 0x80) // link local fe80::/10
+        || ip.to_ipv4_mapped().map(blocked_ipv4).unwrap_or(false)
+}
+
+/// Only https, no credentials embedded in the URL, a real host, and no local/private address.
 fn checked_url(raw: &str) -> Result<Url, String> {
     let url = Url::parse(raw).map_err(|e| format!("bad url: {e}"))?;
     if url.scheme() != "https" {
         return Err("only https requests are allowed".to_string());
     }
-    if url.host_str().unwrap_or("").is_empty() {
+    let host = url.host_str().unwrap_or("");
+    if host.is_empty() {
         return Err("url has no host".to_string());
+    }
+    if blocked_host(host) {
+        return Err("local and private addresses are not allowed".to_string());
     }
     if !url.username().is_empty() || url.password().is_some() {
         return Err("credentials in the url are not allowed".to_string());
@@ -319,19 +400,35 @@ impl Utf8Chunker {
 
     fn push(&mut self, chunk: &[u8]) -> String {
         self.pending.extend_from_slice(chunk);
-        match std::str::from_utf8(&self.pending) {
-            Ok(text) => {
-                let out = text.to_string();
-                self.pending.clear();
-                out
-            }
-            Err(err) => {
-                let valid = err.valid_up_to();
-                let out = String::from_utf8_lossy(&self.pending[..valid]).into_owned();
-                self.pending.drain(..valid);
-                out
+        let mut out = String::new();
+        loop {
+            // Taken out of `self` so the borrow of the buffer and the re-assignment can coexist.
+            let pending = std::mem::take(&mut self.pending);
+            match std::str::from_utf8(&pending) {
+                Ok(text) => {
+                    out.push_str(text);
+                    break;
+                }
+                Err(err) => {
+                    let valid = err.valid_up_to();
+                    match err.error_len() {
+                        // A complete but invalid sequence (not a chunk boundary): replace it and
+                        // keep going, so malformed input cannot stall the stream or grow forever.
+                        Some(invalid) => {
+                            out.push_str(&String::from_utf8_lossy(&pending[..valid + invalid]));
+                            self.pending = pending[valid + invalid..].to_vec();
+                        }
+                        // An incomplete sequence at the end: hold it for the next chunk.
+                        None => {
+                            out.push_str(&String::from_utf8_lossy(&pending[..valid]));
+                            self.pending = pending[valid..].to_vec();
+                            break;
+                        }
+                    }
+                }
             }
         }
+        out
     }
 
     fn finish(&mut self) -> String {
@@ -410,10 +507,12 @@ pub async fn net_stream(
     outcome
 }
 
-#[tauri::command]
-pub fn net_cancel(state: State<'_, NetState>, id: String) -> bool {
-    match state.cancels.lock() {
-        Ok(cancels) => match cancels.get(&id) {
+/// Stops the request with this `id`. The flag is also recorded when no request is registered yet
+/// — the `invoke` carrying it may still be in flight — so a cancel issued right after the call is
+/// never a no-op. Returns true when a live request was flagged or the cancel was recorded.
+fn cancel(state: &NetState, id: &str) -> bool {
+    let flagged = match state.cancels.lock() {
+        Ok(cancels) => match cancels.get(id) {
             Some(flag) => {
                 flag.store(true, Ordering::Relaxed);
                 true
@@ -421,7 +520,25 @@ pub fn net_cancel(state: State<'_, NetState>, id: String) -> bool {
             None => false,
         },
         Err(_) => false,
+    };
+    if flagged {
+        return true;
     }
+    match state.early_cancels.lock() {
+        Ok(mut early) => {
+            if early.len() >= MAX_EARLY_CANCELS {
+                early.clear();
+            }
+            early.insert(id.to_string());
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+#[tauri::command]
+pub fn net_cancel(state: State<'_, NetState>, id: String) -> bool {
+    cancel(&state, &id)
 }
 
 #[cfg(test)]
@@ -434,6 +551,48 @@ mod tests {
         assert!(checked_url("ftp://example.com").is_err());
         assert!(checked_url("https://user:pw@example.com").is_err());
         assert!(checked_url("https://example.com/a").is_ok());
+    }
+
+    #[test]
+    fn local_and_private_hosts_are_refused() {
+        for url in [
+            "https://localhost/api",
+            "https://foo.localhost/api",
+            "https://127.0.0.1/api",
+            "https://10.1.2.3/api",
+            "https://192.168.0.1/api",
+            "https://172.16.5.4/api",
+            "https://169.254.1.1/api",
+            "https://0.0.0.0/api",
+            "https://100.64.0.1/api",
+            "https://[::1]/api",
+            "https://[fd00::1]/api",
+            "https://[fe80::1]/api",
+            "https://[::ffff:127.0.0.1]/api",
+        ] {
+            assert!(checked_url(url).is_err(), "{url} must be refused");
+        }
+        for host in ["omnisearch.bachelorsportal.com", "currency.prtl.co", "8.8.8.8"] {
+            assert!(!blocked_host(host), "{host} must be allowed");
+        }
+    }
+
+    #[test]
+    fn one_slot_per_host_even_with_concurrent_callers() {
+        let gap = Duration::from_millis(1_000);
+        let t0 = Instant::now();
+        let mut last = HashMap::new();
+        // Sequential: the first caller goes now, the second waits one full gap.
+        assert_eq!(reserve(&mut last, "h", gap, t0), None);
+        assert_eq!(reserve(&mut last, "h", gap, t0), Some(gap));
+        // A caller arriving while the queued slot is still one gap away waits for that slot.
+        assert_eq!(reserve(&mut last, "h", gap, t0 + gap / 2), Some(gap + gap / 2));
+        // After an idle period shorter than the accumulated queue, it still waits.
+        assert_eq!(reserve(&mut last, "h", gap, t0 + gap * 2), Some(gap));
+        // A host that has been idle for longer than the gap is not delayed.
+        assert_eq!(reserve(&mut last, "h", gap, t0 + gap * 10), None);
+        // Other hosts have their own slot.
+        assert_eq!(reserve(&mut last, "other", gap, t0), None);
     }
 
     #[test]
@@ -474,11 +633,36 @@ mod tests {
     }
 
     #[test]
-    fn utf8_chunker_holds_an_invalid_tail_until_finish() {
+    fn utf8_chunker_replaces_a_lone_invalid_byte_immediately() {
         let mut chunker = Utf8Chunker::new();
-        // A lone 0xff may be the first byte of a sequence; hold it until the stream ends.
-        assert_eq!(chunker.push(&[0xff]), "");
-        assert_eq!(chunker.finish(), "\u{fffd}");
+        // 0xff can never start a UTF-8 sequence, so it is replaced at once, not held.
+        assert_eq!(chunker.push(&[0xff]), "\u{fffd}");
         assert_eq!(chunker.finish(), "");
+    }
+
+    #[test]
+    fn utf8_chunker_replaces_invalid_bytes_instead_of_stalling() {
+        let mut chunker = Utf8Chunker::new();
+        // 0xff is never a valid UTF-8 lead byte, so it must be replaced immediately and the rest
+        // of the chunk emitted; the old code held the whole chunk back.
+        assert_eq!(chunker.push(&[0xff, b'a', b'b']), "\u{fffd}ab");
+        assert!(chunker.pending.is_empty());
+    }
+
+    #[test]
+    fn cancel_before_the_request_registers_still_stops_it() {
+        let state = NetState::new(Pacing::default()).unwrap();
+        assert!(cancel(&state, "early"));
+        let flag = state.register(Some("early")).unwrap();
+        assert!(flag.load(Ordering::Relaxed), "a pre-registration cancel must flag the request");
+        // The tombstone is consumed once: a later request reusing the id starts clean.
+        let next = state.register(Some("early")).unwrap();
+        assert!(!next.load(Ordering::Relaxed));
+
+        let live = state.register(Some("live")).unwrap();
+        assert!(cancel(&state, "live"));
+        assert!(live.load(Ordering::Relaxed));
+        state.unregister(Some("live"));
+        state.unregister(Some("early"));
     }
 }

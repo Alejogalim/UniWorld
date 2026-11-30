@@ -31,7 +31,14 @@ import type {
   SourceAdapter,
   SourceListResult,
 } from '../contracts';
-import { MemorySourceCache, hashString, isFresh, stableKey, type SourceCache } from './cache';
+import {
+  MemorySourceCache,
+  hashString,
+  isFresh,
+  sqliteSourceCache,
+  stableKey,
+  type SourceCache,
+} from './cache';
 import {
   CONTINENT_REGION_IDS,
   cityFromLocation,
@@ -411,7 +418,10 @@ export function createBachelorsportalAdapter(options: BachelorsportalOptions = {
           if (!mapped || seen.has(mapped.sourceKey)) continue;
           seen.add(mapped.sourceKey);
           rows.push(mapped);
-          opts.onRow?.(mapped);
+          // The cache keeps every row (its key has no `freeOnly`), but a streamed row must obey
+          // the same local filter as the final list, so the UI never shows a paid programme in a
+          // free-only search.
+          if (acceptRow(mapped, query)) opts.onRow?.(mapped);
         }
         if (results.length < BP_PAGE_SIZE) break;
         offset += BP_PAGE_SIZE;
@@ -434,14 +444,22 @@ export function createBachelorsportalAdapter(options: BachelorsportalOptions = {
   };
 }
 
-/** Free-only is the one Finder filter the API cannot express; it is applied to cached rows. */
-function applyLocalFilters(rows: ProgrammeRow[], query: ProgrammeQuery): ProgrammeRow[] {
-  if (!query.freeOnly) return rows;
-  return rows.filter((row) => row.tuition !== undefined && row.tuition.amount === 0);
+/** Free-only is the one Finder filter the API cannot express; it is applied to cached rows and
+ * to rows streamed through `onRow`. */
+function acceptRow(row: ProgrammeRow, query: ProgrammeQuery): boolean {
+  return !query.freeOnly || (row.tuition !== undefined && row.tuition.amount === 0);
 }
 
-/** Default adapter for the app: SQLite cache, live rate table, current clock. */
-export const bachelorsportal: SourceAdapter = createBachelorsportalAdapter();
+function applyLocalFilters(rows: ProgrammeRow[], query: ProgrammeQuery): ProgrammeRow[] {
+  if (!query.freeOnly) return rows;
+  return rows.filter((row) => acceptRow(row, query));
+}
+
+/**
+ * Default adapter for the app: the 7-day SQLite cache, the live rate table and the current clock.
+ * `createBachelorsportalAdapter()` keeps the in-memory cache so tests never touch the database.
+ */
+export const bachelorsportal: SourceAdapter = createBachelorsportalAdapter({ cache: sqliteSourceCache });
 
 // ---------------------------------------------------------------- programme page
 

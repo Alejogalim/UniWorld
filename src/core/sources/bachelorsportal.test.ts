@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { FetchPort, FetchResult, ProgrammeQuery } from '../contracts';
+import type { FetchPort, FetchResult, ProgrammeQuery, ProgrammeRow } from '../contracts';
 import deBachelor from './fixtures/bp-search-de-bachelor.json';
 import deComputerScience from './fixtures/bp-search-de-computer-science.json';
 import programmeLd from './fixtures/bp-programme-12950-ld.json';
@@ -7,6 +7,7 @@ import ratesFixture from './fixtures/bp-currency-rates.json';
 import {
   BP_MAX_ROWS,
   BP_SEARCH_URL,
+  bachelorsportal,
   buildSearchFilters,
   createBachelorsportalAdapter,
   degreeFromFacts,
@@ -19,7 +20,7 @@ import {
   type BpRow,
   type BpSearchResponse,
 } from './bachelorsportal';
-import { MemorySourceCache, hashString, isFresh, stableKey } from './cache';
+import { MemorySourceCache, hashString, isFresh, sqliteSourceCache, stableKey } from './cache';
 import { countryCodeFromLocation, regionIdForContinent } from './countries';
 import { matchDegreeTypes, matchDiscipline } from './disciplines';
 import { createRatesProvider, parseRates, toEur } from './rates';
@@ -265,6 +266,24 @@ describe('paging, cap and truncation', () => {
     expect(free.rows.length).toBeLessThan(paid.rows.length);
     expect(free.rows.every((r) => r.tuition?.amount === 0)).toBe(true);
   });
+
+  it('never streams a paid row through onRow for a free-only search', async () => {
+    const page = deBachelor as BpSearchResponse;
+    const adapter = createBachelorsportalAdapter({
+      cache: new MemorySourceCache(),
+      now: () => 1_800_000_000_000,
+    });
+    const streamed: ProgrammeRow[] = [];
+    const result = await adapter.list(
+      query({ fieldOfStudy: [], freeOnly: true }),
+      new StubFetch(() => jsonResponse(page)),
+      { onRow: (row) => streamed.push(row) },
+    );
+    expect(streamed.length).toBeGreaterThan(0);
+    expect(streamed.every((r) => r.tuition?.amount === 0)).toBe(true);
+    // The streamed rows are exactly the rows the caller ends up with, in order.
+    expect(streamed).toEqual(result.rows);
+  });
 });
 
 describe('cache', () => {
@@ -296,6 +315,26 @@ describe('cache', () => {
     const second = new StubFetch(() => jsonResponse(deComputerScience));
     await adapter.list(query(), second);
     expect(second.calls.length).toBeGreaterThan(0);
+  });
+
+  it('wires the app adapter to the SQLite cache', async () => {
+    // The production instance must survive a restart, so it uses `source_cache` (migration 009),
+    // not the in-memory map.
+    let asked = false;
+    const original = sqliteSourceCache.get;
+    sqliteSourceCache.get = async () => {
+      asked = true;
+      return null;
+    };
+    try {
+      await bachelorsportal.list(
+        query({ fieldOfStudy: [] }),
+        new StubFetch(() => jsonResponse(deComputerScience)),
+      );
+    } finally {
+      sqliteSourceCache.get = original;
+    }
+    expect(asked).toBe(true);
   });
 
   it('treats malformed or old timestamps as stale', () => {
