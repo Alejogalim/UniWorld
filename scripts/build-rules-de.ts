@@ -241,7 +241,7 @@ function countryCodeMap(): Map<string, string> {
 }
 
 /** Rule class index shared with src/core/rules/de.ts. */
-const CLASS_INDEX: Record<string, number> = { DZG: 0, FZG: 1, FSP: 2 };
+const CLASS_INDEX: Record<string, number> = { DZG: 0, FZG: 1, FSP: 2, KZG: 3, EZLF: 4, FFSP: 5 };
 
 /** School-leaving certificates only: drop degrees and supporting documents. */
 const SKIP_GROUPS = /^(Studienabschlüsse|Zusatzdokument)/i;

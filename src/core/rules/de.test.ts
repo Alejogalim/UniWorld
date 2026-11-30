@@ -240,6 +240,37 @@ describe('German recognition', () => {
     expect(result.recognition.needs).toContain('subjects');
   });
 
+  it('compensates a Standard Level grade 3 with a Higher Level grade 5 (KMK §1d)', () => {
+    const subjects = [
+      { name: 'English A: Literature', level: 'HL' as const, score: 5 },
+      { name: 'Spanish B', level: 'SL' as const, score: 3 },
+      { name: 'Mathematics: Analysis and Approaches', level: 'HL' as const, score: 6 },
+      { name: 'Biology', level: 'HL' as const, score: 5 },
+      { name: 'History', level: 'SL' as const, score: 4 },
+      { name: 'Economics', level: 'SL' as const, score: 4 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+  });
+
+  it('treats an anabin FFSP case (subject-oriented Studienkolleg) as a foundation year', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['EC'],
+        diploma: { kind: 'NATIONAL', country: 'EC', name: 'Titulo de Bachiller Tecnico Industrial' },
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.reason).not.toContain('KZG');
+  });
+
   it('asks for the diploma when it is missing', () => {
     const result = evaluateGermany(student({ nationalities: ['CO'] }));
     expect(result.recognition.value).toBe('unknown');
@@ -286,6 +317,17 @@ describe('German routes, deadlines and visa', () => {
       '2028-01-15',
       '2028-07-15',
     ]);
+  });
+
+  it('falls back to the current date when ctx.today is not a date', () => {
+    const result = evaluateGermany(student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA }), {
+      today: '2026-13-40',
+    });
+    const uniAssist = result.routes.find((route) => route.name === 'uni-assist');
+    expect(uniAssist?.deadlines.length).toBeGreaterThan(0);
+    for (const deadline of uniAssist?.deadlines ?? []) {
+      expect(deadline.date).toMatch(/^\d{4}-(01-15|07-15)$/);
+    }
   });
 
   it('requires a visa and €11,904 funds proof for non-EU students', () => {

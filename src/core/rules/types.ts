@@ -11,8 +11,10 @@ import type { RecognitionClass } from '../contracts';
 /**
  * [class, years of higher education required, text index]
  *
- * class: 0 direct (DZG), 1 subject_restricted (FZG), 2 foundation_year (FSP),
- * 3 unknown (KZG — no university access). Text index is -1 when absent.
+ * class (the anabin rule abbreviation): 0 direct (DZG), 1 subject_restricted
+ * (FZG), 2 foundation_year (FSP), 3 unknown, no access (KZG), 4 unknown,
+ * individual decision (EZLF), 5 foundation_year (FFSP, subject-oriented
+ * Studienkolleg). Text index is -1 when absent.
  */
 export type DeRuleTuple = [number, number, number];
 

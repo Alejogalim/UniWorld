@@ -96,6 +96,34 @@ describe('build-rules-de compaction', () => {
     expect(stripHtml('')).toBeNull();
   });
 
+  it('keeps every anabin rule class distinct (FFSP is a Studienkolleg, not KZG)', () => {
+    const pool = new StringPool();
+    const [certificate] = packCertificates(
+      [
+        {
+          id: '1',
+          country: { nameShort: 'Ecuador' },
+          nameShort: 'Titulo de Bachiller',
+          certificateGroup: { nameShort: 'Sekundarschulabschlusszeugnisse' },
+          casegroups: [
+            {
+              nameShort: 'ECU-BV05',
+              rules: [
+                { ruletype: { abbreviation: 'FFSP' }, studies: true, studiesLength: '0.5' },
+                { ruletype: { abbreviation: 'EZLF' } },
+              ],
+            },
+          ],
+        },
+      ],
+      pool,
+      new Map([['Ecuador', 'EC']]),
+    );
+    const rules = certificate[4][0][2];
+    expect(rules.map((rule) => rule[0])).toEqual([5, 4]);
+    expect(rules.map((rule) => rule[1])).toEqual([0.5, 0]);
+  });
+
   it('drops degrees, supporting documents and certificates without cases', () => {
     const pool = new StringPool();
     const countries = new Map([['USA', 'US']]);

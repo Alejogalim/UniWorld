@@ -43,8 +43,10 @@ const CLASSES: RecognitionClass[] = [
   'subject_restricted',
   'foundation_year',
   'unknown',
+  'unknown',
+  'foundation_year',
 ];
-const ABBREVIATIONS = ['DZG', 'FZG', 'FSP', 'KZG'];
+const ABBREVIATIONS = ['DZG', 'FZG', 'FSP', 'KZG', 'EZLF', 'FFSP'];
 
 function textAt(index: number): string | null {
   return index < 0 ? null : (data.anabin.strings[index] ?? null);
@@ -309,7 +311,8 @@ function ibRecognition(
       (subject) =>
         subject !== below[0] &&
         subject.score >= rules.compensationGrade &&
-        subject.level === below[0].level,
+        // KMK §1d: "another subject of at least the same level of difficulty".
+        (subject.level === 'HL' || subject.level === below[0].level),
     );
     gradesOk = compensator && total >= rules.compensationTotal;
   }
@@ -535,6 +538,18 @@ function bestCase(
   return best;
 }
 
+/** The anabin class behind an `unknown` outcome: KZG means no access, EZLF an individual decision. */
+function noAccessNote(kase: DeCase): string {
+  const abbreviations = kase.rules.map((rule) => rule.a);
+  if (abbreviations.includes('EZLF')) {
+    return ' anabin decides this case individually (EZLF): ask the university or the ZAB.';
+  }
+  if (abbreviations.includes('KZG')) {
+    return ' This certificate does not open university access (KZG).';
+  }
+  return ' anabin lists no admission class for this case: ask the university or the ZAB.';
+}
+
 function genericRecognition(
   profile: Profile,
   diploma: NonNullable<Profile['diploma']>,
@@ -586,7 +601,7 @@ function genericRecognition(
   const detail = condition ? `: ${clamp(condition)}` : '.';
   const reason =
     outcome.cls === 'unknown'
-      ? `anabin ${certificate.n}, case ${outcome.kase.id}${detail} This certificate does not open university access (KZG).`
+      ? `anabin ${certificate.n}, case ${outcome.kase.id}${detail}${noAccessNote(outcome.kase)}`
       : `anabin ${certificate.n}, case ${outcome.kase.id}${detail}`;
 
   return {
@@ -618,12 +633,19 @@ function recognitionVerdict(profile: Profile): RuleVerdict<RecognitionClass> {
 
 // ---------- routes and deadlines ----------
 
+/** `ctx.today` when it parses, otherwise the current date, so both the year and the window agree. */
+function todayDate(ctx: GermanyContext): Date {
+  if (!ctx.today) return new Date();
+  const parsed = new Date(ctx.today);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
 function resolveIntakeYear(profile: Profile, ctx: GermanyContext): number {
   if (profile.intakeYear) return profile.intakeYear;
-  const today = ctx.today ? new Date(ctx.today) : new Date();
-  const year = Number.isNaN(today.getTime()) ? DATA.effectiveYear : today.getUTCFullYear();
+  const current = todayDate(ctx);
+  const year = current.getUTCFullYear();
   const winterDeadline = new Date(Date.UTC(year, 6, 15));
-  return today.getTime() <= winterDeadline.getTime() ? year : year + 1;
+  return current.getTime() <= winterDeadline.getTime() ? year : year + 1;
 }
 
 function deadlinesFor(
@@ -633,7 +655,7 @@ function deadlinesFor(
   summer: boolean,
 ): RouteDeadline[] {
   const year = resolveIntakeYear(profile, ctx);
-  const todayIso = ctx.today ?? new Date().toISOString().slice(0, 10);
+  const todayIso = todayDate(ctx).toISOString().slice(0, 10);
   const out: RouteDeadline[] = [];
   if (summer) {
     const date = `${year}-${DATA.curated.deadlines.summerEnd}`;
