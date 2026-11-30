@@ -1,0 +1,4027 @@
+{
+ "spike": "W0.2 Bachelorsportal webview decision gate",
+ "date": "2026-11-30",
+ "machine": {
+  "os": "linux 7.2.15-4-omarchy x86_64",
+  "session": "X11 :0 with a window manager",
+  "tauri": "2.12.7",
+  "webview_engine": "webkit2gtk (wry 0.57.3)",
+  "build": "cargo build (debug), WEBKIT_DISABLE_DMABUF_RENDERER=1",
+  "network": "example.com unreachable from this machine (curl status 000)"
+ },
+ "runs": {
+  "A_hidden": {
+   "env": {
+    "UNIWORLD_SPIKE": "full",
+    "UNIWORLD_SPIKE_READY_MS": 25000,
+    "UNIWORLD_SPIKE_HARD_S": 40
+   },
+   "window": "visible(false) — fully hidden",
+   "scenarios": [
+    {
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/robots.txt",
+     "name": "smoke",
+     "nav_attempts": 0,
+     "navigated": true,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/robots.txt",
+      "readyState": "complete",
+      "title": ""
+     },
+     "ready_ms": 406,
+     "timed_out": false,
+     "title": "",
+     "total_ms": 1182,
+     "url": "https://www.bachelorsportal.com/robots.txt",
+     "value": {
+      "hasTauriInternals": "object",
+      "href": "https://www.bachelorsportal.com/robots.txt",
+      "readyState": "complete",
+      "text": "User-agent: *\nAllow: /\nDisallow: /search/*?kw\nDisallow: /Admin/\nDisallow: /cdn-cgi/\nDisallow: /Fupcah.php\nDisallow: /Sentinel.php\nDisallow: /Offline.html\nDisallow: /Offline.js\nDisallow: /gsi/\nDisallow",
+      "title": ""
+     },
+     "window_created": true,
+     "window_visible": false
+    },
+    {
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "name": "a_listing",
+     "nav_attempts": 0,
+     "navigated": true,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/search/bachelor/germany",
+      "readyState": "complete",
+      "title": "495 Bachelor's degrees in Germany | Bachelorsportal"
+     },
+     "ready_ms": 1144,
+     "timed_out": false,
+     "title": "495 Bachelor's degrees in Germany | Bachelorsportal",
+     "total_ms": 2062,
+     "url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "value": {
+      "anchorAncestors": [
+       [
+        "a.VisitProgramme.SkeletonBlock.block15",
+        "div.Footer.with-featured",
+        "section.Card.ProgrammeCard",
+        "div.ProgrammeCards",
+        "div.PageContent",
+        "section.mdc-layout-grid__cell--span-8-desktop.mdc-layout-grid__cell--span-8-tablet.mdc-layout-grid",
+        "div.mdc-layout-grid__inner"
+       ],
+       [
+        "a.VisitProgramme.SkeletonBlock.block15",
+        "div.Footer.with-featured",
+        "section.Card.ProgrammeCard",
+        "div.ProgrammeCards",
+        "div.PageContent",
+        "section.mdc-layout-grid__cell--span-8-desktop.mdc-layout-grid__cell--span-8-tablet.mdc-layout-grid",
+        "div.mdc-layout-grid__inner"
+       ],
+       [
+        "a.VisitProgramme.SkeletonBlock.block15",
+        "div.Footer.with-featured",
+        "section.Card.ProgrammeCard",
+        "div.ProgrammeCards",
+        "div.PageContent",
+        "section.mdc-layout-grid__cell--span-8-desktop.mdc-layout-grid__cell--span-8-tablet.mdc-layout-grid",
+        "div.mdc-layout-grid__inner"
+       ]
+      ],
+      "anchorCount": 20,
+      "bodyChars": 11653,
+      "bodyHead": "Menu\nProgrammes\nUniversities\nCountries\nScholarships\nResources\nView all Bachelor Programmes\nPopular Filters\nOnline Bachelor's\nPart-Time Bachelor's\nAffordable Bachelor's\nMore Popular Filters\nPopular Filters\nOnline Bachelor's\nPart-Time Bachelor's\nAffordable Bachelor's\n2 Years Bachelor's\n3 Years Bachelo...[+317]",
+      "cardCount": 20,
+      "cards": [
+       {
+        "href": "https://www.bachelorsportal.com/studies/338736/business-finance.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "Business Finance",
+         "EU Business School",
+         "4,2",
+         "(94)",
+         "München, Germany +1",
+         "Throughout this Business Finance BA programme from EU Business School, students will learn how to make decisions based on financial risk and opportunity, anticipate their clients’ needs and efficiently manage financial resources while balancing risk and profitability.",
+         "B.Sc.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 165,007/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/445912/business-administration.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "Business Administration",
+         "EU Business School",
+         "4,2",
+         "(94)",
+         "München, Germany",
+         "The Business Administration programme from EU Business School is a comprehensive degree that will prepare you for a full range of functions within the business world, making you a valuable asset to any organization.",
+         "B.B.A.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 165,007/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/70088/management.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "Management",
+         "ESCP Business School",
+         "4,4",
+         "(42)",
+         "Berlin, Germany +5",
+         "The Management programme from ESCP Business School awards a degree issued by the French Ministry of Education and up to two additional degrees issued by the UK and German governments.",
+         "B.Sc.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 198,682/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/465909/business-management-with-accounting-and-finance.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "(Hons) Business Management with Accounting and Finance",
+         "Lancaster University Leipzig",
+         "5,0",
+         "(2)",
+         "Leipzig, Germany",
+         "Discover how finance influences every aspect of modern business. Combining core management principles with accounting and financial expertise, this degree develops the commercial awareness and analytical understanding needed to make informed business decisions. Lancaster University is in the UK Top ...[+92]",
+         "B.Sc.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 124,597/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/24698/global-economics-and-management.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "Global Economics and Management",
+         "Constructor University",
+         "4,4",
+         "(61)",
+         "Bremen, Germany",
+         "Top 20% in Worldwide",
+         "The undergraduate program in Global Economics and Management at Constructor University provides students with a comprehensive understanding of the complex and interrelated economic and political forces that shape our globalized world.",
+         "B.A.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 267,716/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/508529/marketing-and-digital-communications.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "Marketing and Digital Communications",
+         "European University Cyprus (EUC)",
+         "3,8",
+         "(41)",
+         "Online",
+         "In a world of Followers and Influencers, Big Data and Segment-of-One marketing, organizations need people who can help build brands",
+         "B.B.A.",
+         "Full-time",
+         "Online",
+         "4 yearsSEK 103,719/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/490320/computer-science-applied-artificial-intelligence.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "Computer Science - Applied Artificial Intelligence",
+         "IU International University of Applied Sciences",
+         "4,3",
+         "(274)",
+         "Köln, Germany",
+         "The Computer Science - Applied Artificial Intelligence course from IU International University of Applied Sciences equips you with essential foundations across the field while giving you real-world experience through a mandatory internship.",
+         "B.Sc.",
+         "Full-time",
+         "On-campus",
+         "Guaranteed Scholarship",
+         "SEK 8,500/yr",
+         "3 yearsSEK 6,970/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/466980/economics-and-politics.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "Economics and Politics",
+         "Forward College",
+         "4,6",
+         "(16)",
+         "Berlin, Germany +2",
+         "The Economics and Politics course from Forward College is an exciting intellectual journey that will offer you the widest range of opportunities whether you wish to work in business or government.",
+         "B.Sc.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 218,887/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/356625/bachelor-of-arts-in-venture-creation.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "Bachelor of Arts in Venture Creation",
+         "Tomorrow University of Applied Sciences",
+         "4,9",
+         "(11)",
+         "Online",
+         "Bachelor of Arts in Venture Creation at Tomorrow University: a 100% online, state-recognized German degree for aspiring founders and intrapreneurs. Learn to validate ideas, secure funding, and grow purposeful ventures through challenge-based learning with real industry partners, while working full-t...[+4]",
+         "B.A.",
+         "Part-time",
+         "Online",
+         "3 yearsSEK 5,455/module",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/427082/international-relations-and-diplomacy.html",
+        "html": "<section class=\"Card ProgrammeCard\" data-v-9316e20e=\"\" data-v-59694b3a=\"\" data-v-1413bef2=\"\"><!--[--><div class=\"ProgrammeHeader withLogo\" data-v-59694b3a=\"\" data-v-032303c5=\"\"><div class=\"ProgrammeExternalServices\" data-v-032303c5=\"\" data-v-0bb4501c=\"\"><!----><div class=\"WishlistButton SkeletonBloc...[+316]",
+        "lines": [
+         "International Relations and Diplomacy",
+         "Schiller International University",
+         "4,2",
+         "(19)",
+         "Heidelberg, Germany +3",
+         "This International Relations and Diplomacy BSc programme from Schiller International University prepares you to analyze global systems, lead cross-cultural dialogue, and shape international policy.",
+         "B.A.",
+         "Full-time",
+         "On-campus",
+         "4 yearsSEK 173,089/yr",
+         "Featured",
+         "View Programme Information"
+        ],
+        "university": null
+       }
+      ],
+      "containers": [
+       {
+        "cls": "OmnisearchWrapper",
+        "html": "<main class=\"OmnisearchWrapper\" data-v-cd3f3e6c=\"\"><div class=\"mdc-layout-grid GridInContainer\" data-v-cd3f3e6c=\"\"><div class=\"mdc-layout-grid__inner\" data-v-cd3f3e6c=\"\"><section class=\"mdc-layout-grid__cell--span-4-desktop mdc-layout-grid__cell--span-8-tablet mdc-layout-grid__cell--span-4-phone\" da...[+316]",
+        "id": null,
+        "tag": "MAIN"
+       }
+      ],
+      "controlCount": 36,
+      "cookie": "slr_visitor_segment=r0o3d3e0; StudyPortals-trck=%7B%22ip%22%3A%2290.129.241.55%22%2C%22uuid%22%3A%225cb2abb2-72e2-4716-ba01-fa7492e3f44b%22%2C%22lang%22%3A%22en-GB%22%2C%22origin%22%3A26%2C%22origin_iso%22%3A%22se%22%2C%22search%22%3Anull%2C%22tap_groups%22%3Anull%2C%22previousPage%22%3A%22%22%7D; g...[+316]",
+      "countHints": [
+       "495 Bachelor",
+       "495 Bachelor"
+      ],
+      "filterControls": [
+       {
+        "checked": false,
+        "cls": "",
+        "expanded": null,
+        "id": "InlineSearch",
+        "name": null,
+        "role": null,
+        "tag": "INPUT",
+        "text": "",
+        "type": "text"
+       },
+       {
+        "checked": false,
+        "cls": "SearchButton isPanelClosed",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "Clear",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Clear all",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "ChipRemove",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Remove tag",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "Clear",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Clear",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "NationalitySelector",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "For students from Sweden",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "SelectorPill CurrencySelectorBtn",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "SEK",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "SelectorPill SortBtn",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Relevance",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "FilterBtn",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Filters",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "IconOnlyButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to wishlist",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "FooterScrollToTopButton canHover",
+        "expanded": null,
+        "id": "js-FooterScrollToTopClick",
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Top",
+        "type": null
+       },
+       {
+        "checked": false,
+        "cls": "DriverButton LocalizationPreferencesButton js-showLocalizationPreferences",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "SE SEK",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "PreferredSourceButton js-preferredSourceButton",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "Link",
+        "expanded": null,
+        "id": "AddToHomeScreen",
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Add to home screen",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": "cfT5lw cf1wJl cf3DZO cfPp6g cf2Lf6 cf8Oal cfvM+7",
+        "expanded": "false",
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Our (1) Partner(s)",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": " cf2Lf6 cf8Oal",
+        "expanded": "false",
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Adjust cookie preferences",
+        "type": "button"
+       },
+       {
+        "checked": false,
+        "cls": " cf2Lf6 cf8Oal",
+        "expanded": null,
+        "id": null,
+        "name": null,
+        "role": null,
+        "tag": "BUTTON",
+        "text": "Accept all cookies",
+        "type": "button"
+       }
+      ],
+      "filterScopeCount": 3,
+      "filterSections": [
+       {
+        "cls": "Selection",
+        "optionCount": 2,
+        "options": [
+         "Clear all",
+         "Remove tag"
+        ],
+        "title": "Selected filters Clear all"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 0,
+        "options": [],
+        "title": "Field of Study"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 1,
+        "options": [
+         "Clear"
+        ],
+        "title": "Location Clear"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 0,
+        "options": [],
+        "title": "University"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 0,
+        "options": [],
+        "title": "Tuition Fee"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 0,
+        "options": [],
+        "title": "Duration"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 0,
+        "options": [],
+        "title": "Format"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 0,
+        "options": [],
+        "title": "Attendance"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 0,
+        "options": [],
+        "title": "Degree Type"
+       },
+       {
+        "cls": "Accordion isCollapsed",
+        "optionCount": 0,
+        "options": [],
+        "title": "Special Programme"
+       }
+      ],
+      "headingTexts": [
+       {
+        "cls": "SubSectionContentTitle SubSectionContentTitleDesktop",
+        "tag": "SPAN",
+        "text": "Programmes in Trending Countries"
+       },
+       {
+        "cls": "SectionContentColumnRight CountriesColumnLeft",
+        "tag": "SECTION",
+        "text": "Programmes in Trending Countries United Kingdom United States Australia Germany Canada France Italy Netherland"
+       },
+       {
+        "cls": "SubSectionContentTitle",
+        "tag": "SPAN",
+        "text": "Programmes in Trending Countries"
+       },
+       {
+        "cls": "ScholarshipResourceTitle",
+        "tag": "SPAN",
+        "text": "Studyportals €10,000 Scholarship"
+       },
+       {
+        "cls": "Counter",
+        "tag": "DIV",
+        "text": "2.2k"
+       },
+       {
+        "cls": "Counter",
+        "tag": "DIV",
+        "text": "4.2k"
+       },
+       {
+        "cls": "Counter",
+        "tag": "DIV",
+        "text": "15.6k"
+       },
+       {
+        "cls": "Counter",
+        "tag": "DIV",
+        "text": "21.1k"
+       },
+       {
+        "cls": "Counter",
+        "tag": "DIV",
+        "text": "10.7k"
+       },
+       {
+        "cls": "Counter",
+        "tag": "DIV",
+        "text": "7.9k"
+       }
+      ],
+      "href": "https://www.bachelorsportal.com/search/bachelor/germany",
+      "ipcProbe": "__uniworld_acl_probe__ not allowed. Plugin not found",
+      "navTiming": {
+       "dcl": 319,
+       "load": 1080,
+       "type": "navigate"
+      },
+      "net": [
+       {
+        "at": 436,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"pv\",\"url\":\"https://www.bachelorsportal.com/search/bachelor/germany\",\"page\":\"495 Bachelor's degrees in Germany | Bachelorsportal\",\"eid\":\"f132ffed-dda6-4042-8e89-6abf6431bcc0\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\"...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 537,
+        "body": "",
+        "ct": "application/json; charset=utf-8",
+        "error": null,
+        "head": ")]}'\n[[\"_HB3suS2vW4RHRc5gYRFssoDVizWU0yery-qHTaxRsw\"],null,0,1,1,90,120,null,0]",
+        "kind": "xhr",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://accounts.google.com/gsi/status?client_id=1064731348760-6b451k3ij3nif4a9bfislhs2p1lkbg05.apps.googleusercontent.com&cas=e%2F6Lh5VascExXSCbPexUfFTQH3fAStR3su6nMNa6aJE&bs=FuEYPcWCQaOoXK0K8RhX2y5uA11nLwzsHQZwKJ04yNw&is_itp=true"
+       },
+       {
+        "at": 634,
+        "body": "baCQAfqSnJjDtKbWY5hGXHmu66Dbc5xKdnsHc5zS96mA2nzPjyzICA$lBjyD1peI3yYhDoyUBMh7afAyB6aPkmV6O5wQarwba8S78mJAQk5Kwf$JT8IgIEB91RfCZtsM45mWioR+t9WJVKRLPN-Xr6xKQAnyykQMK-f3kMdCBNLK-rZlI9-yqXzurKQ9ht08i0i9q0juRMVgfTXn-uTiubNGZEUCg7hiIqq3BQ44x3KunDz$PJO-JfjD+Og0ih$-Wdh01QNmYPaeEAC33putLT3kT3pryLtzwomeSpZfjuF2...[+317]",
+        "ct": "application/json; charset=UTF-8",
+        "error": null,
+        "head": "{\"i\":60,\"n\":false}",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://www.bachelorsportal.com/cdn-cgi/challenge-platform/h/g/precursor/b9d4778be3d9/0.37628769200940626:1796059821:VrfkE3gEq8Gfr2h9OGWKh_uB3JAChcblVLLwNmxUdLw/a62bc7abcb33bdce"
+       },
+       {
+        "at": 744,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"BigData\",\"se_ac\":\"gtm_initialization\",\"se_la\":\"function=snwplw\",\"eid\":\"6751d12e-3208-43d6-8b80-702b65b9bbfe\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"la...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 818,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"v\":\"6482a2b4-69c8-4e56-9f84-456d828a9138\"}",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/version.json?v=1796061998968"
+       },
+       {
+        "at": 867,
+        "body": null,
+        "ct": "application/json; charset=utf-8",
+        "error": null,
+        "head": "{\"countryCode\":\"SE\",\"proxy\":false,\"region\":\"O\",\"status\":\"success\"}",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://edge.cookiefirst.com/prod/location?origin=www.bachelorsportal.com"
+       },
+       {
+        "at": 971,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"widget\":{\"heading\":{\"tcfLead\":\"Privacy Settings\",\"lead\":\"We use cookies to improve your experience!\",\"tcfIntroTitle\":\"We use cookies to improve your experience!\",\"tcfIntro\":\"<p>Clicking on the <strong>\\u201cAccept all\\u201d<\\/strong> button means you accept the Studyportals privacy policy and allo...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/lang-widget-en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 1010,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"gvlSpecificationVersion\":3,\"vendorListVersion\":187,\"tcfPolicyVersion\":5,\"lastUpdated\":\"2026-11-26T16:00:19Z\",\"purposes\":{\"1\":{\"id\":1,\"name\":\"Store and\\/or access information on a device\",\"description\":\"Cookies, device or similar online identifiers (e.g. login-based identifiers, randomly assigned i...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/tcf/en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 1012,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"SessionService\",\"se_ac\":\"initializing\",\"se_la\":\"completed\",\"se_va\":\"7\",\"eid\":\"df01ddaf-c62d-4bfb-adad-17daa8b4ffb5\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UT...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 1016,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"BigData\",\"se_ac\":\"pageview\",\"se_la\":\"function=snwplw\",\"eid\":\"d0ca8764-b4f3-4248-b457-c1beb04a4685\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"r...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 1086,
+        "body": null,
+        "ct": "text/css",
+        "error": null,
+        "head": ".cookiefirst-root {--banner-font-family: inherit !important;--banner-box-width: 100;--banner-font-size: 12px !important;--banner-bg-color: rgba(255,255,255,1) !important;--banner-shadow: 0.1 !important;--banner-text-color: rgba(49, 50, 51, 1) !important;--banner-outline-color: rgba(249, 92, 57, 1) !...[+317]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/styles.css?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       }
+      ],
+      "pagination": [
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/?redirect=false",
+        "tag": "A",
+        "text": ""
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "#Programmes",
+        "tag": "A",
+        "text": "Programmes"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "#Universities",
+        "tag": "A",
+        "text": "Universities"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "#CountriesMenu",
+        "tag": "A",
+        "text": "Countries"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "#ScholarshipsAndFunding",
+        "tag": "A",
+        "text": "Scholarships"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "#Resources",
+        "tag": "A",
+        "text": "Resources"
+       },
+       {
+        "aria": null,
+        "cls": "AllLinks",
+        "href": "https://www.bachelorsportal.com/search/bachelor",
+        "tag": "A",
+        "text": "View all Bachelor Programmes"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/online",
+        "tag": "A",
+        "text": "Online Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/part-time",
+        "tag": "A",
+        "text": "Part-Time Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/affordable",
+        "tag": "A",
+        "text": "Affordable Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "js-NotLinkable",
+        "href": "#popular-filters",
+        "tag": "A",
+        "text": "More Popular Filters"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/online",
+        "tag": "A",
+        "text": "Online Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/part-time",
+        "tag": "A",
+        "text": "Part-Time Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/affordable",
+        "tag": "A",
+        "text": "Affordable Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/2-years",
+        "tag": "A",
+        "text": "2 Years Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/3-years",
+        "tag": "A",
+        "text": "3 Years Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/4-years",
+        "tag": "A",
+        "text": "4 Years Bachelor's"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/business-management",
+        "tag": "A",
+        "text": "Business & Management"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/engineering-technology",
+        "tag": "A",
+        "text": "Engineering & Technology"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/medicine-health",
+        "tag": "A",
+        "text": "Medicine & Health"
+       },
+       {
+        "aria": null,
+        "cls": "js-NotLinkable",
+        "href": "#more-disciplines",
+        "tag": "A",
+        "text": "More Disciplines"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/agriculture-forestry",
+        "tag": "A",
+        "text": "Agriculture & Forestry"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/applied-sciences-professions",
+        "tag": "A",
+        "text": "Applied Sciences & Professions"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/arts-design-architecture",
+        "tag": "A",
+        "text": "Arts, Design & Architecture"
+       },
+       {
+        "aria": null,
+        "cls": "",
+        "href": "https://www.bachelorsportal.com/search/bachelor/business-management",
+        "tag": "A",
+        "text": "Business & Management"
+       }
+      ],
+      "paginationHtml": "<nav class=\"Pagination\" data-current-page=\"1\" data-total-pages=\"25\" data-v-9316e20e=\"\" data-v-918cd54d=\"\"><!----><span class=\"Text\" data-v-918cd54d=\"\"> Page 1 of 25</span><a aria-label=\"Next page\" title=\"Next page\" href=\"/search/bachelor/germany?page=2\" rel=\"next\" name=\"next\" class=\"PaginationButton...[+130]",
+      "readyState": "complete",
+      "resultCardClasses": [
+       "A.VisitProgramme SkeletonBlock block15",
+       "SECTION.Card ProgrammeCard",
+       "DIV.ProgrammeCards"
+      ],
+      "rows": [
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/338736/business-finance.html\" target=\"_self\" data-allow-mismatch...[+78]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/338736/business-finance.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/445912/business-administration.html\" target=\"_self\" data-allow-m...[+85]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/445912/business-administration.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/70088/management.html\" target=\"_self\" data-allow-mismatch=\"attri...[+71]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/70088/management.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/465909/business-management-with-accounting-and-finance.html\" tar...[+109]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/465909/business-management-with-accounting-and-finance.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/24698/global-economics-and-management.html\" target=\"_self\" data-...[+92]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/24698/global-economics-and-management.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/508529/marketing-and-digital-communications.html\" target=\"_self\"...[+98]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/508529/marketing-and-digital-communications.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/490320/computer-science-applied-artificial-intelligence.html\" ta...[+110]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/490320/computer-science-applied-artificial-intelligence.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/466980/economics-and-politics.html\" target=\"_self\" data-allow-mi...[+84]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/466980/economics-and-politics.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/356625/bachelor-of-arts-in-venture-creation.html\" target=\"_self\"...[+98]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/356625/bachelor-of-arts-in-venture-creation.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/427082/international-relations-and-diplomacy.html\" target=\"_self...[+99]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/427082/international-relations-and-diplomacy.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/310416/illustration.html\" target=\"_self\" data-allow-mismatch=\"at...[+74]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/310416/illustration.html"
+       },
+       {
+        "boxClass": "Footer with-featured",
+        "boxHtml": "<div class=\"Footer with-featured\" data-v-1413bef2=\"\"><span class=\"Featured SkeletonBlock block14\" data-v-1413bef2=\"\"> Featured </span><!--[--><a class=\"VisitProgramme SkeletonBlock block15\" href=\"https://www.bachelorsportal.com/studies/136052/international-business-administration.html\" target=\"_self...[+99]",
+        "lines": [
+         "Featured",
+         "View Programme Information"
+        ],
+        "title": "View Programme Information",
+        "university": null,
+        "url": "https://www.bachelorsportal.com/studies/136052/international-business-administration.html"
+       }
+      ],
+      "studyHrefsSample": [
+       "https://www.bachelorsportal.com/studies/338736/business-finance.html",
+       "https://www.bachelorsportal.com/studies/445912/business-administration.html",
+       "https://www.bachelorsportal.com/studies/70088/management.html",
+       "https://www.bachelorsportal.com/studies/465909/business-management-with-accounting-and-finance.html",
+       "https://www.bachelorsportal.com/studies/24698/global-economics-and-management.html",
+       "https://www.bachelorsportal.com/studies/508529/marketing-and-digital-communications.html",
+       "https://www.bachelorsportal.com/studies/490320/computer-science-applied-artificial-intelligence.html",
+       "https://www.bachelorsportal.com/studies/466980/economics-and-politics.html",
+       "https://www.bachelorsportal.com/studies/356625/bachelor-of-arts-in-venture-creation.html",
+       "https://www.bachelorsportal.com/studies/427082/international-relations-and-diplomacy.html"
+      ],
+      "tauriInternals": "object",
+      "title": "495 Bachelor's degrees in Germany | Bachelorsportal",
+      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+      "uniqueStudyHrefs": 20
+     },
+     "window_created": false,
+     "window_visible": false
+    },
+    {
+     "compare": {
+      "page1_cards": 10,
+      "page1_first_href": "https://www.bachelorsportal.com/studies/338736/business-finance.html",
+      "page2_cards": 5,
+      "page2_first_href": "https://www.bachelorsportal.com/studies/330486/business.html",
+      "same_first_card": false
+     },
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/search/bachelor/germany?page=2",
+     "name": "b_pagination",
+     "nav_attempts": 0,
+     "navigated": true,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/search/bachelor/germany?page=2",
+      "readyState": "complete",
+      "title": "495 Bachelor's degrees in Germany | Bachelorsportal"
+     },
+     "ready_ms": 926,
+     "timed_out": false,
+     "title": "495 Bachelor's degrees in Germany | Bachelorsportal",
+     "total_ms": 1976,
+     "url": "https://www.bachelorsportal.com/search/bachelor/germany?page=2",
+     "value": {
+      "anchorCount": 20,
+      "bodyHead": "Menu\nProgrammes\nUniversities\nCountries\nScholarships\nResources\nView all Bachelor Programmes\nPopular Filters\nOnline Bachelor's\nPart-Time Bachelor's\nAffordable Bachelor's\nMore Popular Filters\nPopular Filters\nOnline Bachelor's\nPart-Time Bachelor's\nAffordable Bachelor's\n2 Years Bachelor's\n3 Years Bachelo...[+316]",
+      "cardCount": 20,
+      "countHints": [
+       "495 Bachelor",
+       "495 Bachelor"
+      ],
+      "firstCards": [
+       {
+        "href": "https://www.bachelorsportal.com/studies/330486/business.html",
+        "lines": [
+         "Business (Hons)",
+         "EU Business School",
+         "4,2",
+         "(94)",
+         "München, Germany",
+         "This Business (Hons) BA program from EU Business School is designed to provide a clearly structured business education through a strong grounding in fundamental business concepts, ideas, practices and methodologies.",
+         "B.A.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 165,007/yr"
+        ]
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/505166/applied-artificial-intelligence.html",
+        "lines": [
+         "Applied Artificial Intelligence",
+         "SRH University",
+         "4,2",
+         "(28)",
+         "Heidelberg, Germany",
+         "Shape the future with AI. The Applied Artificial Intelligence degree from SRH University gives you the tools to build intelligent applications and launch your career in one of the world's most exciting fields.",
+         "B.Sc.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 111,127/yr"
+        ]
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/135425/international-business-management.html",
+        "lines": [
+         "International Business Management",
+         "Fresenius University of Applied Sciences",
+         "4,1",
+         "(22)",
+         "Berlin, Germany +4",
+         "The Bachelor’s study programme in International Business Management course at Fresenius University of Applied Sciences will prepare you for a successful career in a global world. Besides business and economics, the programme has a particular focus on intercultural management and digital transformati...[+3]",
+         "B.A.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 127,965/yr"
+        ]
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/277342/finance-and-management.html",
+        "lines": [
+         "Finance and Management",
+         "CBS International Business School",
+         "4,5",
+         "(14)",
+         "Köln, Germany",
+         "The Finance and Management course from CBS International Business School, prepares you to combine a deep understanding of financial markets, corporate strategy, and management with analytical precision and practical experience.",
+         "B.Sc.",
+         "Full-time",
+         "On-campus",
+         "3 yearsSEK 134,026/yr"
+        ]
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/504553/bachelor-of-arts-in-business-administration.html",
+        "lines": [
+         "Bachelor of Arts in Business Administration",
+         "Tomorrow University of Applied Sciences",
+         "4,9",
+         "(11)",
+         "Online",
+         "Bachelor of Arts in Business Administration at Tomorrow University: a 100% online, state-recognized German degree for aspiring business managers. Learn finance, people management, and organizational change through challenge-based learning with real industry partners, while working full-time.",
+         "B.A.",
+         "Full-time",
+         "+2",
+         "Online"
+        ]
+       }
+      ],
+      "firstRows": [
+       {
+        "href": "https://www.bachelorsportal.com/studies/330486/business.html",
+        "title": "View Programme Information"
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/505166/applied-artificial-intelligence.html",
+        "title": "View Programme Information"
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/135425/international-business-management.html",
+        "title": "View Programme Information"
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/277342/finance-and-management.html",
+        "title": "View Programme Information"
+       },
+       {
+        "href": "https://www.bachelorsportal.com/studies/504553/bachelor-of-arts-in-business-administration.html",
+        "title": "View Programme Information"
+       }
+      ],
+      "href": "https://www.bachelorsportal.com/search/bachelor/germany?page=2",
+      "navTiming": {
+       "dcl": 116,
+       "load": 704
+      },
+      "net": [
+       {
+        "at": 162,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"pv\",\"url\":\"https://www.bachelorsportal.com/search/bachelor/germany?page=2\",\"page\":\"495 Bachelor's degrees in Germany | Bachelorsportal\",\"eid\":\"440755c6-c7ee-43bd-8acf-33edc95aa969\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 200,
+        "body": "",
+        "ct": "application/json; charset=utf-8",
+        "error": null,
+        "head": ")]}'\n[[\"Kgez6519bP3tYnFa4JAz0lv88XgVijtF7k5lXTYsaAc\"],null,0,1,1,90,120,null,0]",
+        "kind": "xhr",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://accounts.google.com/gsi/status?client_id=1064731348760-6b451k3ij3nif4a9bfislhs2p1lkbg05.apps.googleusercontent.com&cas=PcX3ynh9C7VGh4fVFriDv9VitTo4%2Fwyh2pyNVdMOfag&bs=FuEYPcWCQaOoXK0K8RhX2y5uA11nLwzsHQZwKJ04yNw&is_itp=true"
+       },
+       {
+        "at": 279,
+        "body": "baCQAfqSnJjDtKbWY5hGfH47NXDbc5xKdnsHc5zS96mA2nzPjyzICA$lBjyD1peI3yYhDoyUBMh7afAyB6aPkmV6O5wQarwba8S78mJAQk5Kwf$JT8IgIEB91RfCZtsM45mWioR+t9WJVKRLPN-Xr6xKQAnyykQMK-f3kMdCBNLK-rZlI9-yqXzurKQ9ht08i0ahqBEuMRKLFHnSsR61c$Nc9EuCc9Me+plajzmpaHGPjpp-6DQN57$sPHLBk$EJ1mQz6BZ+7zisR9E4$2JEHWOV5ez7DcuBwfzdahUf0y-g...[+317]",
+        "ct": "application/json; charset=UTF-8",
+        "error": null,
+        "head": "{\"i\":60,\"n\":false}",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://www.bachelorsportal.com/cdn-cgi/challenge-platform/h/g/precursor/b9d4778be3d9/0.37628769200940626:1796059821:VrfkE3gEq8Gfr2h9OGWKh_uB3JAChcblVLLwNmxUdLw/a62baa29c8c13904"
+       },
+       {
+        "at": 389,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"BigData\",\"se_ac\":\"gtm_initialization\",\"se_la\":\"function=snwplw\",\"eid\":\"6de117d9-7d85-4bf6-99c3-7f0b3c0f3a8e\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"la...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 424,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"v\":\"6482a2b4-69c8-4e56-9f84-456d828a9138\"}",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/version.json?v=1796062000575"
+       },
+       {
+        "at": 424,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"SessionService\",\"se_ac\":\"initializing\",\"se_la\":\"completed\",\"se_va\":\"3\",\"eid\":\"5919fcc6-29b7-41f4-9708-5d12c13d8d30\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UT...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 465,
+        "body": null,
+        "ct": "application/json; charset=utf-8",
+        "error": null,
+        "head": "{\"countryCode\":\"SE\",\"proxy\":false,\"region\":\"O\",\"status\":\"success\"}",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://edge.cookiefirst.com/prod/location?origin=www.bachelorsportal.com"
+       },
+       {
+        "at": 568,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"widget\":{\"heading\":{\"tcfLead\":\"Privacy Settings\",\"lead\":\"We use cookies to improve your experience!\",\"tcfIntroTitle\":\"We use cookies to improve your experience!\",\"tcfIntro\":\"<p>Clicking on the <strong>\\u201cAccept all\\u201d<\\/strong> button means you accept the Studyportals privacy policy and allo...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/lang-widget-en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 604,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"gvlSpecificationVersion\":3,\"vendorListVersion\":187,\"tcfPolicyVersion\":5,\"lastUpdated\":\"2026-11-26T16:00:19Z\",\"purposes\":{\"1\":{\"id\":1,\"name\":\"Store and\\/or access information on a device\",\"description\":\"Cookies, device or similar online identifiers (e.g. login-based identifiers, randomly assigned i...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/tcf/en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 620,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"BigData\",\"se_ac\":\"pageview\",\"se_la\":\"function=snwplw\",\"eid\":\"80af44ea-8570-4345-a97d-4142a3bdf22d\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"r...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 645,
+        "body": null,
+        "ct": "text/css",
+        "error": null,
+        "head": ".cookiefirst-root {--banner-font-family: inherit !important;--banner-box-width: 100;--banner-font-size: 12px !important;--banner-bg-color: rgba(255,255,255,1) !important;--banner-shadow: 0.1 !important;--banner-text-color: rgba(49, 50, 51, 1) !important;--banner-outline-color: rgba(249, 92, 57, 1) !...[+317]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/styles.css?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 702,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"c02fa114-e906-4471-9f97-597f3df86081\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 807,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"GoogleAdManager\",\"se_ac\":\"non_interactive\",\"se_la\":\"setup_triggered\",\"eid\":\"5869337e-240d-4b2e-afb0-eb61e7b35249\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 879,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"Browser\",\"se_ac\":\"Adblocker\",\"se_la\":\"Unblocked\",\"se_pr\":\"tracker version=1.0.0\",\"eid\":\"c4185eb6-04bf-40c8-9f20-52f79370d76d\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       }
+      ],
+      "pagination": [
+       {
+        "href": "/search/bachelor/germany?page=3",
+        "tag": "A",
+        "text": ""
+       }
+      ],
+      "title": "495 Bachelor's degrees in Germany | Bachelorsportal",
+      "uniqueStudyHrefs": 20
+     },
+     "window_created": false,
+     "window_visible": false
+    },
+    {
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "name": "e_sitemap",
+     "nav_attempts": 0,
+     "navigated": true,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/search/bachelor/germany",
+      "readyState": "complete",
+      "title": "495 Bachelor's degrees in Germany | Bachelorsportal"
+     },
+     "ready_ms": 712,
+     "timed_out": false,
+     "title": "495 Bachelor's degrees in Germany | Bachelorsportal",
+     "total_ms": 2438,
+     "url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "value": {
+      "href": "https://www.bachelorsportal.com/search/bachelor/germany",
+      "net": [
+       {
+        "at": 620,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"widget\":{\"heading\":{\"tcfLead\":\"Privacy Settings\",\"lead\":\"We use cookies to improve your experience!\",\"tcfIntroTitle\":\"We use cookies to improve your experience!\",\"tcfIntro\":\"<p>Clicking on the <strong>\\u201cAccept all\\u201d<\\/strong> button means you accept the Studyportals privacy policy and allo...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/lang-widget-en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 657,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"gvlSpecificationVersion\":3,\"vendorListVersion\":187,\"tcfPolicyVersion\":5,\"lastUpdated\":\"2026-11-26T16:00:19Z\",\"purposes\":{\"1\":{\"id\":1,\"name\":\"Store and\\/or access information on a device\",\"description\":\"Cookies, device or similar online identifiers (e.g. login-based identifiers, randomly assigned i...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/tcf/en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 696,
+        "body": null,
+        "ct": "text/css",
+        "error": null,
+        "head": ".cookiefirst-root {--banner-font-family: inherit !important;--banner-box-width: 100;--banner-font-size: 12px !important;--banner-bg-color: rgba(255,255,255,1) !important;--banner-shadow: 0.1 !important;--banner-text-color: rgba(49, 50, 51, 1) !important;--banner-outline-color: rgba(249, 92, 57, 1) !...[+317]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/styles.css?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 712,
+        "body": null,
+        "ct": "text/xml",
+        "error": null,
+        "head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://www.bachelorsportal.com/studies/6654/graduate-entry-medicine.html</loc></url><url><loc>https://www.bachelorsportal.com/studies/11675/international-business-and-communication.html</loc>...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "/sitemaps/studies/studies-part-0.xml"
+       },
+       {
+        "at": 1137,
+        "body": null,
+        "ct": "text/xml",
+        "error": null,
+        "head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://www.bachelorsportal.com/studies/6654/graduate-entry-medicine.html</loc></url><url><loc>https://www.bachelorsportal.com/studies/11675/international-business-and-communication.html</loc>...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://www.bachelorsportal.com/sitemaps/studies/studies-part-0.xml"
+       },
+       {
+        "at": 1292,
+        "body": null,
+        "ct": "text/xml",
+        "error": null,
+        "head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://www.bachelorsportal.com/search/bachelor/australia/western-australia</loc></url><url><loc>https://www.bachelorsportal.com/search/bachelor/australia/south-australia</loc></url><url><loc>...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "/sitemaps/search.xml"
+       }
+      ],
+      "results": [
+       {
+        "bytes": 1873125,
+        "ct": "text/xml",
+        "error": null,
+        "gz": false,
+        "locCount": 20000,
+        "ms": 425,
+        "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://www.bachelorsportal.com/studies/6654/graduate-entry-medicine.html</loc></url><url><loc>https://www.bachelorsportal.com/studies/11675/international-business-and-communication.html</loc>...[+100]",
+        "status": 200,
+        "url": "/sitemaps/studies/studies-part-0.xml"
+       },
+       {
+        "bytes": 1873125,
+        "ct": "text/xml",
+        "error": null,
+        "gz": false,
+        "locCount": 20000,
+        "ms": 155,
+        "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://www.bachelorsportal.com/studies/6654/graduate-entry-medicine.html</loc></url><url><loc>https://www.bachelorsportal.com/studies/11675/international-business-and-communication.html</loc>...[+100]",
+        "status": 200,
+        "url": "https://www.bachelorsportal.com/sitemaps/studies/studies-part-0.xml"
+       },
+       {
+        "bytes": 492202,
+        "ct": "text/xml",
+        "error": null,
+        "gz": false,
+        "locCount": 5208,
+        "ms": 84,
+        "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://www.bachelorsportal.com/search/bachelor/australia/western-australia</loc></url><url><loc>https://www.bachelorsportal.com/search/bachelor/australia/south-australia</loc></url><url><loc>...[+100]",
+        "status": 200,
+        "url": "/sitemaps/search.xml"
+       }
+      ]
+     },
+     "window_created": false,
+     "window_visible": false
+    },
+    {
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+     "name": "d_programme",
+     "nav_attempts": 0,
+     "navigated": true,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+      "readyState": "complete",
+      "title": "Criminology B.A. at University of Essex | Bachelorsportal"
+     },
+     "ready_ms": 667,
+     "timed_out": false,
+     "title": "Criminology B.A. at University of Essex | Bachelorsportal",
+     "total_ms": 1168,
+     "url": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+     "value": {
+      "bodyChars": 6199,
+      "cookie": "slr_visitor_segment=r0o3d3e0; StudyPortals-trck=%7B%22ip%22%3A%2290.129.241.55%22%2C%22uuid%22%3A%225cb2abb2-72e2-4716-ba01-fa7492e3f44b%22%2C%22lang%22%3A%22en-GB%22%2C%22origin%22%3A26%2C%22origin_iso%22%3A%22se%22%2C%22search%22%3Anull%2C%22tap_groups%22%3Anull%2C%22previousPage%22%3A%22https%3A%...[+316]",
+      "currencyAttr": null,
+      "currencyControls": [
+       {
+        "cls": "Title",
+        "id": null,
+        "tag": "SPAN",
+        "text": "289068",
+        "value": null
+       },
+       {
+        "cls": "Title",
+        "id": null,
+        "tag": "SPAN",
+        "text": "131627",
+        "value": null
+       },
+       {
+        "cls": "Title",
+        "id": null,
+        "tag": "SPAN",
+        "text": "289068",
+        "value": null
+       },
+       {
+        "cls": "Title",
+        "id": null,
+        "tag": "SPAN",
+        "text": "131627",
+        "value": null
+       },
+       {
+        "cls": "js-currencyText CurrencyText",
+        "id": null,
+        "tag": "SPAN",
+        "text": "SEK",
+        "value": null
+       },
+       {
+        "cls": "HelperButton ChangeNationalityButton js-showLocalizationPreferences",
+        "id": null,
+        "tag": "BUTTON",
+        "text": "change nationality / currency",
+        "value": null
+       },
+       {
+        "cls": "js-currencyAmount",
+        "id": null,
+        "tag": "SPAN",
+        "text": "289068",
+        "value": null
+       },
+       {
+        "cls": "js-currencyAmount",
+        "id": null,
+        "tag": "SPAN",
+        "text": "131627",
+        "value": null
+       },
+       {
+        "cls": "",
+        "id": null,
+        "tag": "SPAN",
+        "text": "8874",
+        "value": null
+       },
+       {
+        "cls": "",
+        "id": null,
+        "tag": "SPAN",
+        "text": "15327",
+        "value": null
+       },
+       {
+        "cls": "CurrencyText js-currencyText",
+        "id": null,
+        "tag": "SPAN",
+        "text": "SEK",
+        "value": null
+       }
+      ],
+      "href": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+      "htmlLang": "en",
+      "jsonLd": [
+       {
+        "@context": "https://schema.org",
+        "@graph": [
+         {
+          "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#webpage",
+          "@type": "WebPage",
+          "breadcrumb": {
+           "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#breadcrumb"
+          },
+          "description": "How do we understand crime? How can it be prevented? Why should crime be punished, and how should we go about it? Criminologists engage with some of the most pressing issues, decisions and dilemmas facing societies today. On the Criminology programme from University of Essex you explore the nature o...[+70]",
+          "hasPart": [
+           {
+            "@type": "WebPageElement",
+            "cssSelector": ".js-StructureMarkupData",
+            "isAccessibleForFree": false
+           }
+          ],
+          "isAccessibleForFree": false,
+          "mainEntity": {
+           "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#course",
+           "@type": "Course",
+           "description": "How do we understand crime? How can it be prevented? Why should crime be punished, and how should we go about it? Criminologists engage with some of the most pressing issues, decisions and dilemmas facing societies today. On the Criminology programme from University of Essex you explore the nature o...[+70]",
+           "educationalCredentialAwarded": "B.A.",
+           "hasCourseInstance": [
+            {
+             "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#course-instance-2027-10-08-onsite",
+             "@type": "CourseInstance",
+             "courseMode": "onsite",
+             "courseWorkload": "PT40H",
+             "location": {
+              "@type": "Place",
+              "name": "Colchester, GB"
+             },
+             "name": "October 2027 intake",
+             "startDate": "2027-10-08"
+            }
+           ],
+           "name": "Criminology",
+           "offers": {
+            "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#tuition-offer",
+            "@type": "Offer",
+            "availability": "https://schema.org/InStock",
+            "category": "tuition",
+            "description": "GBP 21,500 per year for international students",
+            "itemOffered": {
+             "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#course"
+            },
+            "name": "Annual tuition fee",
+            "price": 21500,
+            "priceCurrency": "GBP",
+            "url": "https://www.bachelorsportal.com/studies/12950/criminology.html"
+           },
+           "provider": {
+            "@id": "https://www.bachelorsportal.com/universities/620/university-of-essex.html#organization",
+            "@type": [
+             "CollegeOrUniversity",
+             "Organization"
+            ],
+            "aggregateRating": {
+             "@type": "AggregateRating",
+             "bestRating": 5,
+             "ratingValue": 4.2,
+             "reviewCount": 86,
+             "worstRating": 1
+            },
+            "location": {
+             "@type": "PostalAddress",
+             "addressCountry": "GB",
+             "addressLocality": "Colchester"
+            },
+            "name": "University of Essex",
+            "url": "https://www.bachelorsportal.com/universities/620/university-of-essex.html"
+           },
+           "timeRequired": "P3Y",
+           "url": "https://www.bachelorsportal.com/studies/12950/criminology.html"
+          },
+          "name": "Criminology B.A. at University of Essex | Bachelorsportal",
+          "url": "https://www.bachelorsportal.com/studies/12950/criminology.html"
+         },
+         {
+          "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#scholarships",
+          "@type": "ItemList",
+          "itemListElement": [
+           {
+            "@type": "ListItem",
+            "item": {
+             "@id": "https://www.bachelorsportal.com/scholarships/16795/access-essex-scholarship.html#monetary-grant",
+             "@type": "MonetaryGrant",
+             "description": "100% tuition fee waiver",
+             "funder": {
+              "@type": "Organization",
+              "name": "University of Essex"
+             },
+             "name": "Access Essex Scholarship",
+             "url": "https://www.bachelorsportal.com/scholarships/16795/access-essex-scholarship.html"
+            },
+            "position": 1
+           },
+           {
+            "@type": "ListItem",
+            "item": {
+             "@id": "https://www.bachelorsportal.com/scholarships/16797/essex-futures-bursary.html#monetary-grant",
+             "@type": "MonetaryGrant",
+             "amount": {
+              "@type": "MonetaryAmount",
+              "currency": "GBP",
+              "value": 3000
+             },
+             "description": "Up to £3,000",
+             "funder": {
+              "@type": "Organization",
+              "name": "University of Essex"
+             },
+             "name": "Essex Futures Bursary",
+             "url": "https://www.bachelorsportal.com/scholarships/16797/essex-futures-bursary.html"
+            },
+            "position": 2
+           }
+          ],
+          "name": "Scholarships applicable to Criminology",
+          "numberOfItems": 2
+         },
+         {
+          "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#breadcrumb",
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+           {
+            "@type": "ListItem",
+            "item": "https://www.bachelorsportal.com/search/bachelor",
+            "name": "All studies",
+            "position": 1
+           },
+           {
+            "@type": "ListItem",
+            "item": "https://www.bachelorsportal.com/search/bachelor/criminology",
+            "name": "Criminology",
+            "position": 2
+           },
+           {
+            "@type": "ListItem",
+            "item": "https://www.bachelorsportal.com/search/bachelor/criminology/europe",
+            "name": "Europe",
+            "position": 3
+           },
+           {
+            "@type": "ListItem",
+            "item": "https://www.bachelorsportal.com/search/bachelor/criminology/united-kingdom",
+            "name": "United Kingdom",
+            "position": 4
+           },
+           {
+            "@type": "ListItem",
+            "item": "https://www.bachelorsportal.com/search/bachelor/criminology/united-kingdom/england",
+            "name": "England",
+            "position": 5
+           },
+           {
+            "@type": "ListItem",
+            "item": "https://www.bachelorsportal.com/universities/620/university-of-essex.html",
+            "name": "University of Essex",
+            "position": 6
+           },
+           {
+            "@type": "ListItem",
+            "item": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+            "name": "Criminology",
+            "position": 7
+           }
+          ]
+         }
+        ]
+       }
+      ],
+      "localStorageKeys": [
+       "snowplowOutQueue_snwplw_gtm-0.1.0_post2.expires",
+       "snowplowOutQueue_snowplow_cf7_1.12.1_post2",
+       "disciplines_facet_values",
+       "snowplowOutQueue_snwplw_gtm-0.1.0_post2",
+       "HotjarTrigger/SearchPageVisited",
+       "AnonymousStudent/Offline",
+       "gtmBrowserId",
+       "FavouriteCounter/Count",
+       "HotjarTrigger/Pageviews",
+       "cookiefirst-id",
+       "AnonymousStudent/Offline/WriteHistory",
+       "HotjarTrigger/StudyPageVisited",
+       "ExclusiveAcces/Studyviews",
+       "CurrencyRateRepository/rates",
+       "snowplowOutQueue_snowplow_cf7_1.12.1_post2.expires",
+       "traffic_source",
+       "local-wishlist"
+      ],
+      "money": [
+       "€10,000",
+       "10,000 GBP"
+      ],
+      "navTiming": {
+       "dcl": 151,
+       "load": 621
+      },
+      "net": [
+       {
+        "at": 171,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"pv\",\"url\":\"https://www.bachelorsportal.com/studies/12950/criminology.html\",\"page\":\"Criminology B.A. at University of Essex | Bachelorsportal\",\"eid\":\"ae10251e-7085-458e-b188-26a4eac25f79\",\"tv\":\"js-3.3.1\",\"tna\"...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 271,
+        "body": "",
+        "ct": "application/json; charset=utf-8",
+        "error": null,
+        "head": ")]}'\n[[\"EjI-mTz4YjcTVGVFuVVIt7SA0J7Z8ljjQsCEk661yjA\"],null,0,1,1,90,120,null,0]",
+        "kind": "xhr",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://accounts.google.com/gsi/status?client_id=1064731348760-6b451k3ij3nif4a9bfislhs2p1lkbg05.apps.googleusercontent.com&cas=AwkQ4LdnZ52zkcHOLhIFJqjMH6DSTqBkt9Tv1pCzPJM&bs=FuEYPcWCQaOoXK0K8RhX2y5uA11nLwzsHQZwKJ04yNw&is_itp=true"
+       },
+       {
+        "at": 299,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"BigData\",\"se_ac\":\"gtm_initialization\",\"se_la\":\"function=snwplw\",\"eid\":\"61ea9afe-75a1-440d-b3d3-e25061344c7c\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"la...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 331,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"failed\":false,\"__i_success_result__\":true,\"recommendations\":[{\"id\":182195,\"score\":0.030166,\"sortingScore\":0.066166,\"card\":{\"class\":\"IProgrammeCard\",\"func\":{\"getId\":182195,\"isPublic\":true,\"getLevel\":\"bachelor\",\"getDegree\":\"L.L.B.\",\"getTitle\":\"(Hons) Law with Criminology\",\"getProgrammeLink\":{\"class\"...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://recommendation-api.prtl.co/v1/recommendations/guest?userId=guest&amount=9&countries=30&disciplines=276&level=bachelor"
+       },
+       {
+        "at": 367,
+        "body": "baCQAfqSnJjDtKbWY5hGfHZ7NtDbc5xKdnsHc5zS96mA2nzPjyzICA$lBjyD1peI3yYhDoyUBMh7afAyB6aPkmV6O5wQarwba8S78mJAQk5Kwf$JT8IgIEB91RfCZtsM45mWioR+t9WJVKRLPN-Xr6xKQAnyykQMK-f3kMdCBNLK-rZlI9-yqXzurKQ9ht08i0ahqBEuMRKLFHnSsR61c$Nc9EuCc9Me+plajzmpaHGPjpp-6DQN57$sPHLBk$EJ1mQz6BZ+7zisR9E4$2JEHWOV5ez7DcuBwfzdahUf0y-g...[+317]",
+        "ct": "application/json; charset=UTF-8",
+        "error": null,
+        "head": "{\"i\":60,\"n\":false}",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://www.bachelorsportal.com/cdn-cgi/challenge-platform/h/g/precursor/b9d4778be3d9/0.37628769200940626:1796059821:VrfkE3gEq8Gfr2h9OGWKh_uB3JAChcblVLLwNmxUdLw/a62baa42cabd51e0"
+       },
+       {
+        "at": 378,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"v\":\"6482a2b4-69c8-4e56-9f84-456d828a9138\"}",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/version.json?v=1796062004532"
+       },
+       {
+        "at": 432,
+        "body": null,
+        "ct": "application/json; charset=utf-8",
+        "error": null,
+        "head": "{\"countryCode\":\"SE\",\"proxy\":false,\"region\":\"O\",\"status\":\"success\"}",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://edge.cookiefirst.com/prod/location?origin=www.bachelorsportal.com"
+       },
+       {
+        "at": 472,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"SessionService\",\"se_ac\":\"initializing\",\"se_la\":\"completed\",\"se_va\":\"5\",\"eid\":\"ea3ab717-20a2-49d9-a457-8ad85215f44b\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UT...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 473,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"25dfe5f0-49dd-45fe-a2c1-a3c3b52b4920\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"179606...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 535,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"widget\":{\"heading\":{\"tcfLead\":\"Privacy Settings\",\"lead\":\"We use cookies to improve your experience!\",\"tcfIntroTitle\":\"We use cookies to improve your experience!\",\"tcfIntro\":\"<p>Clicking on the <strong>\\u201cAccept all\\u201d<\\/strong> button means you accept the Studyportals privacy policy and allo...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/lang-widget-en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 613,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"gvlSpecificationVersion\":3,\"vendorListVersion\":187,\"tcfPolicyVersion\":5,\"lastUpdated\":\"2026-11-26T16:00:19Z\",\"purposes\":{\"1\":{\"id\":1,\"name\":\"Store and\\/or access information on a device\",\"description\":\"Cookies, device or similar online identifiers (e.g. login-based identifiers, randomly assigned i...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": "{\"Accept\":\"application/json\"}",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/tcf/en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 640,
+        "body": null,
+        "ct": "text/css",
+        "error": null,
+        "head": ".cookiefirst-root {--banner-font-family: inherit !important;--banner-box-width: 100;--banner-font-size: 12px !important;--banner-bg-color: rgba(255,255,255,1) !important;--banner-shadow: 0.1 !important;--banner-text-color: rgba(49, 50, 51, 1) !important;--banner-outline-color: rgba(249, 92, 57, 1) !...[+317]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/styles.css?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "at": 641,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"Recommendations\",\"se_ac\":\"recommendations_given\",\"se_la\":\"study\",\"se_pr\":\"{\\\"type\\\":\\\"carousel\\\",\\\"recommendations\\\":[{\\\"id\\\":182195,\\\"score\\\":0.030166},{\\\"id\\\":53736,\\\"score\\\":0.0647429},{\\\"id\\\"...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 650,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"BigData\",\"se_ac\":\"pageview\",\"se_la\":\"function=snwplw\",\"eid\":\"3d147911-5ac4-4dfa-85c8-b479d85a9bf6\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"r...[+317]",
+        "ct": null,
+        "error": null,
+        "head": null,
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": null,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       }
+      ],
+      "pairs": [],
+      "title": "Criminology B.A. at University of Essex | Bachelorsportal",
+      "universityLinks": [
+       {
+        "href": "https://www.bachelorsportal.com/search/universities/bachelor/rankings",
+        "text": "View all Universities Worldwide"
+       },
+       {
+        "href": "https://www.bachelorsportal.com/search/universities/bachelor/rankings/united-kingdom",
+        "text": "United Kingdom"
+       },
+       {
+        "href": "https://www.bachelorsportal.com/search/universities/bachelor/rankings/united-states",
+        "text": "United States"
+       }
+      ]
+     },
+     "window_created": false,
+     "window_visible": false
+    },
+    {
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+     "name": "d2_currency",
+     "nav_attempts": 0,
+     "navigated": false,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+      "readyState": "complete",
+      "title": "Criminology B.A. at University of Essex | Bachelorsportal"
+     },
+     "ready_ms": 2002,
+     "timed_out": false,
+     "title": "Criminology B.A. at University of Essex | Bachelorsportal",
+     "total_ms": 6000,
+     "url": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+     "value": {
+      "after": {
+       "amounts": [
+        "289068",
+        "131627"
+       ],
+       "cookieKeys": [
+        "slr_visitor_segment",
+        "StudyPortals-trck",
+        "g_state",
+        "slr_ebp_count",
+        "slr_dest_counts",
+        "_cioanonid",
+        "FPLC",
+        "Personalization-Data",
+        "_sp_id.2fb4",
+        "_sp_ses.2fb4",
+        "studyportals-cookie",
+        "_ga_NHQL7GZ9N1",
+        "_ga"
+       ],
+       "currencyData": "SEK",
+       "currencyText": "SEK",
+       "money": [
+        "€10,000",
+        "289068 SEK",
+        "10,000 GBP"
+       ],
+       "storageKeys": [
+        "snowplowOutQueue_snwplw_gtm-0.1.0_post2.expires",
+        "snowplowOutQueue_snowplow_cf7_1.12.1_post2",
+        "disciplines_facet_values",
+        "snowplowOutQueue_snwplw_gtm-0.1.0_post2",
+        "HotjarTrigger/SearchPageVisited",
+        "AnonymousStudent/Offline",
+        "gtmBrowserId",
+        "FavouriteCounter/Count",
+        "HotjarTrigger/Pageviews",
+        "cookiefirst-id",
+        "AnonymousStudent/Offline/WriteHistory",
+        "HotjarTrigger/StudyPageVisited",
+        "ExclusiveAcces/Studyviews",
+        "CurrencyRateRepository/rates",
+        "snowplowOutQueue_snowplow_cf7_1.12.1_post2.expires",
+        "traffic_source",
+        "local-wishlist"
+       ],
+       "tuitionLine": "Tuition fee | 289068 SEK / year | Scholarships available | Duration | 3 years | Apply date | Jun 2027 | Start date | Oct 2027 | Campus loc"
+      },
+      "before": {
+       "amounts": [
+        "289068",
+        "131627"
+       ],
+       "cookieKeys": [
+        "slr_visitor_segment",
+        "StudyPortals-trck",
+        "g_state",
+        "slr_ebp_count",
+        "slr_dest_counts",
+        "_cioanonid",
+        "FPLC",
+        "Personalization-Data",
+        "_sp_id.2fb4",
+        "_sp_ses.2fb4",
+        "studyportals-cookie",
+        "_ga_NHQL7GZ9N1",
+        "_ga"
+       ],
+       "currencyData": "SEK",
+       "currencyText": "SEK",
+       "money": [
+        "€10,000",
+        "289068 SEK",
+        "10,000 GBP"
+       ],
+       "storageKeys": [
+        "snowplowOutQueue_snwplw_gtm-0.1.0_post2.expires",
+        "snowplowOutQueue_snowplow_cf7_1.12.1_post2",
+        "disciplines_facet_values",
+        "snowplowOutQueue_snwplw_gtm-0.1.0_post2",
+        "HotjarTrigger/SearchPageVisited",
+        "AnonymousStudent/Offline",
+        "gtmBrowserId",
+        "FavouriteCounter/Count",
+        "HotjarTrigger/Pageviews",
+        "cookiefirst-id",
+        "AnonymousStudent/Offline/WriteHistory",
+        "HotjarTrigger/StudyPageVisited",
+        "ExclusiveAcces/Studyviews",
+        "CurrencyRateRepository/rates",
+        "snowplowOutQueue_snowplow_cf7_1.12.1_post2.expires",
+        "traffic_source",
+        "local-wishlist"
+       ],
+       "tuitionLine": "Tuition fee | 289068 SEK / year | Scholarships available | Duration | 3 years | Apply date | Jun 2027 | Start date | Oct 2027 | Campus loc"
+      },
+      "combos": [
+       {
+        "cls": "MultiSelectWrapper",
+        "tag": "DIV",
+        "text": "Nationality"
+       },
+       {
+        "cls": "MultiSelectLabel is-empty",
+        "tag": "LABEL",
+        "text": "Nationality"
+       },
+       {
+        "cls": "MultiSelectWrapper",
+        "tag": "DIV",
+        "text": "SEK - Swedish Krona"
+       },
+       {
+        "cls": "MultiSelectLabel",
+        "tag": "LABEL",
+        "text": "SEK - Swedish Krona"
+       }
+      ],
+      "cookieAdded": [],
+      "currencyOptions": [
+       {
+        "cls": "MultiSelectLabel",
+        "tag": "LABEL",
+        "text": "SEK - Swedish Krona",
+        "visible": true
+       }
+      ],
+      "href": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+      "net": [
+       {
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"bc5748ea-ddb2-4ce0-a416-51b3e9711e3b\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+100]",
+        "kind": "xhr",
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"ProfileQuestionnaires\",\"se_ac\":\"impression\",\"se_la\":\"localization_settings/step\",\"se_pr\":\"nationality_country_id\",\"eid\":\"0819571a-c202-4810-b007-767f462a20c9\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"a...[+100]",
+        "kind": "xhr",
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"ProfileQuestionnaires\",\"se_ac\":\"impression\",\"se_la\":\"localization_settings/step\",\"se_pr\":\"currency\",\"eid\":\"7266a4b1-c639-4319-9c08-b574c99555ef\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\"...[+100]",
+        "kind": "xhr",
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "body": "",
+        "kind": "fetch",
+        "method": "GET",
+        "status": 200,
+        "url": "https://c.bachelorsportal.com/g/collect?v=2&tid=G-NHQL7GZ9N1&gtm=45he6bh1v874716696z871549279za20kzb71549279zd71549279xf3xg4&_p=1796062004170&gcs=G101&gcd=13q3tPq2q5l1&npa=1&dma_cps=-&dma=1&tcfd=15-5v"
+       },
+       {
+        "body": "en=page_view&gap.sstd=5&gap.gtb=2&evnid=1796060953289_179606280267588&epn.page_premiumPageview=1&epn.page_studyPageview=1&ep.page_url_sanitised=https%3A%2F%2Fwww.bachelorsportal.com%2Fstudies%2F12950%2Fcriminology.html&epn.page_loggedinPremiumPageview=0&ep.consent=Consent%20not%20available&ep.is_pre...[+100]",
+        "kind": "fetch",
+        "method": "POST",
+        "status": 200,
+        "url": "https://c.bachelorsportal.com/g/collect?v=2&tid=G-NHQL7GZ9N1&gtm=45he6bh1v874716696z871549279za20kzb71549279zd71549279xf3xg4&_p=1796062004170&gcs=G101&gcd=13q3tPq2q5l1&npa=1&dma_cps=-&dma=1&tcfd=15-5v"
+       }
+      ],
+      "rates": {
+       "count": 165,
+       "sek": {
+        "name": "Swedish Krona",
+        "rate": 11.224998,
+        "target": "SEK"
+       },
+       "source": "EUR",
+       "usd": {
+        "name": "United States Dollar",
+        "rate": 1.093039,
+        "target": "USD"
+       }
+      },
+      "steps": [
+       "selector: HelperButton ChangeNationalityButton js-showLocalizationPreferences / change nationality / currency",
+       "no EUR option in scope"
+      ],
+      "storageAdded": [],
+      "storageChanged": [
+       "snowplowOutQueue_snwplw_gtm-0.1.0_post2.expires",
+       "snowplowOutQueue_snowplow_cf7_1.12.1_post2",
+       "disciplines_facet_values",
+       "snowplowOutQueue_snwplw_gtm-0.1.0_post2",
+       "HotjarTrigger/SearchPageVisited",
+       "AnonymousStudent/Offline",
+       "gtmBrowserId",
+       "FavouriteCounter/Count",
+       "HotjarTrigger/Pageviews",
+       "cookiefirst-id",
+       "AnonymousStudent/Offline/WriteHistory",
+       "HotjarTrigger/StudyPageVisited",
+       "ExclusiveAcces/Studyviews",
+       "CurrencyRateRepository/rates",
+       "snowplowOutQueue_snowplow_cf7_1.12.1_post2.expires",
+       "traffic_source",
+       "local-wishlist"
+      ]
+     },
+     "window_created": false,
+     "window_visible": false
+    },
+    {
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "name": "h_rates",
+     "nav_attempts": 0,
+     "navigated": true,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/search/bachelor/germany",
+      "readyState": "complete",
+      "title": "495 Bachelor's degrees in Germany | Bachelorsportal"
+     },
+     "ready_ms": 1367,
+     "timed_out": false,
+     "title": "495 Bachelor's degrees in Germany | Bachelorsportal",
+     "total_ms": 4860,
+     "url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "value": {
+      "allRequests": [
+       {
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "method": "get",
+        "status": 200,
+        "url": "https://currency.prtl.co/api/v1/rates"
+       },
+       {
+        "method": "GET",
+        "status": 200,
+        "url": "https://accounts.google.com/gsi/status?client_id=1064731348760-6b451k3ij3nif4a9bfislhs2p1lkbg05.apps.googleusercontent.com&cas=nl3njEsTMM3skpaJ%2BHcMuTB%2BOdB9B"
+       },
+       {
+        "method": "POST",
+        "status": 200,
+        "url": "https://www.bachelorsportal.com/cdn-cgi/challenge-platform/h/g/precursor/b9d4778be3d9/0.37628769200940626:1796059821:VrfkE3gEq8Gfr2h9OGWKh_uB3JAChcblVLLwNmxUdLw"
+       },
+       {
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "method": "GET",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/version.json?v=1796062012654"
+       },
+       {
+        "method": "GET",
+        "status": 200,
+        "url": "https://edge.cookiefirst.com/prod/location?origin=www.bachelorsportal.com"
+       },
+       {
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "method": "GET",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/lang-widget-en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "method": "GET",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/tcf/en.json?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "method": "GET",
+        "status": 200,
+        "url": "https://consent.cookiefirst.com/sites/bachelorsportal.com-67695ceb-95fc-43bc-af57-d6d5954734e0/styles.css?v=6482a2b4-69c8-4e56-9f84-456d828a9138"
+       },
+       {
+        "method": "POST",
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "method": "GET",
+        "status": 200,
+        "url": "https://c.bachelorsportal.com/g/collect?v=2&tid=G-NHQL7GZ9N1&gtm=45he6bh1v874716696z871549279za20kzb71549279zd71549279xf3xg4&_p=1796062012154&gcs=G101&gcd=13q3t"
+       }
+      ],
+      "rateRequests": [
+       {
+        "body": "",
+        "ct": "application/json",
+        "head": "{\"failed\":false,\"document\":{\"source\":\"EUR\",\"currencies\":{\"AED\":{\"name\":\"United Arab Emirates Dirham\",\"quote\":4.014191},\"AFN\":{\"name\":\"Afghan Afghani\",\"quote\":71.047335},\"ALL\":{\"name\":\"Albanian Lek\",\"quote\":89.762153},\"AMD\":{\"name\":\"Armenian Dram\",\"quote\":395.233357},\"ANG\":{\"name\":\"Netherlands Antill...[+300]",
+        "kind": "fetch",
+        "method": "get",
+        "status": 200,
+        "url": "https://currency.prtl.co/api/v1/rates"
+       },
+       {
+        "body": "",
+        "ct": "text/plain",
+        "head": "event: message\ndata: {\"response\":{\"status_code\":200,\"body\":\"\"}}\n\n",
+        "kind": "fetch",
+        "method": "GET",
+        "status": 200,
+        "url": "https://c.bachelorsportal.com/g/collect?v=2&tid=G-NHQL7GZ9N1&gtm=45he6bh1v874716696z871549279za20kzb71549279zd71549279xf3xg4&_p=1796062012154&gcs=G101&gcd=13q3tPq2q5l1&npa=1&dma_cps=-&dma=1&tcfd=15-5v&ecid=1354358006&_eu=AAAAAEQ&cid=726831847.1796060717&frm=0&pscdl=denied&rcb=17&sr=1920x1200&ul=c&ur"
+       }
+      ],
+      "reloaded": true,
+      "storedAfter": "{\"expires\":1796083499622,\"data\":\"{\\\"source\\\":\\\"EUR\\\",\\\"rates\\\":{\\\"AED\\\":{\\\"target\\\":\\\"AED\\\",\\\"rate\\\":4.014191,\\\"name\\\":\\\"United Arab Emirates Dirham\\\"},\\\"AFN\\\":{\\\"target\\\":\\\"AFN\\\",\\\"rate\\\":71.047335,\\"
+     },
+     "window_created": false,
+     "window_visible": false
+    },
+    {
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "name": "g_bp_api",
+     "nav_attempts": 0,
+     "navigated": false,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/search/bachelor/germany",
+      "readyState": "complete",
+      "title": "495 Bachelor's degrees in Germany | Bachelorsportal"
+     },
+     "ready_ms": 4169,
+     "timed_out": false,
+     "title": "495 Bachelor's degrees in Germany | Bachelorsportal",
+     "total_ms": 805,
+     "url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "value": {
+      "api": "https://omnisearch.bachelorsportal.com/api/search/programmes",
+      "bytes": 42038,
+      "facetCi": [
+       "US",
+       "GB",
+       "CA",
+       "AU",
+       "IE",
+       "MY",
+       "NZ",
+       "ZA",
+       "TR",
+       "IN",
+       "MT",
+       "CN"
+      ],
+      "facetDi": {
+       "10": 15,
+       "101": 2,
+       "102": 1,
+       "103": 3,
+       "104": 11,
+       "105": 2,
+       "108": 13,
+       "11": 21,
+       "110": 3,
+       "111": 6,
+       "112": 1,
+       "115": 1,
+       "117": 21,
+       "118": 3,
+       "12": 11,
+       "127": 10,
+       "128": 2,
+       "13": 90,
+       "131": 2,
+       "132": 2,
+       "133": 9,
+       "134": 2,
+       "20": 3,
+       "219": 3,
+       "220": 2,
+       "222": 3,
+       "226": 1,
+       "227": 1,
+       "229": 4,
+       "23": 213,
+       "230": 3,
+       "232": 1,
+       "234": 11,
+       "235": 1,
+       "236": 1,
+       "24": 98,
+       "240": 6,
+       "241": 71,
+       "245": 1,
+       "246": 5,
+       "247": 2,
+       "248": 6,
+       "249": 4,
+       "25": 5,
+       "250": 2,
+       "251": 12,
+       "252": 1,
+       "253": 3,
+       "255": 4,
+       "256": 7,
+       "258": 62,
+       "259": 2,
+       "26": 10,
+       "260": 6,
+       "261": 5,
+       "262": 3,
+       "264": 3,
+       "265": 3,
+       "266": 1,
+       "267": 1,
+       "268": 1,
+       "269": 3,
+       "271": 2,
+       "272": 5,
+       "274": 11,
+       "275": 1,
+       "277": 1,
+       "278": 1,
+       "279": 6,
+       "28": 1,
+       "280": 10,
+       "281": 22,
+       "282": 20,
+       "283": 1,
+       "284": 2,
+       "286": 9,
+       "287": 3,
+       "288": 2,
+       "289": 3,
+       "29": 3,
+       "293": 1,
+       "298": 3,
+       "30": 3,
+       "300": 2,
+       "303": 1,
+       "304": 1,
+       "307": 5,
+       "308": 1,
+       "31": 2,
+       "310": 2,
+       "311": 3,
+       "313": 2,
+       "314": 1,
+       "315": 7,
+       "316": 10,
+       "317": 1,
+       "318": 3,
+       "319": 8,
+       "32": 4,
+       "320": 1,
+       "322": 16,
+       "323": 5,
+       "324": 8,
+       "325": 1,
+       "326": 1,
+       "327": 1,
+       "329": 11,
+       "33": 3,
+       "330": 20,
+       "331": 4,
+       "332": 4,
+       "334": 1,
+       "335": 1,
+       "34": 12,
+       "342": 1,
+       "343": 1,
+       "347": 1,
+       "349": 1,
+       "350": 1,
+       "352": 4,
+       "353": 1,
+       "366": 2,
+       "368": 1,
+       "369": 1,
+       "37": 1,
+       "373": 4,
+       "374": 1,
+       "375": 3,
+       "376": 1,
+       "377": 4,
+       "379": 1,
+       "38": 4,
+       "382": 2,
+       "386": 4,
+       "389": 3,
+       "39": 8,
+       "391": 1,
+       "393": 1,
+       "395": 1,
+       "396": 3,
+       "397": 3,
+       "4": 22,
+       "40": 5,
+       "402": 1,
+       "409": 3,
+       "412": 6,
+       "415": 2,
+       "418": 2,
+       "419": 3,
+       "421": 8,
+       "45": 89,
+       "46": 3,
+       "47": 3,
+       "52": 2,
+       "53": 1,
+       "54": 6,
+       "58": 9,
+       "6": 7,
+       "62": 2,
+       "63": 11,
+       "64": 14,
+       "67": 7,
+       "68": 9,
+       "69": 13,
+       "7": 61,
+       "70": 3,
+       "71": 12,
+       "72": 1,
+       "74": 4,
+       "75": 1,
+       "76": 1,
+       "77": 12,
+       "78": 8,
+       "79": 12,
+       "8": 2,
+       "80": 6,
+       "81": 4,
+       "83": 2,
+       "84": 2,
+       "85": 3,
+       "86": 10,
+       "87": 10,
+       "88": 14,
+       "89": 72,
+       "9": 30,
+       "90": 1,
+       "92": 2,
+       "93": 3,
+       "94": 5,
+       "98": 1,
+       "99": 2
+      },
+      "facetKeys": [
+       "ef",
+       "dur",
+       "dg",
+       "rg",
+       "ae",
+       "at",
+       "sps",
+       "di",
+       "de",
+       "ci",
+       "lv"
+      ],
+      "filtered": {
+       "currencies": {
+        "USD": 18
+       },
+       "firstTitle": "Software Engineering",
+       "status": 200,
+       "total": 98
+      },
+      "firstTuition": {
+       "amount": 10493.174400000002,
+       "currency": "USD",
+       "discountedAmount": 0,
+       "period": "year"
+      },
+      "firstUrl": "https://www.bachelorsportal.com/studies/491799/software-engineering.html",
+      "fromPage": {
+       "href": "https://www.bachelorsportal.com/search/bachelor/germany"
+      },
+      "ms": 402,
+      "pages": 25,
+      "resultCount": 20,
+      "resultKeys": [
+       "id",
+       "url",
+       "title",
+       "summary",
+       "reviewRating",
+       "organisationName",
+       "organisationId",
+       "locations",
+       "tuition",
+       "duration",
+       "isFeatured",
+       "standardFacts",
+       "highlightedFacts"
+      ],
+      "status": 200,
+      "total": 495,
+      "tuitionCurrencies": {
+       "USD": 19
+      },
+      "tuitionZero": 6
+     },
+     "window_created": false,
+     "window_visible": false
+    },
+    {
+     "error": null,
+     "final_url": "https://www2.daad.de/deutschland/studienangebote/international-programmes/en/",
+     "name": "f_daad_page",
+     "nav_attempts": 0,
+     "navigated": true,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www2.daad.de/deutschland/studienangebote/international-programmes/en/",
+      "readyState": "complete",
+      "title": "DAAD - International Programmes - Homepage"
+     },
+     "ready_ms": 401,
+     "timed_out": false,
+     "title": "DAAD - International Programmes - Homepage",
+     "total_ms": 805,
+     "url": "https://www2.daad.de/deutschland/studienangebote/international-programmes/en/",
+     "value": {
+      "bodyChars": 2478,
+      "bodyHead": "Skip to main content\nServicesMore info\n \n00\n\n\n ©\nINTERNATIONAL PROGRAMMES IN GERMANY 2026/2027\n\n2512 Programmes available\n\nChoose your programme!\nEnter search term\nCOURSE TYPE\nPlease select\nCOURSE LANGUAGE\nPlease select\nSUBJECT GROUPS\nPlease select\n\n2512 programmes available\n\nSEARCH\nInteresting stat...[+316]",
+      "cookie": "",
+      "href": "https://www2.daad.de/deutschland/studienangebote/international-programmes/en/",
+      "net": [
+       {
+        "at": 244,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"courses\":[],\"numResults\":2512,\"facts\":{\"numCities\":196,\"numDates\":251,\"numSubjects\":100,\"numInstitutions\":231},\"filter\":{\"degree\":[{\"value\":\"1\",\"count\":364},{\"value\":\"2\",\"count\":1778},{\"value\":\"3\",\"count\":147},{\"value\":\"4\",\"count\":25},{\"value\":\"5\",\"count\":89},{\"value\":\"6\",\"count\":92},{\"value\":\"7\",...[+317]",
+        "kind": "xhr",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "/deutschland/studienangebote/international-programmes/api/solr/en/count.json?isElearning=&isSep="
+       }
+      ],
+      "title": "DAAD - International Programmes - Homepage"
+     },
+     "window_created": false,
+     "window_visible": false
+    },
+    {
+     "error": null,
+     "final_url": "https://www2.daad.de/deutschland/studienangebote/international-programmes/en/",
+     "name": "f2_daad_api",
+     "nav_attempts": 0,
+     "navigated": false,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www2.daad.de/deutschland/studienangebote/international-programmes/en/",
+      "readyState": "complete",
+      "title": "DAAD - International Programmes - Homepage"
+     },
+     "ready_ms": 2001,
+     "timed_out": false,
+     "title": "DAAD - International Programmes - Homepage",
+     "total_ms": 1600,
+     "url": "https://www2.daad.de/deutschland/studienangebote/international-programmes/en/",
+     "value": {
+      "api": "https://www2.daad.de/deutschland/studienangebote/international-programmes/api/solr/en/search.json?q=&limit=10&offset=0&degree%5B%5D=1",
+      "bytes": 25503,
+      "ct": "application/json",
+      "error": null,
+      "firstDocKeys": null,
+      "head": "{\"courses\":[{\"id\":6217,\"image\":null,\"copyright\":null,\"courseName\":\"Advertising & Brand Design (BA)\",\"courseNameShort\":\"Advertising & Brand Design (BA)\",\"academy\":\"SRH University\",\"city\":\"Berlin\",\"languages\":[\"English\"],\"languageLevelGerman\":null,\"languageLevelEnglish\":null,\"beginning\":\"Winter semest...[+316]",
+      "href": "https://www2.daad.de/deutschland/studienangebote/international-programmes/en/",
+      "keys": [
+       "courses",
+       "numResults",
+       "additionalData",
+       "filter"
+      ],
+      "ms": 81,
+      "net": [
+       {
+        "at": 244,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"courses\":[],\"numResults\":2512,\"facts\":{\"numCities\":196,\"numDates\":251,\"numSubjects\":100,\"numInstitutions\":231},\"filter\":{\"degree\":[{\"value\":\"1\",\"count\":364},{\"value\":\"2\",\"count\":1778},{\"value\":\"3\",\"count\":147},{\"value\":\"4\",\"count\":25},{\"value\":\"5\",\"count\":89},{\"value\":\"6\",\"count\":92},{\"value\":\"7\",...[+317]",
+        "kind": "xhr",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "/deutschland/studienangebote/international-programmes/api/solr/en/count.json?isElearning=&isSep="
+       },
+       {
+        "at": 2001,
+        "body": null,
+        "ct": "application/json",
+        "error": null,
+        "head": "{\"courses\":[{\"id\":6217,\"image\":null,\"copyright\":null,\"courseName\":\"Advertising & Brand Design (BA)\",\"courseNameShort\":\"Advertising & Brand Design (BA)\",\"academy\":\"SRH University\",\"city\":\"Berlin\",\"languages\":[\"English\"],\"languageLevelGerman\":null,\"languageLevelEnglish\":null,\"beginning\":\"Winter semest...[+318]",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://www2.daad.de/deutschland/studienangebote/international-programmes/api/solr/en/search.json?q=&limit=10&offset=0&degree%5B%5D=1"
+       }
+      ],
+      "numFound": null,
+      "status": 200
+     },
+     "window_created": false,
+     "window_visible": false
+    }
+   ]
+  },
+  "B_mapped_filters": {
+   "env": {
+    "UNIWORLD_SPIKE": "full",
+    "UNIWORLD_SPIKE_ONLY": "c",
+    "UNIWORLD_SPIKE_VISIBLE": "1"
+   },
+   "window": "visible(true) at (-24000,-24000), skip_taskbar — mapped but offscreen",
+   "scenarios": [
+    {
+     "error": null,
+     "final_url": "https://www.bachelorsportal.com/search/bachelor/computer-science-it/germany",
+     "name": "c_filters",
+     "nav_attempts": 0,
+     "navigated": false,
+     "ok": true,
+     "page": {
+      "hasTauriInternals": true,
+      "href": "https://www.bachelorsportal.com/search/bachelor/computer-science-it/germany",
+      "readyState": "complete",
+      "title": "98 Bachelor's degrees in Computer Science & IT in Germany | Bachelorsportal"
+     },
+     "ready_ms": 1730,
+     "timed_out": false,
+     "title": "98 Bachelor's degrees in Computer Science & IT in Germany | Bachelorsportal",
+     "total_ms": 4152,
+     "url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "value": {
+      "afterAll": {
+       "cards": 20,
+       "chips": [
+        "Computer Science & IT",
+        "Germany",
+        "Computer Science & IT"
+       ],
+       "firstCards": [
+        {
+         "href": "https://www.bachelorsportal.com/studies/490320/computer-science-applied-artificial-intelligence.html",
+         "lines": [
+          "Computer Science - Applied Artificial Intelligence",
+          "IU International University of Applied Sciences",
+          "4,3",
+          "(274)",
+          "Köln, Germany",
+          "The Computer Science - Applied Artificial Intelligence course from IU International University of Applied Sciences equips you with essential foundations across the field while giving you real-world experience through a mandatory internship.",
+          "B.Sc.",
+          "Full-time",
+          "On-campus",
+          "Guaranteed Scholarship"
+         ]
+        },
+        {
+         "href": "https://www.bachelorsportal.com/studies/298973/computer-science.html",
+         "lines": [
+          "(Hons) Computer Science",
+          "Lancaster University Leipzig",
+          "5,0",
+          "(2)",
+          "Leipzig, Germany",
+          "Combining the theory and practice of computer science, this degree will develop the technical, analytical and problem-solving skills sought by employers worldwide. Turn your passion for technology into a career with global demand by studying at a UK Top 20 university for Computer Science (The Times ...[+6]",
+          "B.Sc.",
+          "Full-time",
+          "On-campus",
+          "3 yearsSEK 124,597/yr"
+         ]
+        },
+        {
+         "href": "https://www.bachelorsportal.com/studies/427084/computer-science.html",
+         "lines": [
+          "Computer Science",
+          "Schiller International University",
+          "4,2",
+          "(19)",
+          "Heidelberg, Germany +3",
+          "This Computer Science BSc programme from Schiller International University prepares you to build tomorrow's technologies.",
+          "B.Sc.",
+          "Full-time",
+          "On-campus",
+          "4 yearsSEK 173,089/yr"
+         ]
+        }
+       ],
+       "headings": [
+        "2.2k",
+        "4.2k",
+        "15.6k",
+        "21.1k",
+        "10.7k",
+        "7.9k"
+       ],
+       "navLog": [
+        {
+         "kind": "replaceState",
+         "url": "https://www.bachelorsportal.com/search/bachelor/germany"
+        },
+        {
+         "kind": "replaceState",
+         "url": "https://www.bachelorsportal.com/search/bachelor/germany"
+        },
+        {
+         "kind": "replaceState",
+         "url": "https://www.bachelorsportal.com/search/bachelor/computer-science-it/germany"
+        }
+       ],
+       "titleCount": "98",
+       "url": "https://www.bachelorsportal.com/search/bachelor/computer-science-it/germany"
+      },
+      "afterField": {
+       "cards": 20,
+       "chips": [
+        "Computer Science & IT",
+        "Germany",
+        "Computer Science & IT"
+       ],
+       "firstCards": [
+        {
+         "href": "https://www.bachelorsportal.com/studies/490320/computer-science-applied-artificial-intelligence.html",
+         "lines": [
+          "Computer Science - Applied Artificial Intelligence",
+          "IU International University of Applied Sciences",
+          "4,3",
+          "(274)",
+          "Köln, Germany",
+          "The Computer Science - Applied Artificial Intelligence course from IU International University of Applied Sciences equips you with essential foundations across the field while giving you real-world experience through a mandatory internship.",
+          "B.Sc.",
+          "Full-time",
+          "On-campus",
+          "Guaranteed Scholarship"
+         ]
+        },
+        {
+         "href": "https://www.bachelorsportal.com/studies/298973/computer-science.html",
+         "lines": [
+          "(Hons) Computer Science",
+          "Lancaster University Leipzig",
+          "5,0",
+          "(2)",
+          "Leipzig, Germany",
+          "Combining the theory and practice of computer science, this degree will develop the technical, analytical and problem-solving skills sought by employers worldwide. Turn your passion for technology into a career with global demand by studying at a UK Top 20 university for Computer Science (The Times ...[+6]",
+          "B.Sc.",
+          "Full-time",
+          "On-campus",
+          "3 yearsSEK 124,597/yr"
+         ]
+        },
+        {
+         "href": "https://www.bachelorsportal.com/studies/427084/computer-science.html",
+         "lines": [
+          "Computer Science",
+          "Schiller International University",
+          "4,2",
+          "(19)",
+          "Heidelberg, Germany +3",
+          "This Computer Science BSc programme from Schiller International University prepares you to build tomorrow's technologies.",
+          "B.Sc.",
+          "Full-time",
+          "On-campus",
+          "4 yearsSEK 173,089/yr"
+         ]
+        }
+       ],
+       "headings": [
+        "2.2k",
+        "4.2k",
+        "15.6k",
+        "21.1k",
+        "10.7k",
+        "7.9k"
+       ],
+       "navLog": [
+        {
+         "kind": "replaceState",
+         "url": "https://www.bachelorsportal.com/search/bachelor/germany"
+        },
+        {
+         "kind": "replaceState",
+         "url": "https://www.bachelorsportal.com/search/bachelor/germany"
+        },
+        {
+         "kind": "replaceState",
+         "url": "https://www.bachelorsportal.com/search/bachelor/computer-science-it/germany"
+        }
+       ],
+       "titleCount": "98",
+       "url": "https://www.bachelorsportal.com/search/bachelor/computer-science-it/germany"
+      },
+      "cards": 20,
+      "chips": [
+       "Germany"
+      ],
+      "errors": [
+       {
+        "kind": "rejection",
+        "message": "notification.is_permission_granted not allowed on window \"webfetch\", webview \"webfetch\", URL: https://www.bachelorsportal.com/\n\nallowed on: [windows: \"main\", URL: local]\n\nreferenced by: capability: default, permission: allow-is-permission-granted"
+       }
+      ],
+      "fieldOptions": [
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Law7"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Law7"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Engineering & Technology61"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Engineering & Technology61"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Humanities30"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Humanities30"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Medicine & Health15"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Medicine & Health15"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Natural Sciences & Mathematics21"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Natural Sciences & Mathematics21"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Applied Sciences & Professions11"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Applied Sciences & Professions11"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Social Sciences90"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Social Sciences90"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Business & Management213"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Business & Management213"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Computer Science & IT98"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Computer Science & IT98"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Agriculture & Forestry6"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Agriculture & Forestry6"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Journalism & Media9"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Journalism & Media9"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Hospitality, Leisure & Sports14"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Hospitality, Leisure & Sports14"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Environmental Studies & Earth Sciences21"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Environmental Studies & Earth Sciences21"
+       },
+       {
+        "checked": false,
+        "cls": "Input",
+        "tag": "INPUT",
+        "text": ""
+       },
+       {
+        "checked": false,
+        "cls": "multiselect-option",
+        "tag": "LI",
+        "text": "Arts, Design & Architecture62"
+       }
+      ],
+      "headings": [
+       "2.2k",
+       "4.2k",
+       "15.6k",
+       "21.1k",
+       "10.7k",
+       "7.9k"
+      ],
+      "id": 71743000002,
+      "log": [
+       "field options appeared after 250ms",
+       "cs option: Computer Science & IT98",
+       "clicked cs",
+       "tuition options appeared after 250ms",
+       "free option: NONE"
+      ],
+      "mode": "click",
+      "navLog": [
+       {
+        "kind": "replaceState",
+        "url": "https://www.bachelorsportal.com/search/bachelor/germany"
+       },
+       {
+        "kind": "replaceState",
+        "url": "https://www.bachelorsportal.com/search/bachelor/germany"
+       }
+      ],
+      "netAfterFieldClick": [
+       {
+        "at": 1884,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"d0f98573-6e46-47c9-8413-15a0d5ff8b5e\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2037,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"OmniSearch\",\"se_ac\":\"check\",\"se_la\":\"di\",\"se_pr\":\"24\",\"eid\":\"52a9308b-c204-4403-9f13-6a62d64b2359\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"r...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2102,
+        "body": "{\"filters\":[{\"type\":\"di\",\"isIndexable\":true,\"values\":[\"24\"]},{\"type\":\"lv\",\"isIndexable\":true,\"values\":[\"bachelor\"]},{\"type\":\"ci\",\"isIndexable\":true,\"values\":[\"DE\"]}],\"resultOffset\":0,\"portalMap\":{\"master\":\"https://www.mastersportal.com\",\"bachelor\":\"https://www.bachelorsportal.com\",\"phd\":\"https://www...[+123]",
+        "ct": "",
+        "error": null,
+        "head": "{\"breadcrumbs\":[{\"name\":\"Home\",\"isFirst\":true,\"url\":\"https://www.bachelorsportal.com\"},{\"name\":\"Programmes\",\"url\":\"https://www.bachelorsportal.com/search/bachelor\"},{\"name\":\"Computer Science & IT\",\"key\":\"di\",\"accumulatedFilters\":[\"computer-science-it\"],\"url\":\"https://www.bachelorsportal.com/search/b...[+318]",
+        "kind": "fetch",
+        "method": "POST",
+        "reqHeaders": "{\"accept\":\"application/json\",\"content-type\":\"application/json\"}",
+        "status": 200,
+        "url": "https://omnisearch.bachelorsportal.com/api/search/programmes"
+       },
+       {
+        "at": 2195,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"83b8fc30-c3a8-4f4e-b124-88f1dfb3cc9c\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2445,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"934f8f26-03f3-4a01-94b7-9030e80184ec\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2678,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"8def67b9-3416-4bc5-ac9f-f8b560aad6b3\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"179606...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2752,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"014afacf-b4cf-4141-928d-25b7bff04bd7\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2895,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"5afe26da-50cd-429e-b6a9-c3100beddf46\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"179606...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2953,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"55b40b08-4f0a-41e1-a0ee-862aa59dac79\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 3124,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"pv\",\"url\":\"https://www.bachelorsportal.com/search/bachelor/germany\",\"page\":\"495 Bachelor's degrees in Germany | Bachelorsportal\",\"eid\":\"b29e6779-b66a-4d48-8c55-9e2f176a98cf\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\"...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 3292,
+        "body": null,
+        "ct": "text/plain",
+        "error": null,
+        "head": "event: message\ndata: {\"response\":{\"status_code\":200,\"body\":\"\"}}\n\n",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://c.bachelorsportal.com/g/collect?v=2&tid=G-NHQL7GZ9N1&gtm=45he6bh1v874716696z871549279za20kzb71549279zd71549279xf3xg4&_p=1796062046399&gcs=G101&gcd=13q3tPq2q5l1&npa=1&dma_cps=-&dma=1&tcfd=15-5v&ecid=1354358006&_eu=AAAAAEQ&cid=726831847.1796060717&frm=0&pscdl=denied&rcb=16&sr=1920x1200&ul=c&ur...[+316]"
+       },
+       {
+        "at": 3295,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"0c0dda06-5fd1-4858-9321-b116693ed7ea\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 3464,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"Browser\",\"se_ac\":\"Adblocker\",\"se_la\":\"Unblocked\",\"se_pr\":\"tracker version=1.0.0\",\"eid\":\"9bfa134a-538f-4a30-9978-913d71b78ead\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       }
+      ],
+      "netAfterFieldExpand": [
+       {
+        "at": 1884,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"d0f98573-6e46-47c9-8413-15a0d5ff8b5e\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       }
+      ],
+      "netAll": [
+       {
+        "at": 1884,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"d0f98573-6e46-47c9-8413-15a0d5ff8b5e\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2037,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"OmniSearch\",\"se_ac\":\"check\",\"se_la\":\"di\",\"se_pr\":\"24\",\"eid\":\"52a9308b-c204-4403-9f13-6a62d64b2359\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"r...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2102,
+        "body": "{\"filters\":[{\"type\":\"di\",\"isIndexable\":true,\"values\":[\"24\"]},{\"type\":\"lv\",\"isIndexable\":true,\"values\":[\"bachelor\"]},{\"type\":\"ci\",\"isIndexable\":true,\"values\":[\"DE\"]}],\"resultOffset\":0,\"portalMap\":{\"master\":\"https://www.mastersportal.com\",\"bachelor\":\"https://www.bachelorsportal.com\",\"phd\":\"https://www...[+123]",
+        "ct": "",
+        "error": null,
+        "head": "{\"breadcrumbs\":[{\"name\":\"Home\",\"isFirst\":true,\"url\":\"https://www.bachelorsportal.com\"},{\"name\":\"Programmes\",\"url\":\"https://www.bachelorsportal.com/search/bachelor\"},{\"name\":\"Computer Science & IT\",\"key\":\"di\",\"accumulatedFilters\":[\"computer-science-it\"],\"url\":\"https://www.bachelorsportal.com/search/b...[+318]",
+        "kind": "fetch",
+        "method": "POST",
+        "reqHeaders": "{\"accept\":\"application/json\",\"content-type\":\"application/json\"}",
+        "status": 200,
+        "url": "https://omnisearch.bachelorsportal.com/api/search/programmes"
+       },
+       {
+        "at": 2195,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"83b8fc30-c3a8-4f4e-b124-88f1dfb3cc9c\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2445,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"934f8f26-03f3-4a01-94b7-9030e80184ec\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2678,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"8def67b9-3416-4bc5-ac9f-f8b560aad6b3\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"179606...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2752,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"014afacf-b4cf-4141-928d-25b7bff04bd7\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2895,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"5afe26da-50cd-429e-b6a9-c3100beddf46\",\"tv\":\"js-3.3.1\",\"tna\":\"gtm-0.1.0\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"179606...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 2953,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"55b40b08-4f0a-41e1-a0ee-862aa59dac79\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 3124,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"pv\",\"url\":\"https://www.bachelorsportal.com/search/bachelor/germany\",\"page\":\"495 Bachelor's degrees in Germany | Bachelorsportal\",\"eid\":\"b29e6779-b66a-4d48-8c55-9e2f176a98cf\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\"...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 3292,
+        "body": null,
+        "ct": "text/plain",
+        "error": null,
+        "head": "event: message\ndata: {\"response\":{\"status_code\":200,\"body\":\"\"}}\n\n",
+        "kind": "fetch",
+        "method": "GET",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://c.bachelorsportal.com/g/collect?v=2&tid=G-NHQL7GZ9N1&gtm=45he6bh1v874716696z871549279za20kzb71549279zd71549279xf3xg4&_p=1796062046399&gcs=G101&gcd=13q3tPq2q5l1&npa=1&dma_cps=-&dma=1&tcfd=15-5v&ecid=1354358006&_eu=AAAAAEQ&cid=726831847.1796060717&frm=0&pscdl=denied&rcb=16&sr=1920x1200&ul=c&ur...[+316]"
+       },
+       {
+        "at": 3295,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"ue\",\"eid\":\"0c0dda06-5fd1-4858-9321-b116693ed7ea\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1\",\"cs\":\"UTF-8\",\"lang\":\"C\",\"res\":\"1920x1200\",\"cd\":\"32\",\"tz\":\"Europe/Stockholm\",\"dtm\":\"17960...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       },
+       {
+        "at": 3464,
+        "body": "{\"schema\":\"iglu:com.snowplowanalytics.snowplow/payload_data/jsonschema/1-0-4\",\"data\":[{\"e\":\"se\",\"se_ca\":\"Browser\",\"se_ac\":\"Adblocker\",\"se_la\":\"Unblocked\",\"se_pr\":\"tracker version=1.0.0\",\"eid\":\"9bfa134a-538f-4a30-9978-913d71b78ead\",\"tv\":\"js-3.3.1\",\"tna\":\"cf7_1.12.1\",\"aid\":\"prod\",\"p\":\"web\",\"cookie\":\"1...[+317]",
+        "ct": "text/plain",
+        "error": null,
+        "head": "ok",
+        "kind": "xhr",
+        "method": "POST",
+        "reqHeaders": null,
+        "status": 200,
+        "url": "https://collect.bachelorsportal.com/com.studyportals/v1"
+       }
+      ],
+      "pageReloaded": false,
+      "previousMarker": null,
+      "title": "495 Bachelor's degrees in Germany | Bachelorsportal",
+      "titleCount": "495",
+      "tuitionOptions": [
+       {
+        "checked": false,
+        "cls": "Currency",
+        "tag": "A",
+        "text": "SEK"
+       },
+       {
+        "checked": false,
+        "cls": "SelectItem",
+        "tag": "LABEL",
+        "text": "Affordable Studies"
+       },
+       {
+        "checked": false,
+        "cls": "Selection",
+        "tag": "A",
+        "text": ""
+       }
+      ],
+      "url": "https://www.bachelorsportal.com/search/bachelor/germany"
+     },
+     "window_created": false,
+     "window_visible": true
+    }
+   ]
+  },
+  "C_hidden_filters": {
+   "env": {
+    "UNIWORLD_SPIKE": "full",
+    "UNIWORLD_SPIKE_ONLY": "c"
+   },
+   "window": "visible(false) — fully hidden",
+   "scenarios": [
+    {
+     "error": "hard timeout",
+     "final_url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "name": "c_filters",
+     "nav_attempts": 0,
+     "navigated": false,
+     "ok": false,
+     "page": null,
+     "ready_ms": null,
+     "timed_out": true,
+     "title": null,
+     "total_ms": 40162,
+     "url": "https://www.bachelorsportal.com/search/bachelor/germany",
+     "value": null,
+     "window_created": false,
+     "window_visible": false
+    }
+   ]
+  }
+ },
+ "plain_http_measurements": {
+  "note": "curl from the same machine, no cookies; the request body is exactly what the BP page sent (captured by the fetch hook)",
+  "omnisearch_search_api": {
+   "request": "POST https://omnisearch.bachelorsportal.com/api/search/programmes",
+   "headers": {
+    "accept": "application/json",
+    "content-type": "application/json"
+   },
+   "body": {
+    "filters": [
+     {
+      "type": "di",
+      "isIndexable": true,
+      "values": [
+       "24"
+      ]
+     },
+     {
+      "type": "lv",
+      "isIndexable": true,
+      "values": [
+       "bachelor"
+      ]
+     },
+     {
+      "type": "ci",
+      "isIndexable": true,
+      "values": [
+       "DE"
+      ]
+     }
+    ],
+    "resultOffset": 0,
+    "portalMap": {
+     "master": "https://www.mastersportal.com",
+     "bachelor": "https://www.bachelorsportal.com",
+     "phd": "https://www.phdportal.com",
+     "short": "https://www.shortcoursesportal.com",
+     "distance_learning": "https://www.distancelearningportal.com"
+    }
+   },
+   "response_keys": [
+    "breadcrumbs",
+    "results",
+    "totalResultsCount",
+    "pagesCount",
+    "filtersFacets",
+    "schema",
+    "head",
+    "seoMeta",
+    "lowResultsSuggestions"
+   ],
+   "result_keys": [
+    "id",
+    "url",
+    "title",
+    "summary",
+    "reviewRating",
+    "organisationName",
+    "organisationId",
+    "locations",
+    "tuition",
+    "duration",
+    "isFeatured",
+    "standardFacts",
+    "highlightedFacts"
+   ],
+   "facet_keys": [
+    "ef",
+    "dur",
+    "dg",
+    "rg",
+    "ae",
+    "at",
+    "sps",
+    "de",
+    "ci",
+    "di",
+    "lv"
+   ],
+   "single_call": {
+    "status": 200,
+    "bytes": 41615,
+    "content_type": "application/json"
+   },
+   "page_size_fixed": 20,
+   "ignored_body_or_query_params": [
+    "limit",
+    "pageSize",
+    "searchTerm",
+    "q",
+    "currency",
+    "targetCurrency"
+   ],
+   "de_bachelor_all_pages": {
+    "requests": 25,
+    "wall_ms": 7190,
+    "total_results": 495,
+    "pages": 25,
+    "rows_fetched": 495,
+    "unique_ids": 494,
+    "tuition_currency": {
+     "USD": 478,
+     "none": 17
+    },
+    "tuition_period": {
+     "year": 453,
+     "module": 22,
+     "full": 3,
+     "none": 17
+    },
+    "zero_tuition_rows": 115
+   },
+   "us_bachelor": {
+    "total_results": 69035,
+    "pages": 3452
+   },
+   "discipline_id_7": {
+    "total_results": 11610,
+    "breadcrumb_name": "Engineering & Technology",
+    "breadcrumb_key": "di"
+   },
+   "notes": [
+    "facets in a filtered call are not always narrowed to the filter (e.g. lv:master 317 in a bachelor-filtered DE call), so recompute counts locally",
+    "one duplicate id across DE pages (494 unique of 495) — dedupe by id"
+   ]
+  },
+  "currency_rates": {
+   "request": "GET https://currency.prtl.co/api/v1/rates",
+   "status": 200,
+   "bytes": 8677,
+   "ms": 66,
+   "shape": {
+    "failed": false,
+    "document": {
+     "source": "EUR",
+     "currencies": {
+      "USD": {
+       "name": "United States Dollar",
+       "quote": 1.093039
+      },
+      "SEK": {
+       "name": "Swedish Krona",
+       "quote": 11.224998
+      }
+     }
+    }
+   },
+   "check": "API tuition 10493.1744 USD / 1.093039 = 9600.0000 EUR, so API amounts are EUR base converted with this table"
+  },
+  "daad_search_api": {
+   "request": "GET https://www2.daad.de/deutschland/studienangebote/international-programmes/api/solr/en/search.json?q=&limit=10&offset=0&degree[]=1",
+   "status": 200,
+   "bytes": 25528,
+   "ms": 197,
+   "keys": [
+    "courses",
+    "numResults",
+    "additionalData",
+    "filter"
+   ],
+   "note": "plain curl works (browser UA sent); the reported WAF block did not reproduce"
+  },
+  "cloudflare_gated_from_curl": {
+   "https://www.bachelorsportal.com/api/currency/rates": 403,
+   "https://www.bachelorsportal.com/api/studies/12950": 403,
+   "https://www.bachelorsportal.com/studies/12950/_payload.json": 403,
+   "https://www.bachelorsportal.com/search/bachelor/germany/_payload.json": 403,
+   "https://omnisearch.bachelorsportal.com/api/programmes/12950": 301,
+   "https://omnisearch.bachelorsportal.com/api/currency/rates": 301
+  }
+ }
+}
