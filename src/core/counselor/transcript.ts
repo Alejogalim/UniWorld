@@ -1,6 +1,6 @@
 import type { ChatMessage } from '../ai/types';
 import type { StoredMessage } from '../ports';
-import { stripReplyTags } from './replyTag';
+import { storableReply } from './facts';
 
 const FRAME_HEAD = /^\[intake (\d)\/6( follow-up)?\] (Question|Topic): "/;
 const ANSWER = '\nAnswer: ';
@@ -32,7 +32,7 @@ export function readStudentMessage(content: string): StudentTurn {
 export function toChatHistory(messages: StoredMessage[]): ChatMessage[] {
   return messages.map((message) => {
     if (message.role === 'assistant') {
-      return { role: 'assistant' as const, content: stripReplyTags(message.content) };
+      return { role: 'assistant' as const, content: storableReply(message.content) };
     }
     return { role: 'user' as const, content: readStudentMessage(message.content).answer };
   });
@@ -43,7 +43,7 @@ export function buildTranscript(messages: StoredMessage[]): string {
   const lines: string[] = [];
   for (const message of messages) {
     if (message.role === 'assistant') {
-      lines.push(`Counselor: ${stripReplyTags(message.content)}`);
+      lines.push(`Counselor: ${storableReply(message.content)}`);
       continue;
     }
     const turn = readStudentMessage(message.content);

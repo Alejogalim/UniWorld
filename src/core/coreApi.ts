@@ -1,4 +1,4 @@
-import type { CoreApi, CounselorWeights, Provider } from './contracts';
+import type { CoreApi, Provider } from './contracts';
 import { Counselor } from './counselor/index';
 import { listProviderModels, testProviderConnection } from './ai/index';
 import { createFinder, type FinderApi } from './finder/index';
@@ -45,9 +45,7 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
         onToken?: (token: string) => void,
         opts?: { signal?: AbortSignal },
       ) => counselor.send(sessionId, text, onToken, opts),
-      careers: (sessionId: number, weights: CounselorWeights) =>
-        counselor.careers(sessionId, weights),
-      updateNotes: (sessionId: number) => counselor.updateNotes(sessionId),
+      careers: (sessionId, weights, opts) => counselor.careers(sessionId, weights, opts),
     },
     finder: {
       search: (input, onEvent, opts) => finder.search(input, onEvent, opts),

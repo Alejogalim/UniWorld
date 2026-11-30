@@ -8,9 +8,11 @@ import { Button } from "@/ui/components/ui/button";
 import { useProfile } from "@/store/profile";
 import { CareerList } from "./counselor/CareerList";
 import { ChatPane } from "./counselor/ChatPane";
+import { PrioritiesPanel } from "./counselor/PrioritiesPanel";
+import { ProfilePanel } from "./counselor/ProfilePanel";
 import { useCounselor } from "./counselor/useCounselor";
 
-/** Design §7.2: the intake chat, then the priorities step as the last question, then career ideas. */
+/** The counselor (plan 43): the conversation, the profile it builds, priorities and career ideas. */
 export function CounselorScreen() {
   const { t } = useTranslation(["counselor", "common"]);
   const navigate = useNavigate();
@@ -56,9 +58,15 @@ export function CounselorScreen() {
 
   return (
     <div className="px-8 pt-8 pb-3 min-[1100px]:px-14">
-      <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-8">
-        <ChatPane />
-        <CareerList />
+      <div className="mx-auto grid w-full max-w-[76rem] grid-cols-1 gap-10 min-[1100px]:grid-cols-[minmax(0,44rem)_20rem] min-[1100px]:justify-center">
+        <div className="flex min-w-0 flex-col gap-8">
+          <ChatPane />
+          <CareerList />
+        </div>
+        <aside className="flex flex-col gap-8 border-t border-hairline pt-8 min-[1100px]:sticky min-[1100px]:top-8 min-[1100px]:max-h-[calc(100vh-4rem)] min-[1100px]:overflow-y-auto min-[1100px]:border-t-0 min-[1100px]:pt-0">
+          <ProfilePanel />
+          <PrioritiesPanel />
+        </aside>
       </div>
     </div>
   );

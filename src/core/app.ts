@@ -59,9 +59,8 @@ export function createAppCore(): CoreApi {
       start: async () => (await getReady()).counselor.start(),
       send: async (sessionId, text, onToken, opts) =>
         (await getReady()).counselor.send(sessionId, text, onToken, opts),
-      careers: async (sessionId, weights) =>
-        (await getReady()).counselor.careers(sessionId, weights),
-      updateNotes: async (sessionId) => (await getReady()).counselor.updateNotes(sessionId),
+      careers: async (sessionId, weights, opts) =>
+        (await getReady()).counselor.careers(sessionId, weights, opts),
     },
     finder: {
       search: async (input, onEvent, opts) => (await getReady()).finder.search(input, onEvent, opts),

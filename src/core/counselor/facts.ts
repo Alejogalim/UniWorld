@@ -1,0 +1,232 @@
+import type { CounselorArea, CounselorFacts } from '../contracts';
+import { stripReplyTags, visibleReply } from './replyTag';
+
+/**
+ * The counselor's hidden checklist (plan 43). The model leads the conversation
+ * across all of them; the student never sees the list. The profile stores what
+ * was learned, so it survives new conversations and feeds the career ideas.
+ */
+export const COUNSELOR_AREAS = [
+  'interests',
+  'strengths',
+  'values',
+  'workStyle',
+  'limits',
+  'timeline',
+  'familyPressure',
+  'afterSchool',
+] as const satisfies readonly CounselorArea[];
+
+export type AreaFacts = Record<CounselorArea, string[]>;
+
+/** Internal labels for the hidden context message. Never shown to the student. */
+export const AREA_LABELS: Record<CounselorArea, string> = {
+  interests: 'Interests',
+  strengths: 'Strengths and grades',
+  values: 'Values',
+  workStyle: 'Work style',
+  limits: 'Practical limits (budget, countries, distance, languages)',
+  timeline: 'Timeline',
+  familyPressure: 'Family pressure',
+  afterSchool: 'Plans after school',
+};
+
+/** At most this many phrases per area, so a long chat cannot bloat the prompt. */
+const MAX_ITEMS = 5;
+const MAX_ITEM_CHARS = 120;
+
+export function emptyAreaFacts(): AreaFacts {
+  return {
+    interests: [],
+    strengths: [],
+    values: [],
+    workStyle: [],
+    limits: [],
+    timeline: [],
+    familyPressure: [],
+    afterSchool: [],
+  };
+}
+
+export function isCounselorArea(value: unknown): value is CounselorArea {
+  return typeof value === 'string' && (COUNSELOR_AREAS as readonly string[]).includes(value);
+}
+
+/** Trims, drops empty phrases, caps length and count. Never throws. */
+export function cleanItems(value: unknown): string[] {
+  if (typeof value === 'string') value = [value];
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const clean = item.replace(/\s+/g, ' ').trim().slice(0, MAX_ITEM_CHARS);
+    if (!clean) continue;
+    if (out.some((existing) => existing.toLowerCase() === clean.toLowerCase())) continue;
+    out.push(clean);
+    if (out.length >= MAX_ITEMS) break;
+  }
+  return out;
+}
+
+/** The facts as an area → phrases record, missing areas empty. */
+export function readAreaFacts(raw: unknown): AreaFacts {
+  const facts = emptyAreaFacts();
+  if (!raw || typeof raw !== 'object') return facts;
+  for (const area of COUNSELOR_AREAS) {
+    facts[area] = cleanItems((raw as Record<string, unknown>)[area]);
+  }
+  return facts;
+}
+
+/** Code-side merge: areas the model reported replace their list; the rest keep what they had. */
+export function mergeAreaFacts(previous: AreaFacts, incoming: Partial<AreaFacts>): AreaFacts {
+  const merged = { ...previous };
+  for (const area of COUNSELOR_AREAS) {
+    const items = incoming[area];
+    if (items !== undefined) merged[area] = cleanItems(items);
+  }
+  return merged;
+}
+
+/** Areas with at least one concrete phrase. An explicit "no idea yet" the student said counts. */
+export function coveredAreas(facts: AreaFacts): CounselorArea[] {
+  return COUNSELOR_AREAS.filter((area) => facts[area].length > 0);
+}
+
+/** Areas with nothing concrete yet, in checklist order. */
+export function missingAreas(facts: AreaFacts): CounselorArea[] {
+  return COUNSELOR_AREAS.filter((area) => facts[area].length === 0);
+}
+
+/** Career ideas unlock when every area has something concrete (plan 43). */
+export function coverageComplete(facts: AreaFacts): boolean {
+  return missingAreas(facts).length === 0;
+}
+
+/** The stored profile shape: facts + the areas they cover + when they were last written. */
+export function toCounselorFacts(facts: AreaFacts, now: Date = new Date()): CounselorFacts {
+  return {
+    facts,
+    covered: coveredAreas(facts),
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function factsFromProfile(counselorFacts: CounselorFacts | undefined | null): AreaFacts {
+  return readAreaFacts(counselorFacts?.facts ?? null);
+}
+
+/** Plain lines for the hidden context message. English labels, student's own phrases. */
+export function factsToText(facts: AreaFacts): string {
+  return COUNSELOR_AREAS.map((area) => {
+    const items = facts[area];
+    return `${AREA_LABELS[area]}: ${items.length ? items.join('; ') : '(nothing yet)'}`;
+  }).join('\n');
+}
+
+// ---------- The hidden structured block ----------
+
+const FACTS_OPEN = /<\s*facts\s*>/i;
+const FACTS_CLOSE = /<\s*\/\s*facts\s*>/i;
+const FACTS_BLOCK = /<\s*facts\s*>([\s\S]*?)<\s*\/\s*facts\s*>/gi;
+
+export interface ParsedFacts {
+  facts: AreaFacts;
+  /** Areas the model actually reported (absent areas keep their previous list). */
+  reported: Partial<AreaFacts>;
+  /** Areas the reply's question was about, as the model reported them. */
+  asked: CounselorArea[];
+  /** The block's JSON was usable. False means: keep the previous facts untouched. */
+  ok: boolean;
+}
+
+function parseJsonLoose(raw: string): unknown {
+  const trimmed = raw.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  const text = fenced?.[1]?.trim() ?? trimmed;
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Some models trail a comma or a stray sentence; take the outermost object.
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(text.slice(start, end + 1));
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+/**
+ * Reads the last `<facts>{json}</facts>` block in a raw reply.
+ * Malformed JSON is reported as `ok: false` so the caller keeps the previous
+ * facts instead of wiping them (plan 43).
+ */
+export function parseFactsBlock(raw: string): ParsedFacts | null {
+  let match: RegExpExecArray | null = null;
+  for (const candidate of raw.matchAll(FACTS_BLOCK)) match = candidate;
+  if (!match) return null;
+  const payload = parseJsonLoose(match[1] ?? '');
+  if (!payload || typeof payload !== 'object') {
+    return { facts: emptyAreaFacts(), reported: {}, asked: [], ok: false };
+  }
+  const source = (payload as { facts?: unknown }).facts ?? payload;
+  const askedRaw = (payload as { asked?: unknown }).asked;
+  const asked = Array.isArray(askedRaw)
+    ? askedRaw.filter(isCounselorArea)
+    : [];
+  const reported: Partial<AreaFacts> = {};
+  for (const area of COUNSELOR_AREAS) {
+    if (!source || typeof source !== 'object') break;
+    const items = (source as Record<string, unknown>)[area];
+    if (items === undefined || items === null) continue;
+    reported[area] = cleanItems(items);
+  }
+  return { facts: readAreaFacts(source), reported, asked, ok: true };
+}
+
+/** The reply with every complete facts block removed. */
+export function stripFacts(raw: string): string {
+  return raw.replace(FACTS_BLOCK, '').trim();
+}
+
+/**
+ * For streaming: also hides a facts block that has started but not finished
+ * ("<", "<fac", "<facts>{\"facts\":{…"). Control tags from older sessions are
+ * stripped the same way they always were.
+ */
+export function hidePartialFacts(text: string): string {
+  const open = text.search(FACTS_OPEN);
+  if (open >= 0) {
+    const close = FACTS_CLOSE.exec(text.slice(open));
+    if (!close) return text.slice(0, open).trimEnd();
+  }
+  const lastLt = text.lastIndexOf('<');
+  if (lastLt >= 0) {
+    const tail = text.slice(lastLt).replace(/\s/g, '').toLowerCase();
+    const openTag = '<facts>';
+    const closeTag = '</facts>';
+    if (
+      tail.length <= openTag.length &&
+      (openTag.startsWith(tail) || closeTag.startsWith(tail)) &&
+      /^<[a-z/]*$/.test(tail)
+    ) {
+      return text.slice(0, lastLt).trimEnd();
+    }
+  }
+  return text;
+}
+
+/** What the student sees, for a finished or in-flight raw reply. */
+export function visibleCounselorReply(raw: string): string {
+  return visibleReply(hidePartialFacts(stripFacts(raw)));
+}
+
+/** The reply stored in history: plain text, no block, no control tags. */
+export function storableReply(raw: string): string {
+  return stripReplyTags(stripFacts(raw));
+}

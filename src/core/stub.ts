@@ -4,7 +4,7 @@
  * implementation is `createCoreApi()` in `coreApi.ts`.
  */
 import type {
-  CareerPath,
+  CareerIdea,
   CoreApi,
   Fact,
   FinderEvent,
@@ -66,35 +66,53 @@ const stubDetail: UniDetail = {
   checkedAt: CHECKED,
 };
 
-const stubCareers: CareerPath[] = [
+const stubIdeas: Omit<CareerIdea, 'id' | 'saved'>[] = [
   {
-    id: 1,
     title: 'Stub career: software engineer',
     summary: 'Stub summary for layout work.',
     whyYou: 'Stub reason based on stub answers.',
+    kind: 'fit',
+    facts: null,
+    nextSteps: ['Stub next step.'],
+    fieldOfStudy: 'Computer Science',
     degreeKeywords: ['Computer Science'],
-    fitBreakdown: { passions: 90, strengths: 80, goals: 70, earning: 60, overall: 78 },
-    saved: false,
+    fitBreakdown: { passions: 90, strengths: 80, goals: 70, earning: 60 },
+    overall: 78,
+    batch: 1,
   },
   {
-    id: 2,
     title: 'Stub career: product designer',
     summary: 'Stub summary for layout work.',
     whyYou: 'Stub reason based on stub answers.',
+    kind: 'safe',
+    facts: null,
+    nextSteps: ['Stub next step.'],
+    fieldOfStudy: 'Design',
     degreeKeywords: ['Design'],
-    fitBreakdown: { passions: 80, strengths: 90, goals: 60, earning: 50, overall: 72 },
-    saved: false,
+    fitBreakdown: { passions: 80, strengths: 90, goals: 60, earning: 50 },
+    overall: 72,
+    batch: 1,
   },
   {
-    id: 3,
     title: 'Stub career: data analyst',
     summary: 'Stub summary for layout work.',
     whyYou: 'Stub reason based on stub answers.',
+    kind: 'stretch',
+    facts: null,
+    nextSteps: ['Stub next step.'],
+    fieldOfStudy: 'Data Science',
     degreeKeywords: ['Data Science'],
-    fitBreakdown: { passions: 70, strengths: 80, goals: 80, earning: 70, overall: 75 },
-    saved: false,
+    fitBreakdown: { passions: 70, strengths: 80, goals: 80, earning: 70 },
+    overall: 75,
+    batch: 1,
   },
 ];
+
+const stubCareers: CareerIdea[] = stubIdeas.map((idea, index) => ({
+  ...idea,
+  id: String(index + 1),
+  saved: false,
+}));
 
 export function createStubCoreApi(): CoreApi {
   return {
@@ -114,7 +132,6 @@ export function createStubCoreApi(): CoreApi {
         return reply;
       },
       careers: async () => stubCareers,
-      updateNotes: async () => null,
     },
     finder: {
       search: async (_input, onEvent: (event: FinderEvent) => void) => {

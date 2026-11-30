@@ -1,4 +1,4 @@
-import type { CounselorNotes, Provider } from '../../src/core/contracts';
+import type { CounselorFacts, Provider } from '../../src/core/contracts';
 import type { CheckResult, ConversationCheck, CoverageArea, EvalLang } from './checks';
 import type { JudgeScore, JudgeUsage } from './judge';
 import { summarise, type ValuesSummary } from './metrics';
@@ -22,20 +22,25 @@ export interface ReplyRun {
   checks: CheckResult[];
   judge: JudgeScore | null;
   judgeError?: string;
-  tag?: 'next' | 'follow' | null;
-  notesMs?: number | null;
 }
 
 export interface CareerCardRun {
   title: string;
+  kind: string | null;
+  overall: number | null;
   fitOverall: number | null;
   degreeKeywords: string[];
+  fieldOfStudy: string | null;
+  nextSteps: number;
   whyYou: string;
 }
 
 export interface CareersRun {
   ok: boolean;
+  /** All cards, from the call start. */
   latencyMs: number | null;
+  /** The first card the student could see (streamed). */
+  firstCardMs: number | null;
   count: number;
   cards: CareerCardRun[];
   /** 3–5 cards, per the contract. */
@@ -43,12 +48,12 @@ export interface CareersRun {
   /** No salary/percentage/statistic anywhere in the cards. */
   noUnsourcedNumbers: boolean;
   numberClaims: string[];
-  /**
-   * Today's `CareerPath` has no `kind`, `facts` or `nextSteps`: the harness
-   * records that the capability is missing instead of silently passing it.
-   */
+  /** At least one `safe` and one `stretch` idea. */
   safeStretchCapable: boolean;
+  /** Cards that carry at least one next step. */
   nextStepsCards: number;
+  /** Every card names an English field and degree keywords for the Finder. */
+  fieldsOk: boolean;
   error?: string;
 }
 
@@ -75,7 +80,7 @@ export interface PersonaRun {
   quality: PersonaQuality;
   timing: { ttft: ValuesSummary; total: ValuesSummary; emptyReplies: number };
   careers: CareersRun;
-  notes: CounselorNotes | null;
+  facts: CounselorFacts | null;
   error?: string;
   budgetCapped?: boolean;
 }
@@ -104,6 +109,7 @@ export interface ModelSummary {
   ttft: ValuesSummary;
   total: ValuesSummary;
   careers: ValuesSummary;
+  careersFirst: ValuesSummary;
   emptyReplies: number;
   checksPassed: number;
   checksTotal: number;
@@ -123,6 +129,9 @@ export function summariseModel(model: string, runs: PersonaRun[]): ModelSummary 
     .flatMap((run) => run.replies.map((reply) => reply.ttftMs))
     .filter((value): value is number => value !== null);
   const careers = group.map((run) => run.careers.latencyMs).filter((value): value is number => value !== null);
+  const careersFirst = group
+    .map((run) => run.careers.firstCardMs)
+    .filter((value): value is number => value !== null);
   const failures = new Map<string, number>();
   let checksPassed = 0;
   let checksTotal = 0;
@@ -138,6 +147,7 @@ export function summariseModel(model: string, runs: PersonaRun[]): ModelSummary 
     ttft: summarise(ttfts),
     total: summarise(group.flatMap((run) => run.replies.map((reply) => reply.totalMs))),
     careers: summarise(careers),
+    careersFirst: summarise(careersFirst),
     emptyReplies: group.reduce((sum, run) => sum + run.timing.emptyReplies, 0),
     checksPassed,
     checksTotal,
@@ -188,27 +198,27 @@ export function renderMarkdown(report: EvalReport): string {
     '',
     '## Summary',
     '',
-    '| Model | Persona | Quality | Checks | Judge | TTFT p50 | TTFT p95 | Careers | Cards | Coverage |',
-    '|---|---|---|---|---|---|---|---|---|---|',
+    '| Model | Persona | Quality | Checks | Judge | TTFT p50 | TTFT p95 | First card | Careers | Cards | Coverage |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
   ];
 
   for (const run of runs) {
     lines.push(
       `| ${run.model} | ${run.personaId} | ${fmt(run.quality.score)} | ` +
         `${run.quality.checksPassed}/${run.quality.checksTotal} | ${fmt(run.quality.judgeRate === null ? null : run.quality.judgeRate * 5)}/5 | ` +
-        `${fmtMs(run.timing.ttft.p50)} | ${fmtMs(run.timing.ttft.p95)} | ${fmtMs(run.careers.latencyMs)} | ` +
+        `${fmtMs(run.timing.ttft.p50)} | ${fmtMs(run.timing.ttft.p95)} | ${fmtMs(run.careers.firstCardMs)} | ${fmtMs(run.careers.latencyMs)} | ` +
         `${run.careers.ok ? run.careers.count : '–'} | ${coverageLine(run)} |`,
     );
   }
 
   lines.push('', '## Timing and quality per model', '');
-  lines.push('| Model | TTFT p50 | TTFT p95 | TTFT mean | Empty replies | Careers p50 | Quality | Checks | Failed checks |');
-  lines.push('|---|---|---|---|---|---|---|---|---|');
+  lines.push('| Model | TTFT p50 | TTFT p95 | TTFT mean | Empty replies | Careers first p50 | Careers p50 | Quality | Checks | Failed checks |');
+  lines.push('|---|---|---|---|---|---|---|---|---|---|');
   for (const model of summary) {
     const top = model.failedChecks.slice(0, 4).map((failure) => `${failure.id} ×${failure.count}`).join(', ');
     lines.push(
       `| ${model.model} | ${fmtMs(model.ttft.p50)} | ${fmtMs(model.ttft.p95)} | ${fmtMs(model.ttft.mean)} | ` +
-        `${model.emptyReplies} | ${fmtMs(model.careers.p50)} | ${fmt(model.quality)} | ` +
+        `${model.emptyReplies} | ${fmtMs(model.careersFirst.p50)} | ${fmtMs(model.careers.p50)} | ${fmt(model.quality)} | ` +
         `${model.checksPassed}/${model.checksTotal} | ${top || 'none'} |`,
     );
   }
@@ -241,7 +251,7 @@ export function renderMarkdown(report: EvalReport): string {
         lines.push(
           `**${reply.turn}. Student:** ${oneLine(reply.student)}`,
           '',
-          `**Counselor:** ${oneLine(reply.reply)}${reply.empty ? ' _(EMPTY)_' : ''}${reply.tag === 'follow' ? ' _(follow-up)_' : ''} _(${timing})_`,
+          `**Counselor:** ${oneLine(reply.reply)}${reply.empty ? ' _(EMPTY)_' : ''} _(${timing})_`,
           '',
         );
         const failedReply = reply.checks.filter((check) => !check.pass);
@@ -278,26 +288,24 @@ export function renderMarkdown(report: EvalReport): string {
       lines.push(
         `**Careers:** ${
           run.careers.ok
-            ? `${run.careers.count} cards in ${fmtMs(run.careers.latencyMs)}; ` +
+            ? `${run.careers.count} cards in ${fmtMs(run.careers.latencyMs)} (first in ${fmtMs(run.careers.firstCardMs)}); ` +
               `3–5 ok: ${run.careers.countOk}; unsourced numbers: ${
                 run.careers.noUnsourcedNumbers ? 'none' : run.careers.numberClaims.join(' | ')
-              }; next-step cards: ${run.careers.nextStepsCards}; safe/stretch: ${
-                run.careers.safeStretchCapable ? 'checked' : 'not in the contract yet'
-              }`
+              }; next-step cards: ${run.careers.nextStepsCards}; safe/stretch: ${run.careers.safeStretchCapable}; fields for the Finder: ${run.careers.fieldsOk}`
             : `failed: ${run.careers.error ?? 'unknown error'}`
         }`,
         '',
       );
       if (run.careers.cards.length) {
-        lines.push('| Career | Fit | Degree keywords |', '|---|---|---|');
+        lines.push('| Career | Kind | Fit | Field | Degree keywords | Next steps |', '|---|---|---|---|---|---|');
         for (const card of run.careers.cards) {
           lines.push(
-            `| ${card.title.replace(/\|/g, '/')} | ${card.fitOverall === null ? '–' : card.fitOverall} | ${card.degreeKeywords.join(', ').replace(/\|/g, '/')} |`,
+            `| ${card.title.replace(/\|/g, '/')} | ${card.kind ?? '–'} | ${card.overall ?? '–'} | ${card.fieldOfStudy ?? '–'} | ${card.degreeKeywords.join(', ').replace(/\|/g, '/')} | ${card.nextSteps} |`,
           );
         }
         lines.push('');
       }
-      if (run.notes) lines.push('**Final notes:**', '', '```json', JSON.stringify(run.notes, null, 2), '```', '');
+      if (run.facts) lines.push('**Profile facts:**', '', '```json', JSON.stringify(run.facts, null, 2), '```', '');
     }
   }
   return `${lines.join('\n').trimEnd()}\n`;

@@ -1,14 +1,31 @@
 import { describe, expect, it } from 'bun:test';
-import type { CounselorNotes, Profile } from '../contracts';
+import type { Profile } from '../contracts';
+import { factsFromProfile, toCounselorFacts, type AreaFacts } from '../counselor/facts';
 import {
   careersPrompt,
   counselorContextMessage,
   counselorSystemPrompt,
   detailPrompt,
   extractionPrompt,
-  notesPrompt,
   promptRules,
 } from './prompts';
+
+const emptyFacts: AreaFacts = {
+  interests: [],
+  strengths: [],
+  values: [],
+  workStyle: [],
+  limits: [],
+  timeline: [],
+  familyPressure: [],
+  afterSchool: [],
+};
+
+const someFacts: AreaFacts = {
+  ...emptyFacts,
+  interests: ['draws comics', 'builds robots'],
+  values: ['wants freedom'],
+};
 
 const en: Profile = { name: 'Ana', primaryLang: 'en', uiLang: 'en', languages: [{ lang: 'en', level: 'C1' }], program: 'IB' };
 const es: Profile = { name: 'Lucía', primaryLang: 'es', uiLang: 'es', languages: [{ lang: 'es', level: 'native' }], program: 'IB' };
@@ -39,62 +56,86 @@ describe('counselorSystemPrompt', () => {
     expect(counselorSystemPrompt(vi)).toContain('"Xem gợi ý nghề nghiệp của tôi"');
   });
 
-  it('points the wrap-up at the context note that carries the answer count', () => {
-    expect(counselorSystemPrompt(en)).toContain('The context note says how many answers');
-    expect(counselorSystemPrompt(en)).not.toContain('Student answers so far:');
-    expect(counselorContextMessage(null, 0).content).toContain('Student answers so far: 0.');
-    expect(counselorContextMessage(null, 7).content).toContain('Student answers so far: 7.');
-  });
-
-  it('has the checklist, the safety override and the intake rule', () => {
+  it('has the eight-area checklist, the rules and the safety override', () => {
     const system = counselorSystemPrompt(en);
     expect(system).toContain('YOUR HIDDEN CHECKLIST');
     expect(system).toContain('SAFETY (this overrides every other rule)');
-    expect(system).toContain('[intake N/6]');
-    expect(system).toContain('End the reply with <follow/>.');
-    expect(system).toContain('Next topic: none');
-    expect(system).not.toContain('Address the student by name');
+    for (const area of [
+      'Interests',
+      'Strengths',
+      'Values',
+      'Work style',
+      'Practical limits',
+      'Timeline',
+      'Family pressure',
+      'Plans right after school',
+    ]) {
+      expect(system).toContain(area);
+    }
+    expect(system).not.toContain('[intake');
+    expect(system).not.toContain('progress bar');
+    expect(system).not.toContain('Student answers so far');
+    expect(system).not.toContain('Answer the context note');
+    expect(system).toContain('THE HIDDEN FACTS BLOCK');
+    expect(system).toContain('<facts>');
+  });
+
+  it('keeps the anti-sycophancy rules as rules, not style hints', () => {
+    const system = counselorSystemPrompt(en);
+    expect(system).toContain('Two answers conflict');
+    expect(system).toContain('ask whose choice this is');
+    expect(system).toContain('probe it once');
+    expect(system).toContain('plan breaks a limit');
+    expect(system).toContain('Never invent numbers');
   });
 });
 
-describe('notes', () => {
-  const notes: CounselorNotes = {
-    interests: ['draws comics'],
-    strengths: [],
-    values: ['freedom'],
-    workStyle: [],
-    limits: [],
-    gaps: ['strengths', 'workStyle'],
-  };
-  const weights = { passions: 5, strengths: 5, goals: 5, earning: 5 };
-
-  it('puts the notes and gaps into the trailing context message, not the system prompt', () => {
-    const system = counselorSystemPrompt(en, { studentAnswers: 3, notes });
-    // The prefix must be identical every turn so it can be cached.
+describe('counselorContextMessage', () => {
+  it('carries the facts, the open areas and the wrap-up permission, never the system prefix', () => {
+    const system = counselorSystemPrompt(en);
     expect(system).not.toContain('draws comics');
-    expect(system).not.toContain('Student answers so far');
-    expect(counselorSystemPrompt(en)).toBe(system);
-
-    const context = counselorContextMessage(notes, 3);
+    const context = counselorContextMessage(en, someFacts);
     expect(context.role).toBe('user');
-    expect(context.content).toContain('Interests: draws comics');
-    expect(context.content).toContain('Strengths: (nothing yet)');
-    expect(context.content).toContain('Still unknown: strengths, work style');
-    expect(context.content).toContain('Student answers so far: 3.');
-    expect(counselorContextMessage(null, 0).content).toContain('No notes yet: rely on the messages.');
+    expect(context.content).toContain('Interests: draws comics; builds robots');
+    expect(context.content).toContain('Strengths and grades: (nothing yet)');
+    expect(context.content).toContain('Still open: strengths, workStyle, limits, timeline, familyPressure, afterSchool');
+    expect(context.content).toContain('Covered: 2 of 8');
+    expect(context.content).toContain('Do not wrap up yet');
+
+    const complete = counselorContextMessage(en, { ...emptyFacts, ...Object.fromEntries(Object.keys(emptyFacts).map((area) => [area, ['said something']])) } as AreaFacts);
+    expect(complete.content).toContain('Covered: all 8 areas');
+    expect(complete.content).toContain('You may wrap up once');
   });
 
-  it('builds a note-taker request with the previous notes', () => {
-    const [system, user] = notesPrompt(en, notes, 'Student: hi');
-    expect(system!.content).toContain('counselor note-taker');
-    expect(user!.content).toContain('"draws comics"');
-    expect(user!.content).toContain('Student: hi');
-    expect(notesPrompt(en, null, 'Student: hi')[1]!.content).toContain('none yet');
+  it('includes the grades the profile already holds', () => {
+    const profiled: Profile = { ...en, grades: { ib: { predictedTotal: 38 } } };
+    expect(counselorContextMessage(profiled, emptyFacts).content).toContain('predictedTotal');
+  });
+});
+
+describe('careersPrompt', () => {
+  const weights = { passions: 5, strengths: 5, goals: 5, earning: 5 };
+  const facts = factsFromProfile(toCounselorFacts(someFacts));
+
+  it('gives the synthesizer the facts, the kinds and the English search fields', () => {
+    const [, user] = careersPrompt(en, 'Student: hi', weights, facts);
+    expect(user!.content).toContain('draws comics');
+    const system = careersPrompt(en, 'Student: hi', weights, facts)[0]!.content as string;
+    expect(system).toContain('"safe"');
+    expect(system).toContain('"stretch"');
+    expect(system).toContain('fieldOfStudy');
+    expect(system).toContain('Keep fieldOfStudy and degreeKeywords in English');
+    expect(system).toContain('No salaries, percentages, statistics');
   });
 
-  it('gives the career synthesizer the notes only when there are some', () => {
-    expect(careersPrompt(en, 'Student: hi', weights, notes)[1]!.content).toContain("Counselor's notes");
-    expect(careersPrompt(en, 'Student: hi', weights)[1]!.content).not.toContain("Counselor's notes");
+  it('passes the previous batch and the reactions on a refinement', () => {
+    const previous = [{ id: '1', title: 'Game designer', kind: 'fit' as const }];
+    const reactions = [{ careerId: '1', reaction: 'not_for_me' as const, why: 'too much maths' }];
+    const [, user] = careersPrompt(en, 'Student: hi', weights, facts, previous, reactions);
+    expect(user!.content).toContain('Game designer (fit)');
+    expect(user!.content).toContain('not for me (too much maths)');
+    const system = careersPrompt(en, 'Student: hi', weights, facts, previous, reactions)[0]!.content as string;
+    expect(system).toContain('do not propose a "not for me" idea again');
   });
 });
 

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { CounselorNoteArea } from './contracts';
 
 /**
  * Zod schemas for every AI JSON response. They intentionally mirror
@@ -51,7 +50,7 @@ function allowsNullFact<T extends z.ZodTypeAny>(schema: T) {
   );
 }
 
-// ---------- Counselor careers (Design §7.2) ----------
+// ---------- Counselor careers v2 (plan 43) ----------
 export const careerScoresSchema = z.object({
   passions: z.number().min(0).max(10),
   strengths: z.number().min(0).max(10),
@@ -59,49 +58,70 @@ export const careerScoresSchema = z.object({
   earning: z.number().min(0).max(10),
 });
 
+export const careerKindSchema = z.enum(['safe', 'fit', 'stretch']);
+
+/**
+ * One streamed career idea. The model never writes `overall` or `fitBreakdown`:
+ * code computes them from the sliders, so a card cannot claim a fit it does not
+ * have.
+ */
 export const careerIdeaSchema = z.object({
   title: z.string().min(2).max(120),
   summary: z.string().min(10).max(600),
   whyYou: z.string().min(10).max(600),
-  degreeKeywords: z.array(z.string().min(2)).min(1).max(8),
+  kind: careerKindSchema,
+  nextSteps: z.array(z.string().min(3).max(240)).min(1).max(4),
+  fieldOfStudy: z.string().min(2).max(120),
+  degreeKeywords: z.array(z.string().min(2).max(80)).min(1).max(8),
   scores: careerScoresSchema,
 });
 
-export const careerIdeasSchema = z.object({
-  careers: z.preprocess((value) => value ?? [], z.array(careerIdeaSchema).min(3).max(5)),
+/** Wire shape for structured output: no preprocess/transforms, so it converts to JSON Schema. */
+export const careerIdeasWireSchema = z.object({
+  careers: z.array(careerIdeaSchema),
 });
 
+export const careerIdeasSchema = z.object({
+  careers: z.preprocess((value) => value ?? [], z.array(careerIdeaSchema).min(1).max(5)),
+});
+
+export type CareerIdeaAI = z.infer<typeof careerIdeaSchema>;
 export type CareerIdeasAI = z.infer<typeof careerIdeasSchema>;
 
-// ---------- Counselor notes (plan 30) ----------
-export const COUNSELOR_NOTE_AREAS = ['interests', 'strengths', 'values', 'workStyle', 'limits'] as const;
+// ---------- Counselor facts (plan 43) ----------
+export const COUNSELOR_AREA_VALUES = [
+  'interests',
+  'strengths',
+  'values',
+  'workStyle',
+  'limits',
+  'timeline',
+  'familyPressure',
+  'afterSchool',
+] as const;
 
-/** Lenient: a missing or null list is empty; extra or long items are trimmed instead of rejected. */
-const noteList = z
-  .array(z.string())
-  .nullish()
-  .transform((items) =>
-    (items ?? [])
+const areaFactsSchema = z.record(
+  z.enum(COUNSELOR_AREA_VALUES),
+  z.array(z.string()).transform((items) =>
+    items
       .map((item) => item.trim())
       .filter(Boolean)
-      .map((item) => item.slice(0, 100))
-      .slice(0, 4),
-  );
+      .slice(0, 5),
+  ),
+);
 
-export const counselorNotesSchema = z.object({
-  interests: noteList,
-  strengths: noteList,
-  values: noteList,
-  workStyle: noteList,
-  limits: noteList,
-  gaps: z
-    .array(z.string())
-    .nullish()
-    .transform((items) =>
-      (items ?? []).filter((item): item is CounselorNoteArea =>
-        (COUNSELOR_NOTE_AREAS as readonly string[]).includes(item),
-      ),
-    ),
+/** The stored profile shape; unknown or extra keys are dropped, never fatal. */
+export const counselorFactsSchema = z.object({
+  facts: areaFactsSchema,
+  covered: z.array(z.enum(COUNSELOR_AREA_VALUES)).default([]),
+  updatedAt: z.string(),
+});
+
+export const counselorWeightsSchema = z.object({
+  passions: z.number().min(1).max(10),
+  strengths: z.number().min(1).max(10),
+  goals: z.number().min(1).max(10),
+  earning: z.number().min(1).max(10),
 });
 
 // ---------- Finder: query plan (Design §7.3 step 1) ----------

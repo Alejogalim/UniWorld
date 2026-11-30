@@ -4,21 +4,19 @@ import { cn } from "@/lib/utils";
 import { Textarea } from "@/ui/components/Input";
 import { Button } from "@/ui/components/ui/button";
 import { CounselorErrorNote } from "./CounselorErrorNote";
-import { PrioritiesPanel } from "./PrioritiesPanel";
-import { INTAKE_TOTAL } from "./intake";
 import { useCounselor, type ChatMessage } from "./useCounselor";
 
 const SIX_LINES_PX = 6 * 22 + 16; // 6 lines at 1.55 * 14px, plus 8px padding top and bottom
 
 /**
- * The counselor conversation. With no answer yet it is a start screen: the opening question
- * heads a centered block with the composer under it. Once an answer exists the same centered
- * column carries the log.
+ * The counselor conversation. With no messages yet it is a start screen: the
+ * model leads from the student's first message, so there is no canned opening
+ * question (plan 43). Once a message exists the same centered column carries
+ * the log.
  */
 export function ChatPane() {
   const { t } = useTranslation("counselor");
   const messages = useCounselor((s) => s.messages);
-  const intakeStep = useCounselor((s) => s.intakeStep);
   const status = useCounselor((s) => s.status);
   const error = useCounselor((s) => s.error);
   const pending = useCounselor((s) => s.pending);
@@ -32,12 +30,9 @@ export function ChatPane() {
   const logRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
 
-  const intake = intakeStep <= INTAKE_TOTAL;
   const busy = status !== "idle";
   const canSend = draft.trim().length > 0;
-  // No student message yet (and the chat has loaded): nothing to scroll, so the opening question heads the screen.
-  const fresh = messages.length > 0 && messages.every((m) => m.role === "counselor");
-  const opening = messages.find((m) => m.role === "counselor")?.text ?? "";
+  const fresh = messages.length === 0;
   // Keyboard hint only where Enter sends: touch layouts have no Shift+Enter on the soft keyboard.
   const [touch] = useState(
     () => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches === true,
@@ -48,7 +43,7 @@ export function ChatPane() {
     if (log && stickToBottom.current) log.scrollTop = log.scrollHeight;
   }, [messages]);
 
-  // Re-measure the field whenever the draft changes, including a suggestion filling it.
+  // Re-measure the field whenever the draft changes.
   useLayoutEffect(() => {
     if (textareaRef.current) resize(textareaRef.current);
   }, [draft]);
@@ -91,8 +86,7 @@ export function ChatPane() {
       {fresh ? (
         <div className="flex flex-col gap-3 px-2 text-center">
           <p className="type-label text-chart-grey">{t("chat.startTitle")}</p>
-          <h2 className="type-headline mx-auto max-w-[26ch] text-balance">{opening}</h2>
-          {intake && <IntakeProgress step={intakeStep} />}
+          <h2 className="type-headline mx-auto max-w-[26ch] text-balance">{t("chat.startHint")}</h2>
         </div>
       ) : (
         <div
@@ -111,10 +105,6 @@ export function ChatPane() {
               animate={!initialIds.has(m.id)}
             />
           ))}
-          {/* The "What I've learned" notes, also during intake so the student sees them build up. */}
-          <div className="border-t border-hairline pt-6">
-            <PrioritiesPanel />
-          </div>
         </div>
       )}
 
@@ -123,20 +113,12 @@ export function ChatPane() {
       )}
 
       <div className={cn("flex flex-col gap-3", !fresh && "border-t border-hairline pt-5")}>
-        {intake && !fresh && (
-          <div className="flex justify-center">
-            <Button variant="quiet" onClick={() => void sendAnswer(t("chat.notSure"))} disabled={busy}>
-              {t("chat.notSureButton")}
-            </Button>
-          </div>
-        )}
-        {!fresh && intake && <IntakeProgress step={intakeStep} />}
         {/* One pill carries the rim, the focus ring and the field, so the field itself stays bare. */}
         <div className="rim lift flex items-end gap-2 rounded-pill bg-panel py-2 pr-2 pl-4 [--rim-fill:linear-gradient(var(--panel),var(--panel))] focus-within:outline-2 focus-within:outline-signal">
           <Textarea
             ref={textareaRef}
-            aria-label={intake ? t("chat.placeholderAnswer") : t("chat.placeholderReply")}
-            placeholder={intake ? t(`intake.hint${intakeStep}`) : t("chat.placeholderReply")}
+            aria-label={t("chat.placeholderReply")}
+            placeholder={t("chat.placeholderReply")}
             rows={1}
             value={draft}
             onChange={(e) => {
@@ -157,42 +139,8 @@ export function ChatPane() {
           )}
         </div>
         {!touch && <p className="text-center text-xs text-chart-grey">{t("chat.enterHint")}</p>}
-        {intake && fresh && (
-          <div className="flex justify-center">
-            <Button variant="quiet" onClick={() => void sendAnswer(t("chat.notSure"))} disabled={busy}>
-              {t("chat.notSureButton")}
-            </Button>
-          </div>
-        )}
       </div>
     </section>
-  );
-}
-
-/** The six-step intake progress, centered. */
-function IntakeProgress({ step }: { step: number }) {
-  const { t } = useTranslation("counselor");
-  return (
-    <div
-      role="progressbar"
-      aria-valuemin={1}
-      aria-valuemax={INTAKE_TOTAL}
-      aria-valuenow={step}
-      aria-label={t("intake.progress", { n: step, total: INTAKE_TOTAL })}
-      className="mx-auto flex w-full max-w-48 gap-1.5"
-    >
-      {Array.from({ length: INTAKE_TOTAL }, (_, i) => (
-        <span
-          key={i}
-          className={cn(
-            "h-1 flex-1 rounded-pill",
-            i + 1 < step && "bg-foreground/60",
-            i + 1 === step && "bg-signal",
-            i + 1 > step && "bg-hairline",
-          )}
-        />
-      ))}
-    </div>
   );
 }
 

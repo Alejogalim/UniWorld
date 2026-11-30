@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  COUNSELOR_AREAS,
+  coverageComplete,
+  emptyAreaFacts,
+  mergeAreaFacts,
+  missingAreas,
+  parseFactsBlock,
+  stripFacts,
+  visibleCounselorReply,
+} from './facts';
+
+describe('parseFactsBlock', () => {
+  it('reads the facts and the asked areas the model reported', () => {
+    const raw =
+      'Nice. What part do you like?' +
+      '<facts>{"facts":{"interests":["repairs phones"],"timeline":["finishes next year"]},"asked":["interests","timeline"]}</facts>';
+    const parsed = parseFactsBlock(raw);
+    expect(parsed?.ok).toBe(true);
+    expect(parsed?.reported.interests).toEqual(['repairs phones']);
+    expect(parsed?.reported.timeline).toEqual(['finishes next year']);
+    expect(parsed?.reported.values).toBeUndefined();
+    expect(parsed?.asked).toEqual(['interests', 'timeline']);
+    expect(stripFacts(raw)).toBe('Nice. What part do you like?');
+  });
+
+  it('survives fences, extra text and the old shape without a facts wrapper', () => {
+    expect(parseFactsBlock('Ok.\n<facts>```json\n{"facts":{"values":["security"]}}\n```</facts>')?.facts.values).toEqual([
+      'security',
+    ]);
+    expect(parseFactsBlock('<facts>{"interests":["games"]}</facts>')?.facts.interests).toEqual(['games']);
+  });
+
+  it('reports malformed JSON so the caller keeps the previous facts', () => {
+    const parsed = parseFactsBlock('Hm. <facts>{oops}</facts>');
+    expect(parsed?.ok).toBe(false);
+    expect(parsed?.asked).toEqual([]);
+  });
+
+  it('drops unknown keys and bad asked areas instead of failing', () => {
+    const parsed = parseFactsBlock('<facts>{"facts":{"money":["x"],"interests":["games"]},"asked":["money","values"]}</facts>');
+    expect(parsed?.ok).toBe(true);
+    expect(Object.keys(parsed!.facts)).toEqual([...COUNSELOR_AREAS]);
+    expect(parsed?.asked).toEqual(['values']);
+  });
+});
+
+describe('coverage', () => {
+  it('needs one concrete phrase in every area', () => {
+    const facts = emptyAreaFacts();
+    facts.interests = ['games'];
+    expect(coverageComplete(facts)).toBe(false);
+    expect(missingAreas(facts).length).toBe(COUNSELOR_AREAS.length - 1);
+    for (const area of COUNSELOR_AREAS) facts[area] = [`${area} fact`];
+    expect(coverageComplete(facts)).toBe(true);
+  });
+
+  it('merges only the areas the model reported', () => {
+    const previous = emptyAreaFacts();
+    previous.interests = ['games'];
+    const merged = mergeAreaFacts(previous, { values: ['security'] });
+    expect(merged.interests).toEqual(['games']);
+    expect(merged.values).toEqual(['security']);
+  });
+});
+
+describe('visibleCounselorReply', () => {
+  it('hides a complete block and an unfinished one while streaming', () => {
+    expect(visibleCounselorReply('Hello there? <facts>{"facts":{}}</facts>')).toBe('Hello there?');
+    expect(visibleCounselorReply('Hello there? <fac')).toBe('Hello there?');
+    expect(visibleCounselorReply('Hello there? <facts>{"facts":{"a":')).toBe('Hello there?');
+    expect(visibleCounselorReply('Hello there? <fol')).toBe('Hello there?');
+  });
+});

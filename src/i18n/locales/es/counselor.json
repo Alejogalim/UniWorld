@@ -1,80 +1,88 @@
 {
-  "intake": {
-    "q1": "{{name}}, cuando nadie te dice qué hacer, ¿qué acabas viendo, leyendo o haciendo?",
-    "q2": "Piensa en alguien a quien admires, real o de un libro, una película o un juego. ¿Qué es lo que admiras de esa persona?",
-    "q3": "¿Qué se te da bien que a otras personas les cuesta, en el colegio o fuera de él?",
-    "q4": "Imagina un trabajo al que irías con ganas casi todos los días. ¿Qué te aporta: ayudar a la gente, seguridad, creatividad, dinero, libertad u otra cosa?",
-    "q5": "¿Qué frase, cita o consejo te repites a menudo?",
-    "q6": "¿Hay algo que limite tus opciones, como el presupuesto, lo lejos de casa que puedes ir o los idiomas en los que puedes estudiar?",
-    "hint1": "Una serie, un canal, un juego, un hobby…",
-    "hint2": "Tu familia, un profe, una deportista, un personaje…",
-    "hint3": "Explicar cosas, arreglar cosas, dibujar…",
-    "hint4": "Elige una o varias, o ponlas en orden.",
-    "hint5": "Una letra de canción, un dicho de casa, lo que sea.",
-    "hint6": "Vale una respuesta aproximada. «Ninguno» también sirve.",
-    "progress": "Pregunta {{n}} de {{total}}"
-  },
   "chat": {
     "label": "Brújula",
     "log": "Conversación con Brújula",
-    "placeholderAnswer": "Escribe tu respuesta…",
-    "placeholderReply": "Responde a Brújula",
+    "placeholderReply": "Escríbele a Brújula…",
     "send": "Enviar",
     "sending": "Enviando…",
-    "stop": "Detener",
-    "startTitle": "Orientación profesional",
-    "notSure": "Todavía no lo sé.",
-    "notSureButton": "Todavía no lo sé",
-    "enterHint": "Intro para enviar · Mayús+Intro para una nueva línea"
+    "stop": "Parar",
+    "startTitle": "Orientación vocacional",
+    "startHint": "Cuéntame cómo ves ahora el instituto, el trabajo o la vida después. A partir de ahí seguimos.",
+    "enterHint": "Enter para enviar · Mayús+Enter para una línea nueva"
+  },
+  "profile": {
+    "title": "Lo que he aprendido",
+    "hint": "De lo que me cuentas. Edita lo que no sea correcto o quítalo.",
+    "empty": "Nada todavía",
+    "complete": "Ya hay algo en todas las áreas. Las ideas de carrera están desbloqueadas.",
+    "open": "{{n}} por descubrir: {{areas}}",
+    "edit": "Editar esta nota",
+    "remove": "Quitar «{{label}}»",
+    "addFor": "Añadir algo sobre {{area}}",
+    "addPlaceholder": "Con tus palabras…",
+    "areas": {
+      "interests": "Intereses",
+      "strengths": "Fortalezas y notas",
+      "values": "Valores",
+      "workStyle": "Forma de trabajar",
+      "limits": "Límites prácticos",
+      "timeline": "Plazos",
+      "familyPressure": "Familia y presión",
+      "afterSchool": "Después del instituto"
+    }
   },
   "priorities": {
     "title": "Tus prioridades",
-    "hint": "Estas pesan en las ideas de carrera. Un valor más alto significa que te importa más.",
+    "hint": "Pesan en las ideas de carrera y fijan su orden. Más alto significa que te importa más.",
     "passions": "Pasiones",
     "strengths": "Fortalezas",
     "goals": "Metas",
-    "earning": "Potencial de ingresos",
+    "earning": "Ganar dinero",
     "show": "Mostrar mis ideas de carrera",
-    "need": "Responde a algunas preguntas más primero ({{count}} de {{min}})"
-  },
-  "notes": {
-    "title": "Lo que he aprendido",
-    "hint": "Según tus respuestas hasta ahora. Se actualiza mientras hablamos.",
-    "interests": "Intereses",
-    "strengths": "Fortalezas",
-    "values": "Valores",
-    "workStyle": "Forma de trabajar",
-    "limits": "Límites prácticos"
+    "locked": "Aún queda por explorar: {{areas}}."
   },
   "reset": {
-    "start": "Empezar una nueva conversación",
-    "line": "Esto borra el chat en pantalla. Tus carreras guardadas se quedan.",
+    "start": "Empezar una conversación nueva",
+    "line": "Esto borra el chat en pantalla. Tu perfil y tus carreras guardadas se quedan.",
     "confirm": "Borrar el chat",
     "cancel": "Cancelar"
   },
   "careers": {
     "heading": "Ideas de carrera",
     "thinking": "Pensando en carreras que encajen con tus respuestas…",
+    "thinkingMore": "Pensando en más ideas según tus reacciones…",
     "whyYou": "Por qué tú",
+    "nextSteps": "Pequeños pasos",
+    "field": "Campos que explorar",
+    "overall": "encaje",
     "save": "Guardar",
     "saved": "Guardada",
     "find": "Buscar universidades",
-    "rank": "Puesto {{n}}",
-    "savedHeading": "Carreras guardadas"
+    "savedHeading": "Carreras guardadas",
+    "kind": {
+      "safe": "Realista",
+      "fit": "Buen encaje",
+      "stretch": "Ambiciosa"
+    },
+    "moreLikeThis": "Más como esta",
+    "notForMe": "Esta no",
+    "whyNotLabel": "¿Qué no te encaja? (opcional)",
+    "whyNotHint": "Demasiadas matemáticas, mal horario, otra gente…",
+    "sendReaction": "Enviar"
   },
   "errors": {
     "chatTitle": "Brújula no pudo responder",
-    "careersTitle": "No se pudieron generar ideas de carrera",
+    "careersTitle": "No se pudieron crear las ideas de carrera",
     "saveTitle": "No se pudo actualizar esa carrera",
-    "missingKey": "Añade una clave de IA en Configuración.",
+    "missingKey": "Añade una clave de IA en Ajustes.",
     "openSettings": "Abrir ajustes",
-    "noReply": "Brújula no respondió. Inténtalo de nuevo para seguir.",
-    "tryAgain": "Intentar de nuevo",
+    "noReply": "Brújula no respondió. Inténtalo otra vez para seguir.",
+    "tryAgain": "Reintentar",
     "switchAndRetry": "Cambiar a {{provider}} y reintentar"
   },
   "noProfile": {
     "title": "Termina tu perfil primero",
-    "description": "Brújula necesita tu nombre, tus idiomas y tu programa para hacer las preguntas adecuadas.",
-    "action": "Empezar el perfil"
+    "description": "Brújula necesita tu nombre, tus idiomas y tu programa para hacer las preguntas correctas.",
+    "action": "Empezar el registro"
   }
 }
