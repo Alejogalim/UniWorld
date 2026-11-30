@@ -190,7 +190,7 @@
       "other": "Cũng được công bố"
     },
     "evidence": {
-      "open": "Xem bằng chứng",
+      "open": "Xem nguồn {{index}}",
       "marker": "nguồn",
       "checked": "Đã kiểm tra {{date}}"
     },
@@ -224,6 +224,56 @@
       "A_LEVELS": "A-Levels",
       "EUROPEAN_BAC": "Tú tài Châu Âu",
       "NATIONAL": "Bằng trung học quốc gia"
+    },
+    "verdictText": {
+      "info": "Thông tin",
+      "recognition": {
+        "direct": "Bằng của bạn được công nhận để vào học trực tiếp.",
+        "subjectRestricted": "Việc công nhận phụ thuộc vào các môn bạn đã học.",
+        "foundationYear": "Bạn sẽ cần một năm dự bị (Studienkolleg) trước.",
+        "oneYear": "Bạn sẽ cần một năm học đại học trước.",
+        "unknown": "Chưa thể xác định việc công nhận từ các quy định đã công bố."
+      },
+      "grades": {
+        "need": "Chương trình yêu cầu {{points}} điểm IB.",
+        "meets": "Điểm dự kiến {{predicted}} của bạn đáp ứng mức {{points}} đã công bố.",
+        "notYet": "Điểm dự kiến {{predicted}} của bạn thấp hơn mức {{points}} đã công bố."
+      },
+      "subjects": {
+        "need": "Thêm các môn và trình độ IB của bạn.",
+        "check": "Đối chiếu các môn của bạn với yêu cầu đã công bố."
+      },
+      "language": {
+        "sameMeets": "{{kind}} {{score}} của bạn đáp ứng mức tối thiểu {{min}} đã công bố.",
+        "sameNotYet": "{{kind}} {{score}} của bạn thấp hơn mức tối thiểu {{min}} đã công bố.",
+        "convertedMeets": "{{kind}} {{score}} ({{cefr}}) của bạn đáp ứng mức {{reqKind}} {{min}} ({{reqCefr}}).",
+        "convertedNotYet": "{{kind}} {{score}} ({{cefr}}) của bạn thấp hơn mức {{reqKind}} {{min}} ({{reqCefr}}).",
+        "needTest": "Thêm bài thi tiếng Anh và điểm của bạn.",
+        "needLevel": "Thêm trình độ tiếng Anh của bạn.",
+        "floorMeets": "Tiếng Anh {{level}} của bạn đáp ứng mức sàn quốc gia {{floor}}.",
+        "floorNotYet": "Tiếng Anh {{level}} của bạn thấp hơn mức sàn quốc gia {{floor}}."
+      },
+      "fees": {
+        "need": "Cho chúng tôi biết quốc tịch và nơi cư trú để xác định diện học phí.",
+        "info": {
+          "home": "Bạn trả học phí nội địa.",
+          "eu": "Bạn trả học phí EU.",
+          "statutory": "Bạn trả học phí luật định.",
+          "international": "Bạn trả học phí quốc tế.",
+          "exempt": "Bạn không phải trả học phí.",
+          "unknown": "Diện học phí của bạn chưa được công bố."
+        }
+      },
+      "visa": {
+        "required": "Bạn sẽ cần visa du học.",
+        "requiredFunds": "Bạn sẽ cần visa du học; chứng minh tài chính: {{funds}}.",
+        "notRequired": "Bạn không cần visa du học.",
+        "need": "Cho chúng tôi biết quốc tịch để kiểm tra yêu cầu visa."
+      },
+      "deadline": {
+        "upcoming": "Hạn {{intake}}: {{date}}.",
+        "passed": "Hạn {{intake}} ({{date}}) đã qua."
+      }
     }
   }
 }

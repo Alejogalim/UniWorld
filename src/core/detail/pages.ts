@@ -199,7 +199,8 @@ async function hydrateHit(http: CoreDeps['http'], hit: SearchHit, signal?: Abort
 }
 
 function isOfficialHost(url: string, officialDomains: string[]): boolean {
-  if (officialDomains.length === 0) return true;
+  // Fail closed: with no official domain nothing can be treated as an official page.
+  if (officialDomains.length === 0) return false;
   const host = hostOf(url);
   if (!host) return false;
   const registrable = domainCandidates(host)[domainCandidates(host).length - 1] ?? host;
@@ -409,7 +410,7 @@ export async function discoverPages(row: ProgrammeRow, options: DiscoveryOptions
 
   // Site sitemap before any paid search: it is free and usually lists the
   // programme pages under stable slugs.
-  if (!programmePageFound && university && !options.fetchPages) {
+  if (!programmePageFound && university && !options.fetchPages && officialDomains.length > 0) {
     const sitemapHits = await sitemapProgrammeHits(university, titleWords, options, Date.now() + 4_000);
     if (sitemapHits.length > 0) {
       const seen = new Set(hits.map((hit) => normalizeUrl(hit.url)));
@@ -445,14 +446,16 @@ export async function discoverPages(row: ProgrammeRow, options: DiscoveryOptions
   }
 
   // Keep only official pages; the quote check may never pass on a third party.
-  if (officialDomains.length > 0) {
-    hits = hits.filter((hit) => {
-      const host = hostOf(hit.url);
-      if (!host) return false;
-      const registrable = domainCandidates(host)[domainCandidates(host).length - 1] ?? host;
-      return officialDomains.some((domain) => domainCandidates(domain).includes(registrable));
-    });
-  }
+  // No official domain means no official evidence at all (fail closed).
+  hits =
+    officialDomains.length === 0
+      ? []
+      : hits.filter((hit) => {
+          const host = hostOf(hit.url);
+          if (!host) return false;
+          const registrable = domainCandidates(host)[domainCandidates(host).length - 1] ?? host;
+          return officialDomains.some((domain) => domainCandidates(domain).includes(registrable));
+        });
 
   const programmeHit = hits.find((hit) => isProgrammePage(hit.url, hit.title, titleWords));
   const officialUrl = programmeHit?.url ?? university?.website ?? row.university.website ?? hits[0]?.url ?? null;

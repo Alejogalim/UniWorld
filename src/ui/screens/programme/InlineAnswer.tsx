@@ -133,6 +133,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
       />
     );
     action = async () => {
+      if (profile.diploma?.kind !== 'IB') return;
       const subjects = parseSubjects(value);
       if (subjects.length === 0) return;
       const grades = { ...(profile.grades ?? {}), ib: { ...(profile.grades?.ib ?? {}), subjects } };
@@ -150,7 +151,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
       />
     );
     action = async () => {
-      if (!Number.isFinite(numberValue)) return;
+      if (profile.diploma?.kind !== 'IB' || !Number.isFinite(numberValue)) return;
       const grades = { ...(profile.grades ?? {}), ib: { ...(profile.grades?.ib ?? {}), predictedTotal: numberValue } };
       await save({ grades });
     };
@@ -226,6 +227,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
   }
 
   if (!control || !action) return null;
+  if ((field === 'subjects' || field === 'grades') && profile.diploma?.kind !== 'IB') return null;
 
   return (
     <form

@@ -243,6 +243,56 @@ describe('programme detail — Bachelorsportal Germany', () => {
   });
 });
 
+describe('verdict semantics and localization', () => {
+  test('fee status and visa are information, and needs is never an empty list', async () => {
+    const { h } = await run(
+      DE_ROW,
+      { profile: IB_PROFILE, pages: DE_PAGES, raw: DE_RAW, officialUrl: DE_PROGRAMME_URL },
+    );
+    const verdicts = h.events.flatMap((event) => (event.type === 'verdicts' ? event.verdicts : []));
+    const fees = verdicts.find((verdict) => verdict.item === 'fees');
+    const visa = verdicts.find((verdict) => verdict.item === 'visa');
+    expect(fees?.verdict).not.toBe('meets');
+    expect(fees?.key?.startsWith('programme.verdictText.fees.')).toBe(true);
+    expect(visa?.verdict).not.toBe('not_yet');
+    expect(visa?.key?.startsWith('programme.verdictText.visa.')).toBe(true);
+    for (const verdict of verdicts) {
+      if (verdict.needs) expect(verdict.needs.length).toBeGreaterThan(0);
+      expect(verdict.key?.startsWith('programme.verdictText.')).toBe(true);
+    }
+  });
+
+  test('one deadline verdict per intake', async () => {
+    const raw = {
+      ...DE_RAW,
+      deadlines: [
+        ...DE_RAW.deadlines,
+        {
+          intake: '2028-autumn',
+          label: 'Winter semester application',
+          date: '2028-07-15',
+          sourceUrl: DE_PROGRAMME_URL,
+          quote: 'The application deadline for the winter semester 2028 is 15 July 2028.',
+        },
+      ],
+    };
+    const pages = [...DE_PAGES];
+    pages[0] = {
+      ...pages[0]!,
+      text: `${pages[0]!.text} The application deadline for the winter semester 2028 is 15 July 2028.`,
+    };
+    const { h } = await run(
+      DE_ROW,
+      { profile: IB_PROFILE, pages, raw, officialUrl: DE_PROGRAMME_URL },
+    );
+    const deadlines = h.events.flatMap((event) =>
+      event.type === 'verdicts' ? event.verdicts.filter((verdict) => verdict.item === 'deadline') : [],
+    );
+    expect(deadlines).toHaveLength(2);
+    expect(deadlines.map((verdict) => verdict.params?.intake)).toEqual(['2027-autumn', '2028-autumn']);
+  });
+});
+
 describe('programme detail — Parcoursup France', () => {
   test('no portal layer, statutory fee and official deadline', async () => {
     const { detail, h } = await run(

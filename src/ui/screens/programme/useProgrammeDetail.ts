@@ -111,6 +111,14 @@ export function useProgrammeDetail(row: ProgrammeRow | null): ProgrammeDetailMod
     setBusy(true);
     setError(null);
     setStage('loading');
+    // A refresh (or another row) starts from skeletons: no stale facts linger
+    // under the new run.
+    detailRef.current = null;
+    setDetail(null);
+    setPartial({});
+    setVerdicts([]);
+    setUsage(null);
+    setRules(null);
 
     core.finder
       .programme(row, apply, { signal: controller.signal, refresh: run > 0 || undefined })

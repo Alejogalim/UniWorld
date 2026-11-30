@@ -109,17 +109,63 @@ function StageTrack({ stage, busy }: { stage: DetailStage; busy: boolean }) {
 
 function VerdictChip({ verdict }: { verdict: PersonalVerdict }) {
   const { t } = useTranslation('finder');
+  // Fees and visa are information, not a pass/fail: they read "Info", never
+  // "You meet this" or "Not yet".
+  const informative = verdict.item === 'fees' || verdict.item === 'visa';
   const tone =
     verdict.verdict === 'meets'
       ? 'border-evidence/40 text-evidence'
       : verdict.verdict === 'not_yet'
         ? 'border-signal/40 text-signal'
         : 'border-hairline text-chart-grey';
+  const label = informative && verdict.verdict === 'unknown'
+    ? t('programme.verdict.info')
+    : t(`programme.verdict.${verdict.verdict}`);
+  const text = verdict.key ? t(verdict.key, verdict.params ?? {}) : verdict.text;
   return (
     <span className={`inline-flex max-w-full min-h-7 items-center gap-1.5 rounded-pill border px-3 py-0.5 text-[0.8125rem] leading-tight ${tone}`}>
-      <span className="font-medium">{t(`programme.verdict.${verdict.verdict}`)}</span>
-      <span className="min-w-0 break-words">{verdict.text}</span>
+      <span className="font-medium">{label}</span>
+      <span className="min-w-0 break-words">{text}</span>
     </span>
+  );
+}
+
+interface FactSpec {
+  key: string;
+  label: string;
+  fact: CheckedFact<unknown>;
+  format?: (value: unknown) => ReactNode;
+}
+
+function factHasValue(fact: CheckedFact<unknown>): boolean {
+  return (fact.status === 'verified' || fact.status === 'conflicting') && fact.value !== null;
+}
+
+/**
+ * DESIGN.md fact list: found facts first, missing facts after, each group in
+ * its original order, and one source number per evidence block counted down
+ * the page (`markers.next` is shared by the sections in render order).
+ */
+function SectionFacts({ rows, markers }: { rows: FactSpec[]; markers: { next: number } }) {
+  const found = rows.filter((row) => factHasValue(row.fact));
+  const missing = rows.filter((row) => !factHasValue(row.fact));
+  return (
+    <>
+      {[...found, ...missing].map((row) => {
+        const index = factHasValue(row.fact) ? markers.next++ : undefined;
+        const candidateIndexes = (row.fact.candidates ?? []).slice(1).map(() => markers.next++);
+        return (
+          <CheckedFactLine
+            key={row.key}
+            label={row.label}
+            fact={row.fact}
+            format={row.format}
+            index={index}
+            candidateIndexes={candidateIndexes}
+          />
+        );
+      })}
+    </>
   );
 }
 
@@ -218,6 +264,7 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
     return fields;
   }, [verdicts]);
 
+  const markers = { next: 1 };
   const bySection = (items: PersonalVerdict['item'][]) => verdicts.filter((verdict) => items.includes(verdict.item));
   const chips = (items: PersonalVerdict['item'][]) => (
     <div className="flex flex-col gap-2 pt-3">
@@ -226,9 +273,13 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
       ))}
       {profile &&
         needs
-          .filter((field) =>
-            bySection(items).some((verdict) => verdict.needs?.includes(field)),
-          )
+          .filter((field) => {
+            // IB-only questions never write a non-IB profile.
+            if ((field === 'subjects' || field === 'grades') && profile.diploma?.kind !== 'IB') {
+              return false;
+            }
+            return bySection(items).some((verdict) => verdict.needs?.includes(field));
+          })
           .map((field) => (
             <InlineAnswer key={field} field={field} profile={profile} onSave={saveAnswer} />
           ))}
@@ -245,6 +296,131 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
   if (row.applyDeadlineText) portalFacts.push(row.applyDeadlineText);
 
   const showSkeleton = (has: boolean) => busy && !has;
+
+  const applyRows: FactSpec[] = [
+    ...requirements.map((entry) => ({
+      key: `req-${entry.diploma}`,
+      label: entry.diploma,
+      fact: entry.text as CheckedFact<unknown>,
+    })),
+    ...languageTests.map((entry) => ({
+      key: `test-${entry.kind}-${entry.lang}`,
+      label: `${entry.kind} · ${languageLabel(entry.lang, uiLang)}`,
+      fact: entry.min as CheckedFact<unknown>,
+      format: (value: unknown) => String(value),
+    })),
+  ];
+  const payRows: FactSpec[] = [
+    ...fees.map((entry) => ({
+      key: `fee-${entry.status}`,
+      label: t(`programme.feeStatus.${entry.status}`),
+      fact: entry.fee as CheckedFact<unknown>,
+      format: (value: unknown) => formatMoney(value as Money, locale, periodLabel),
+    })),
+    ...(scholarships
+      ? [{ key: 'scholarships', label: t('programme.scholarships'), fact: scholarships as CheckedFact<unknown> }]
+      : []),
+    ...(applyUrl
+      ? [
+          {
+            key: 'applyUrl',
+            label: t('programme.applyLink'),
+            fact: applyUrl as CheckedFact<unknown>,
+            format: (value: unknown) => {
+              const url = String(value);
+              return isWebUrl(url) ? (
+                <a
+                  href={url}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    openUrl(url).catch((err: unknown) => console.error(err));
+                  }}
+                  className="break-all underline decoration-hairline underline-offset-2 hover:text-signal"
+                >
+                  {url}
+                </a>
+              ) : (
+                url
+              );
+            },
+          },
+        ]
+      : []),
+  ];
+  const whenRows: FactSpec[] = [
+    ...(route
+      ? [
+          {
+            key: 'route',
+            label: t('programme.route'),
+            fact: route as CheckedFact<unknown>,
+            format: (value: unknown) => {
+              const named = value as { name: string; url: string };
+              return (
+                <>
+                  {named.name}
+                  {isWebUrl(named.url) && (
+                    <>
+                      {' '}
+                      <a
+                        href={named.url}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          openUrl(named.url).catch((err: unknown) => console.error(err));
+                        }}
+                        className="font-mono text-xs text-chart-grey underline decoration-hairline underline-offset-2 hover:text-foreground"
+                      >
+                        {named.url}
+                      </a>
+                    </>
+                  )}
+                </>
+              );
+            },
+          },
+        ]
+      : []),
+    ...deadlines.map((entry) => ({
+      key: `deadline-${entry.intake}-${entry.label}`,
+      label: `${entry.label} · ${entry.intake}`,
+      fact: entry.date as CheckedFact<unknown>,
+      format: (value: unknown) => formatDate(String(value), locale),
+    })),
+  ];
+  const programmeRows: FactSpec[] = [
+    ...(overview ? [{ key: 'overview', label: t('programme.overview'), fact: overview as CheckedFact<unknown> }] : []),
+    ...(duration
+      ? [
+          {
+            key: 'duration',
+            label: t('programme.duration'),
+            fact: duration as CheckedFact<unknown>,
+            format: (value: unknown) => t('programme.months', { count: Number(value) }),
+          },
+        ]
+      : []),
+    ...(languages
+      ? [
+          {
+            key: 'languages',
+            label: t('programme.languages'),
+            fact: languages as CheckedFact<unknown>,
+            format: (value: unknown) =>
+              (value as Lang[]).map((code) => languageLabel(code, uiLang)).join(', '),
+          },
+        ]
+      : []),
+    ...(startDates
+      ? [
+          {
+            key: 'startDates',
+            label: t('programme.startDates'),
+            fact: startDates as CheckedFact<unknown>,
+            format: (value: unknown) => (value as string[]).join(', '),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="@container mx-auto flex w-full max-w-[800px] flex-col gap-3 px-6 pt-2 pb-12">
@@ -329,19 +505,9 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
           <RuleLine label={t('programme.recognition')} text={t('programme.noRules')} />
         )}
 
-        {showSkeleton(requirements.length > 0) && <SkeletonRows />}
-        {requirements.map((entry) => (
-          <CheckedFactLine key={entry.diploma} label={entry.diploma} fact={entry.text} />
-        ))}
-        {languageTests.map((entry) => (
-          <CheckedFactLine
-            key={`${entry.kind}-${entry.lang}`}
-            label={`${entry.kind} · ${languageLabel(entry.lang, uiLang)}`}
-            fact={entry.min}
-            format={(value) => String(value)}
-          />
-        ))}
-        {!busy && requirements.length === 0 && languageTests.length === 0 && (
+        {showSkeleton(applyRows.length > 0) && <SkeletonRows />}
+        <SectionFacts rows={applyRows} markers={markers} />
+        {!busy && applyRows.length === 0 && (
           <p className="py-2 text-sm text-chart-grey">{t('programme.notPublishedAny')}</p>
         )}
         {chips(['recognition', 'subjects', 'grades', 'language'])}
@@ -366,68 +532,12 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
             )}
           </>
         ) : null}
-        {showSkeleton(fees.length > 0) && <SkeletonRows />}
-        {fees.map((entry) => (
-          <CheckedFactLine
-            key={entry.status}
-            label={t(`programme.feeStatus.${entry.status}`)}
-            fact={entry.fee}
-            format={(money) => formatMoney(money, locale, periodLabel)}
-          />
-        ))}
-        {scholarships && <CheckedFactLine label={t('programme.scholarships')} fact={scholarships} />}
-        {applyUrl && (
-          <CheckedFactLine
-            label={t('programme.applyLink')}
-            fact={applyUrl}
-            format={(url) =>
-              isWebUrl(url) ? (
-                <a
-                  href={url}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    openUrl(url).catch((err: unknown) => console.error(err));
-                  }}
-                  className="break-all underline decoration-hairline underline-offset-2 hover:text-signal"
-                >
-                  {url}
-                </a>
-              ) : (
-                url
-              )
-            }
-          />
-        )}
+        {showSkeleton(payRows.length > 0) && <SkeletonRows />}
+        <SectionFacts rows={payRows} markers={markers} />
         {chips(['fees'])}
       </Section>
 
       <Section title={t('programme.sections.when')}>
-        {route ? (
-          <CheckedFactLine
-            label={t('programme.route')}
-            fact={route}
-            format={(value) => (
-              <>
-                {value.name}
-                {isWebUrl(value.url) && (
-                  <>
-                    {' '}
-                    <a
-                      href={value.url}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        openUrl(value.url).catch((err: unknown) => console.error(err));
-                      }}
-                      className="font-mono text-xs text-chart-grey underline decoration-hairline underline-offset-2 hover:text-foreground"
-                    >
-                      {value.url}
-                    </a>
-                  </>
-                )}
-              </>
-            )}
-          />
-        ) : null}
         {rules?.routes.map((nationalRoute) => (
           <RuleLine
             key={nationalRoute.name}
@@ -439,15 +549,8 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
             url={nationalRoute.url}
           />
         ))}
-        {showSkeleton(deadlines.length > 0) && <SkeletonRows />}
-        {deadlines.map((entry) => (
-          <CheckedFactLine
-            key={`${entry.intake}-${entry.label}`}
-            label={`${entry.label} · ${entry.intake}`}
-            fact={entry.date}
-            format={(date) => formatDate(date, locale)}
-          />
-        ))}
+        {showSkeleton(whenRows.length > 0) && <SkeletonRows />}
+        <SectionFacts rows={whenRows} markers={markers} />
         {chips(['deadline'])}
       </Section>
 
@@ -473,29 +576,8 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
       </Section>
 
       <Section title={t('programme.sections.programme')}>
-        {overview && <CheckedFactLine label={t('programme.overview')} fact={overview} />}
-        {duration && (
-          <CheckedFactLine
-            label={t('programme.duration')}
-            fact={duration}
-            format={(months) => t('programme.months', { count: months })}
-          />
-        )}
-        {languages && (
-          <CheckedFactLine
-            label={t('programme.languages')}
-            fact={languages}
-            format={(codes) => codes.map((code) => languageLabel(code, uiLang)).join(', ')}
-          />
-        )}
-        {startDates && (
-          <CheckedFactLine
-            label={t('programme.startDates')}
-            fact={startDates}
-            format={(dates) => dates.join(', ')}
-          />
-        )}
         {busy && !overview && <SkeletonRows />}
+        <SectionFacts rows={programmeRows} markers={markers} />
         {portalFacts.length > 0 && (
           <p className="pt-3 text-sm leading-[1.55] text-chart-grey">
             {portalFacts.join(' · ')}{' '}

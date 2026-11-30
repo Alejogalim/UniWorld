@@ -9,21 +9,27 @@ interface CheckedFactLineProps<T> {
   label: string;
   fact: CheckedFact<T>;
   format?: (value: T) => ReactNode;
+  /** Source number shown in the marker; DESIGN numbers the sources down the page. */
+  index?: number;
+  /** Marker numbers for `candidates[1..]` on a conflicting fact. */
+  candidateIndexes?: number[];
 }
 
 /** A source quote, link and checked date: the evidence behind one fact. */
-export function EvidenceBlock({ source }: { source: FactSource }) {
+export function EvidenceBlock({ source, index }: { source: FactSource; index?: number }) {
   const { t } = useTranslation('finder');
   const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const popoverId = useId();
-  const open = hovered || pinned;
+  const open = hovered || focused || pinned;
 
   useEffect(() => {
     if (!open) return;
     const close = () => {
       setHovered(false);
+      setFocused(false);
       setPinned(false);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -46,13 +52,15 @@ export function EvidenceBlock({ source }: { source: FactSource }) {
         type="button"
         aria-expanded={open}
         aria-controls={popoverId}
-        aria-label={t('programme.evidence.open')}
+        aria-label={t('programme.evidence.open', { index: index ?? 1 })}
         onClick={() => setPinned((value) => !value)}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         className="font-mono text-[0.625rem] leading-none font-medium align-super text-chart-grey underline decoration-hairline underline-offset-2 outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
       >
-        {t('programme.evidence.marker')}
+        {index ?? t('programme.evidence.marker')}
       </button>
       {open && (
         <span
@@ -113,7 +121,13 @@ function stock(fact: CheckedFact<unknown>): { text: string; tone: string } {
  * carries its status, evidence and checked date. A `conflicting` line shows
  * the official value and the other value with both quotes.
  */
-export function CheckedFactLine<T>({ label, fact, format }: CheckedFactLineProps<T>) {
+export function CheckedFactLine<T>({
+  label,
+  fact,
+  format,
+  index,
+  candidateIndexes = [],
+}: CheckedFactLineProps<T>) {
   const { t } = useTranslation('finder');
   const status = stock(fact);
   const hasValue = (fact.status === 'verified' || fact.status === 'conflicting') && fact.value !== null;
@@ -130,15 +144,16 @@ export function CheckedFactLine<T>({ label, fact, format }: CheckedFactLineProps
         <span className="min-w-0 text-base leading-[1.55] font-medium break-words text-foreground">
           {format ? format(fact.value as T) : String(fact.value)}
           {'\u00A0'}
-          {fact.source && <EvidenceBlock source={fact.source} />}
-          {fact.status === 'conflicting' && fact.candidates && fact.candidates.length > 1 && (
-            <span className="mt-2 block text-sm font-normal text-chart-grey">
-              {t('programme.conflict.other')}:{' '}
-              {format ? format(fact.candidates[1]!.value) : String(fact.candidates[1]!.value)}
-              {' — '}
-              <EvidenceBlock source={fact.candidates[1]!.source} />
-            </span>
-          )}
+          {fact.source && <EvidenceBlock source={fact.source} index={index} />}
+          {fact.status === 'conflicting' &&
+            fact.candidates?.slice(1).map((candidate, position) => (
+              <span key={candidate.source.url + position} className="mt-2 block text-sm font-normal text-chart-grey">
+                {t('programme.conflict.other')}:{' '}
+                {format ? format(candidate.value as T) : String(candidate.value)}
+                {' — '}
+                <EvidenceBlock source={candidate.source} index={candidateIndexes[position]} />
+              </span>
+            ))}
         </span>
       ) : (
         <span className="text-sm leading-[1.55] text-chart-grey">

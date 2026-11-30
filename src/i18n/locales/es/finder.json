@@ -190,7 +190,7 @@
       "other": "También publicado"
     },
     "evidence": {
-      "open": "Ver la prueba",
+      "open": "Ver la fuente {{index}}",
       "marker": "fuente",
       "checked": "Comprobado {{date}}"
     },
@@ -224,6 +224,56 @@
       "A_LEVELS": "A-Levels",
       "EUROPEAN_BAC": "Bachillerato Europeo",
       "NATIONAL": "Diploma nacional"
+    },
+    "verdictText": {
+      "info": "Información",
+      "recognition": {
+        "direct": "Tu título está reconocido para entrar directamente.",
+        "subjectRestricted": "El reconocimiento depende de las asignaturas que cursaste.",
+        "foundationYear": "Primero necesitarías un año preparatorio (Studienkolleg).",
+        "oneYear": "Primero necesitarías un año de estudios universitarios.",
+        "unknown": "Aún no se puede decidir el reconocimiento con las reglas publicadas."
+      },
+      "grades": {
+        "need": "El programa pide {{points}} puntos del IB.",
+        "meets": "Tus {{predicted}} puntos previstos cumplen los {{points}} publicados.",
+        "notYet": "Tus {{predicted}} puntos previstos están por debajo de los {{points}} publicados."
+      },
+      "subjects": {
+        "need": "Añade tus asignaturas y niveles del IB.",
+        "check": "Comprueba tus asignaturas con el requisito publicado."
+      },
+      "language": {
+        "sameMeets": "Tu {{kind}} {{score}} cumple el mínimo publicado de {{min}}.",
+        "sameNotYet": "Tu {{kind}} {{score}} está por debajo del mínimo publicado de {{min}}.",
+        "convertedMeets": "Tu {{kind}} {{score}} ({{cefr}}) cumple el mínimo de {{reqKind}} {{min}} ({{reqCefr}}).",
+        "convertedNotYet": "Tu {{kind}} {{score}} ({{cefr}}) está por debajo del mínimo de {{reqKind}} {{min}} ({{reqCefr}}).",
+        "needTest": "Añade tu examen de inglés y tu nota.",
+        "needLevel": "Añade tu nivel de inglés.",
+        "floorMeets": "Tu inglés {{level}} cumple el mínimo nacional {{floor}}.",
+        "floorNotYet": "Tu inglés {{level}} está por debajo del mínimo nacional {{floor}}."
+      },
+      "fees": {
+        "need": "Dinos tu nacionalidad y residencia para saber tu tipo de matrícula.",
+        "info": {
+          "home": "Pagas la matrícula nacional.",
+          "eu": "Pagas la matrícula de la UE.",
+          "statutory": "Pagas la matrícula legal.",
+          "international": "Pagas la matrícula internacional.",
+          "exempt": "No pagas matrícula.",
+          "unknown": "Tu tipo de matrícula aún no está publicado."
+        }
+      },
+      "visa": {
+        "required": "Necesitarás un visado de estudiante.",
+        "requiredFunds": "Necesitarás un visado de estudiante; fondos a demostrar: {{funds}}.",
+        "notRequired": "No necesitas visado de estudiante.",
+        "need": "Dinos tu nacionalidad para comprobar el requisito de visado."
+      },
+      "deadline": {
+        "upcoming": "Plazo de {{intake}}: {{date}}.",
+        "passed": "El plazo de {{intake}} ({{date}}) ya pasó."
+      }
     }
   }
 }
