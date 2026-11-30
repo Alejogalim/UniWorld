@@ -1,0 +1,86 @@
+{
+  "v": 1,
+  "country": "ES",
+  "effectiveYear": 2026,
+  "retrievedAt": "2026-11-30",
+  "sources": {
+    "fees": {
+      "url": "https://www.ciencia.gob.es/Ministerio/Estadisticas/SIIU/Precios/AnuarioEPPU.html",
+      "effectiveYear": 2025,
+      "note": "MICIU, Precios publicos universitarios: compilation of the regional fee decrees, course 2025-26. First-enrolment price per credit for Grado by autonomous community and experimental group; Spain sets no national price per credit"
+    },
+    "feesDecree": {
+      "url": "https://dogv.gva.es/datos/consolidacion/2024/2024_8314_20251218_es.pdf",
+      "effectiveYear": 2024,
+      "note": "Decreto 101/2024, de 2 de agosto (Comunitat Valenciana), consolidated text in force 18.12.2025, art. 6: foreign students who are not resident, excluding EU nationals and those under the EU regime, pay double the Annex I public prices, capped at 100% of the cost of the service; art. 6.3: a student stay authorisation does not count as residence"
+    },
+    "recognition": {
+      "url": "https://unedasiss.uned.es/publico_destino",
+      "effectiveYear": 2026,
+      "note": "UNEDasiss: systems that access with an accreditation (EU/EEA, IB, European Schools, China, Colombia, Andorra, UK) versus systems that must first obtain homologacion of the Bachillerato from the Ministry of Education; PCE recommended (at least 2 for EU, 4 otherwise); each university sets its own admission criteria"
+    },
+    "homologation": {
+      "url": "https://unedasiss.uned.es/homologacion",
+      "effectiveYear": 2026,
+      "note": "UNEDasiss: homologacion of foreign non-university studies to the Spanish Bachillerato is handled by the Ministry of Education, Vocational Training and Sport, except for residents of Cataluna, Galicia and Pais Vasco, who apply to the competent body of their own autonomous community (the page links the three); UNEDasiss neither homologates nor validates titles"
+    },
+    "deadlines": {
+      "url": "https://unedasiss.uned.es/fechas_clave",
+      "effectiveYear": 2026,
+      "note": "UNEDasiss key dates 2026 (admission for 2026/27): accreditation applications open 4 February and close 1 December each year; PCE May-June registration 16 March-28 April 2026, exams 25-29 May 2026 in Spain; PCE September registration 1-22 July 2026, exams 2-8 September 2026; international admission deadline at public universities 7 July 2026, pending documents until 31 July 2026; public universities usually close pre-enrolment in the first days of July"
+    },
+    "language": {
+      "url": "https://www.ucm.es/requisito-de-idioma-estudiantes-sistemas-educativos-extranjeros",
+      "effectiveYear": 2026,
+      "note": "Universidad Complutense de Madrid: students from non-Spanish-speaking education systems must prove Spanish B2 unless the degree's report sets another level; DELE, SIELE, Escuelas Oficiales de Idiomas and Madrid-district university language-centre certificates are accepted directly, other certificates are verified by UNEDasiss; institutional rule, not a national one"
+    },
+    "visa": {
+      "url": "https://www.inclusion.gob.es/web/migraciones/w/estancia-por-estudios",
+      "effectiveYear": 2026,
+      "note": "Ministerio de Inclusion, Migraciones (updated November 2025; RD 1155/2024 arts. 34-36): long-duration study stay over 90 days; maintenance of 100% of the IPREM per month unless accommodation is paid in advance for the whole stay; health insurance; apply at least two months before the course starts; TIE within one month of arrival for stays over six months; EU/EEA/Swiss citizens and their family members excluded"
+    },
+    "iprem": {
+      "url": "https://www.exteriores.gob.es/Consulados/losangeles/en/ServiciosConsulares/Documents/IPREM.pdf",
+      "effectiveYear": 2026,
+      "note": "Spanish consulate IPREM table: IPREM 2026 EUR 600.00 per month, EUR 7,200 per year (12 payments), EUR 8,400 (14 payments); unchanged since 2023"
+    }
+  },
+  "communities": [
+    { "code": "ES-AN", "name": "Andalucía", "credit": [12.62, 12.62], "aliases": ["Andalucia", "Andalusia", "AN"] },
+    { "code": "ES-AR", "name": "Aragón", "credit": [13.1, 20.02], "aliases": ["Aragon", "AR"] },
+    { "code": "ES-AS", "name": "Asturias", "credit": [8.63, 15.7], "aliases": ["Principado de Asturias", "Asturias (Principado de)", "AS"] },
+    { "code": "ES-IB", "name": "Baleares", "credit": [11.18, 20.08], "aliases": ["Illes Balears", "Islas Baleares", "Balearic Islands", "IB"] },
+    { "code": "ES-CN", "name": "Canarias", "credit": [9.47, 14.59], "aliases": ["Canary Islands", "CN"] },
+    { "code": "ES-CB", "name": "Cantabria", "credit": [9.95, 15.56], "aliases": ["CB"] },
+    { "code": "ES-CM", "name": "Castilla-La Mancha", "credit": [12.13, 18.87], "aliases": ["Castilla La Mancha", "CM"] },
+    { "code": "ES-CL", "name": "Castilla y León", "credit": [10.41, 18.45], "aliases": ["Castilla y Leon", "CL"] },
+    { "code": "ES-CT", "name": "Cataluña", "credit": [17.69, 17.69], "aliases": ["Catalunya", "Catalonia", "Cataluna", "CT"] },
+    { "code": "ES-VC", "name": "Comunitat Valenciana", "credit": [12.79, 18.0], "aliases": ["Comunidad Valenciana", "Valenciana", "Valencia", "VC"] },
+    { "code": "ES-EX", "name": "Extremadura", "credit": [9.88, 17.74], "aliases": ["EX"] },
+    { "code": "ES-GA", "name": "Galicia", "credit": [9.85, 13.93], "aliases": ["Galiza", "GA"] },
+    { "code": "ES-MD", "name": "Madrid", "credit": [16.92, 20.68], "aliases": ["Comunidad de Madrid", "Madrid (Comunidad de)", "MD"] },
+    { "code": "ES-MC", "name": "Murcia", "credit": [14.38, 16.78], "aliases": ["Region de Murcia", "Murcia (Region de)", "MC"] },
+    { "code": "ES-NC", "name": "Navarra", "credit": [15.1, 21.38], "aliases": ["Nafarroa", "Comunidad Foral de Navarra", "NC"] },
+    { "code": "ES-PV", "name": "País Vasco", "credit": [13.42, 18.92], "aliases": ["Pais Vasco", "Euskadi", "Euskal Autonomia Erkidegoa", "Basque Country", "PV"] },
+    { "code": "ES-RI", "name": "Rioja", "credit": [14.08, 22.68], "aliases": ["La Rioja", "RI"] }
+  ],
+  "curated": {
+    "creditsPerYear": 60,
+    "ipremMonth": 600,
+    "visaMaintenancePercent": 100,
+    "nonEuMultiplier": { "ES-VC": 2 },
+    "spanishSpeakingCountries": ["ES", "AR", "BO", "CL", "CO", "CR", "CU", "DO", "EC", "GQ", "GT", "HN", "MX", "NI", "PA", "PE", "PR", "PY", "SV", "UY", "VE"],
+    "recognitionGroups": {
+      "accreditationOnly": ["AD", "AT", "BE", "BG", "CH", "CN", "CO", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT", "LI", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK", "GB"]
+    },
+    "deadlines": {
+      "accreditationOpen": "02-04",
+      "accreditationClose": "12-01",
+      "publishedCycle": 2026,
+      "admission": "07-07",
+      "documents": "07-31",
+      "pceRegistration": "04-28",
+      "pceSeptemberRegistration": "07-22"
+    }
+  }
+}
