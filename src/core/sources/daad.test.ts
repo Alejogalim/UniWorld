@@ -62,6 +62,13 @@ describe('DAAD money', () => {
     expect(parseDaadTuition(undefined, null)).toBeUndefined();
   });
 
+  it('reads grouped thousands with and without decimals', () => {
+    // Baden-Württemberg's non-EU fee, as the German display groups it.
+    expect(parseDaadTuition('1.500 € / semester', null)?.amount).toBe(1500);
+    expect(parseDaadTuition('1.500,00 € / semester', null)?.amount).toBe(1500);
+    expect(parseDaadTuition('1,500.00 EUR / year', null)?.amount).toBe(1500);
+  });
+
   it('converts a stated foreign currency to EUR when rates are available', () => {
     const money = parseDaadTuition('US$ 20,000 per year', STUB_RATES);
     expect(money?.currency).toBe('EUR');

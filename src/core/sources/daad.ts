@@ -150,10 +150,19 @@ export function parseDaadTuition(
   // A bare figure ("19,125") has no published currency; do not guess one.
   if (!currency) return undefined;
   const digits = amountMatch[1];
-  // German display uses "." for thousands and "," for decimals ("1.500,00"); API sample is US-style.
-  const normalized = /,\d{2}$/.test(digits) && digits.includes('.')
-    ? digits.replace(/\./g, '').replace(',', '.')
-    : digits.replace(/,/g, '');
+  // German display uses "." for thousands and "," for decimals ("1.500,00"); the English API is
+  // US-style ("1,500.00"). A fee can also arrive as grouped digits with no decimals at all
+  // ("1.500 €" = Baden-Württemberg's €1,500 semester fee), which must not read as 1.5.
+  const normalized =
+    /,\d{2}$/.test(digits) && digits.includes('.')
+      ? digits.replace(/\./g, '').replace(',', '.')
+      : /^\d{1,3}(\.\d{3})+$/.test(digits)
+        ? digits.replace(/\./g, '')
+        : /^\d{1,3}(,\d{3})+$/.test(digits)
+          ? digits.replace(/,/g, '')
+          : digits.includes(',') && !digits.includes('.')
+            ? digits.replace(',', '.')
+            : digits.replace(/,/g, '');
   const amount = Number(normalized);
   if (!Number.isFinite(amount) || amount <= 0) return undefined;
   const period: Money['period'] = /semester/i.test(shown)
