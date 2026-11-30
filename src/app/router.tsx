@@ -14,16 +14,17 @@ import { FirstLaunchGate, RootRedirect } from './FirstLaunchGate';
 const loadOnboarding = () => import('@/ui/screens/Onboarding').then((m) => ({ default: m.OnboardingScreen }));
 const loadCounselor = () => import('@/ui/screens/Counselor').then((m) => ({ default: m.CounselorScreen }));
 const loadFinder = () => import('@/ui/screens/Finder').then((m) => ({ default: m.FinderScreen }));
+const loadProgramme = () =>
+  import('@/ui/screens/programme/ProgrammeDetail').then((m) => ({ default: m.ProgrammeScreen }));
 const loadMyUnis = () => import('@/ui/screens/MyUnis').then((m) => ({ default: m.MyUnisScreen }));
 const loadSettings = () => import('@/ui/screens/Settings').then((m) => ({ default: m.SettingsScreen }));
-const loadUniDetail = () => import('@/ui/screens/UniDetail').then((m) => ({ default: m.UniDetailScreen }));
 
 const OnboardingScreen = lazy(loadOnboarding);
 const CounselorScreen = lazy(loadCounselor);
 const FinderScreen = lazy(loadFinder);
+const ProgrammeScreen = lazy(loadProgramme);
 const MyUnisScreen = lazy(loadMyUnis);
 const SettingsScreen = lazy(loadSettings);
-const UniDetailScreen = lazy(loadUniDetail);
 
 /**
  * Warms the Finder — its screen chunk plus the 3D and 2D map chunks — after the first frame is on
@@ -92,10 +93,10 @@ export const router = createMemoryRouter([
             ),
           },
           {
-            path: 'finder/uni/:rorId',
+            path: 'finder/programme',
             element: (
               <Screen>
-                <UniDetailScreen />
+                <ProgrammeScreen />
               </Screen>
             ),
           },

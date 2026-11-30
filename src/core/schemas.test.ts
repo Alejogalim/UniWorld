@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import {
   careerIdeasSchema,
-  extractionSchema,
-  queryPlanSchema,
-  rankingSchema,
-  uniDetailAiSchema,
+  fieldDerivationSchema,
+  programmeRankSchema,
+  programmeRankWireSchema,
 } from './schemas';
 
 const career = (title: string) => ({
@@ -49,110 +48,36 @@ describe('careerIdeasSchema', () => {
   });
 });
 
-describe('queryPlanSchema', () => {
-  it('accepts 2-3 queries', () => {
+describe('fieldDerivationSchema', () => {
+  it('accepts fields with keywords', () => {
     expect(
-      queryPlanSchema.safeParse({
-        queries: [{ query: 'computer science Germany' }, { query: 'computer science tuition free' }],
+      fieldDerivationSchema.safeParse({
+        fieldOfStudy: ['Computer Science'],
+        degreeKeywords: ['Computer Science', 'Software Engineering'],
       }).success,
     ).toBe(true);
   });
 
-  it('rejects a single query', () => {
-    expect(queryPlanSchema.safeParse({ queries: [{ query: 'computer science Germany' }] }).success).toBe(
-      false,
-    );
-  });
-
-  it('rejects an empty plan', () => {
-    expect(queryPlanSchema.safeParse({ queries: [] }).success).toBe(false);
+  it('coerces a lone string and requires at least one field', () => {
+    expect(fieldDerivationSchema.safeParse({ fieldOfStudy: 'Nursing', degreeKeywords: [] }).success).toBe(true);
+    expect(fieldDerivationSchema.safeParse({ fieldOfStudy: [], degreeKeywords: [] }).success).toBe(false);
   });
 });
 
-describe('extractionSchema', () => {
-  const candidate = {
-    name: 'University of Barcelona',
-    country: 'Spain',
-    countryCode: 'ES',
-    programName: 'Computer Science',
-    languages: { value: ['English'], sourceUrl: 'https://www.ub.edu/x', quote: 'Taught in English' },
-    instructionLanguages: ['English'],
-    tuition: { value: 'Free', sourceUrl: 'https://www.ub.edu/x', quote: 'no tuition fees' },
-    overview: { value: 'Public university', sourceUrl: 'https://www.ub.edu/x', quote: 'public university' },
-    sourceUrls: ['https://www.ub.edu/x'],
-  };
-
-  it('accepts a candidate', () => {
-    expect(extractionSchema.safeParse({ candidates: [candidate] }).success).toBe(true);
-  });
-
-  it('accepts null facts', () => {
-    const nullable = {
-      ...candidate,
-      tuition: { value: null, sourceUrl: null, quote: null },
-    };
-    expect(extractionSchema.safeParse({ candidates: [nullable] }).success).toBe(true);
-  });
-
-  it('rejects a non-ISO country code', () => {
-    expect(extractionSchema.safeParse({ candidates: [{ ...candidate, countryCode: 'Spain' }] }).success).toBe(
-      false,
-    );
-  });
-});
-
-describe('rankingSchema', () => {
-  it('accepts depends_on_citizenship and valid scores', () => {
-    const parsed = rankingSchema.safeParse({
-      items: [
-        {
-          rorId: 'https://ror.org/012345678',
-          career: 0.8,
-          admission: 'Match',
-          language: 1,
-          cost: 'depends_on_citizenship',
-          whyFits: 'Taught in English (your C1)',
-        },
-      ],
+describe('programmeRankSchema', () => {
+  it('accepts rows with an id, a career score and a line', () => {
+    const parsed = programmeRankSchema.safeParse({
+      items: [{ id: 'bachelorsportal:123', career: 0.8, whyFits: 'Taught in English (your C1)' }],
     });
     expect(parsed.success).toBe(true);
+    expect(programmeRankWireSchema.safeParse({ items: [{ id: 'x', career: 0.2, whyFits: 'why not' }] }).success).toBe(true);
   });
 
-  it('rejects a score above 1', () => {
-    const parsed = rankingSchema.safeParse({
-      items: [
-        {
-          rorId: 'x',
-          career: 1.5,
-          admission: 'Unknown',
-          language: 0,
-          cost: 0,
-          whyFits: 'why',
-        },
-      ],
-    });
-    expect(parsed.success).toBe(false);
-  });
-});
-
-describe('uniDetailAiSchema', () => {
-  it('accepts the detail shape', () => {
-    const fact = (value: string | string[] | null) => ({
-      value,
-      sourceUrl: value === null ? null : 'https://www.ub.edu/x',
-      quote: value === null ? null : 'source text',
-    });
-    const parsed = uniDetailAiSchema.safeParse({
-      overview: fact('overview'),
-      languages: fact(['English']),
-      tuition: fact('Free'),
-      scholarships: fact(null),
-      deadlines: fact('15 July 2026'),
-      nextDeadline: fact('15 July 2026'),
-      exams: fact(['IELTS']),
-      requirements: fact('IB 36'),
-      applyUrl: fact('https://www.ub.edu/apply'),
-    });
-    expect(parsed.success).toBe(true);
+  it('rejects a score above 1 and more than 60 items', () => {
+    expect(
+      programmeRankSchema.safeParse({ items: [{ id: 'x', career: 1.5, whyFits: 'why' }] }).success,
+    ).toBe(false);
+    const items = Array.from({ length: 61 }, (_, i) => ({ id: `x${i}`, career: 0.5, whyFits: 'why' }));
+    expect(programmeRankSchema.safeParse({ items }).success).toBe(false);
   });
 });

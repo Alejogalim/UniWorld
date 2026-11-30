@@ -1,27 +1,46 @@
-import type { CoreApi, Provider } from './contracts';
+import type { CoreApi, FetchPort, FetchResult, Provider } from './contracts';
 import { Counselor } from './counselor/index';
 import { listProviderModels, testProviderConnection } from './ai/index';
-import { createFinder, type FinderApi } from './finder/index';
+import { createProgrammeDetail, type ProgrammeDetailCache } from './detail/index';
+import { createSearchEngine } from './search/index';
 import type { RorStore } from './grounding/rorStore';
 import type { CoreDeps } from './ports';
-import { SqlSearchCache } from '../store/search';
-import { SqlDetailCache } from '../store/detailCache';
 import { SqlCounselorStore } from '../store/counselor';
+import { SqlProgrammeDetailStore } from '../store/programmeDetail';
+
+/**
+ * A `FetchPort` for the Bachelorsportal page: plain HTTP through the app's
+ * client, and the Tauri hidden webview loaded only when a BP page is actually
+ * opened (so scripts and tests never import the Tauri API).
+ */
+function defaultFetchPort(deps: CoreDeps): FetchPort {
+  return {
+    async http(url, init): Promise<FetchResult> {
+      const response = await deps.http.fetch(url, init);
+      return { status: response.status, url: response.url ?? url, text: await response.text() };
+    },
+    async webview(url, script, opts) {
+      const { tauriFetchPort } = await import('./adapters/fetchPort');
+      return tauriFetchPort.webview(url, script, opts);
+    },
+  };
+}
 
 export interface CoreApiOptions {
   deps: CoreDeps;
   ror: RorStore;
+  /** Source-first finder transport: Rust HTTP + hidden-webview fetch in the app. */
+  fetch: FetchPort;
+  /** Webview port for Bachelorsportal programme pages; the Tauri one is loaded lazily by default. */
+  fetchPort?: FetchPort;
+  /** Programme detail cache; a SQL-backed one is created when `deps.sql` exists. */
+  programmeCache?: ProgrammeDetailCache;
 }
 
 export function createCoreApi(options: CoreApiOptions): CoreApi {
   const { ror } = options;
   const deps: CoreDeps = {
     ...options.deps,
-    searches:
-      options.deps.searches ??
-      (options.deps.sql ? new SqlSearchCache(options.deps.sql, options.deps.profile) : undefined),
-    details:
-      options.deps.details ?? (options.deps.sql ? new SqlDetailCache(options.deps.sql) : undefined),
     counselorStore:
       options.deps.counselorStore ??
       (options.deps.sql ? new SqlCounselorStore(options.deps.sql) : undefined),
@@ -32,7 +51,19 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
     throw new Error('createCoreApi needs a counselor store or a SqlClient');
   }
   const counselor = new Counselor(deps, counselorStore);
-  const finder: FinderApi = createFinder({ deps, ror });
+  const finder = createSearchEngine({ deps, fetch: options.fetch, logger: deps.logger });
+
+  const programmeStore =
+    options.programmeCache ??
+    (deps.sql ? new SqlProgrammeDetailStore(deps.sql) : undefined);
+  const programmeDetail = createProgrammeDetail({
+    deps,
+    ror,
+    cache: programmeStore,
+    profile: () => deps.profile.get(),
+    fetchPort: options.fetchPort ?? defaultFetchPort(deps),
+    now: deps.now,
+  });
 
   return {
     testConnection: (provider: Provider) => testProviderConnection(provider, deps),
@@ -49,7 +80,7 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
     },
     finder: {
       search: (input, onEvent, opts) => finder.search(input, onEvent, opts),
-      detail: (rorId: string, program: string, opts) => finder.detail(rorId, program, opts),
+      programme: (row, onEvent, opts) => programmeDetail.programme(row, onEvent, opts),
     },
   };
 }

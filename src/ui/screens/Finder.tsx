@@ -1,17 +1,19 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 import { Briefcase, ChevronUp, Globe2, Search as SearchIcon, X } from 'lucide-react';
 import { getSetting, setSetting } from '@/store/settings';
 import { useTheme } from '@/app/theme';
 import { cn } from '@/lib/utils';
-import type { UniResult } from '@/core/contracts';
+import type { ProgrammeRow } from '@/core/contracts';
+import { useTracked, programmeKeyOf } from '@/store/tracked';
 import { Button } from '@/ui/components/ui/button';
 import { EmptyState } from '@/ui/components/EmptyState';
 import { ErrorNote } from '@/ui/components/ErrorNote';
 import { ProgressLine } from '@/ui/components/ProgressLine';
 import { Spinner } from '@/ui/components/Spinner';
+import { countryName } from '@/ui/data/countries';
+import { loadCountries, viewForCountry, type CountryFeature } from '@/ui/globe/geo';
 import type { GeoView } from '@/ui/globe/geo';
 import type { MapMarker } from '@/ui/globe/mapView';
 import { MapModeToggle } from '@/ui/map2d/MapModeToggle';
@@ -21,16 +23,8 @@ import { Filters } from './finder/Filters';
 import { ResultRow } from './finder/ResultRow';
 import { ScopePicker } from './finder/ScopePicker';
 import { SelectedCountries } from './finder/CountryPicker';
-import { isTooFew, translateProgress } from './finder/progress';
-import {
-  loadFinderProviderState,
-  PROVIDER_NAME,
-  switchTargetFor,
-  type FinderProviderState,
-} from './finder/providerState';
 import { useFinder } from './finder/useFinder';
 import { useGlobePerfHint } from './finder/useGlobePerfHint';
-import { UniDetailView } from './UniDetail';
 
 // three.js (through globe.gl) is only fetched when the Finder opens, and the 2D map is its own
 // chunk, so a student who uses one map never downloads the other.
@@ -60,21 +54,25 @@ function isTypingInside(panel: HTMLElement | null): boolean {
 
 /** Design §7.3: careers, countries and search in one bottom dock over the full-bleed globe. */
 export function FinderScreen() {
-  const { t } = useTranslation(['finder', 'common']);
-  const navigate = useNavigate();
+  const { t, i18n } = useTranslation(['finder', 'common']);
   const reduceMotion = useReducedMotion() ?? false;
   const theme = useTheme((s) => s.resolved);
+  const uiLang = i18n.resolvedLanguage ?? 'en';
   const mapMode = useMapMode((s) => s.mode);
   const setMapMode = useMapMode((s) => s.setMode);
   const [hintSeen, setHintSeen] = useState<boolean | null>(null);
   const [hintOpen, setHintOpen] = useState(false);
   const phase = useFinder((s) => s.phase);
   const editing = useFinder((s) => s.editing);
-  const results = useFinder((s) => s.results);
-  const progress = useFinder((s) => s.progress);
-  const summary = useFinder((s) => s.summary);
+  const stage = useFinder((s) => s.stage);
+  const rows = useFinder((s) => s.rows);
+  const ranked = useFinder((s) => s.ranked);
+  const sources = useFinder((s) => s.sources);
+  const widened = useFinder((s) => s.widened);
   const error = useFinder((s) => s.error);
   const careers = useFinder((s) => s.careers);
+  const filters = useFinder((s) => s.filters);
+  const setFilter = useFinder((s) => s.setFilter);
   const scope = useFinder((s) => s.scope);
   const toggleCountry = useFinder((s) => s.toggleCountry);
   const search = useFinder((s) => s.search);
@@ -83,15 +81,15 @@ export function FinderScreen() {
   const reset = useFinder((s) => s.reset);
   const setEditing = useFinder((s) => s.setEditing);
 
-  const [providers, setProviders] = useState<FinderProviderState | null>(null);
-  const [keyError, setKeyError] = useState<string | null>(null);
+  const tracked = useTracked((s) => s.items);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [features, setFeatures] = useState<CountryFeature[] | null>(null);
   const [flyTo, setFlyTo] = useState<GeoView | null>(null);
   // Raw list hover and the debounced value the globe follows.
   const [hoverIso, setHoverIso] = useState<string | null>(null);
   const [focusIso, setFocusIso] = useState<string | null>(null);
   const [tab, setTab] = useState<FinderTab>(() => (phase === 'idle' ? 'careers' : 'search'));
   const [open, setOpen] = useState(false);
-  const [detail, setDetail] = useState<{ rorId: string; program: string; uni: UniResult } | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   // The working column: the globe (full window) keeps its sphere centred here.
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -140,28 +138,28 @@ export function FinderScreen() {
     previousPhase.current = phase;
   }, [phase, scheduleCollapse]);
 
-  const hasKey = providers === null ? null : providers.hasOpenRouter || providers.hasOpenCode;
-  const switchTo = providers ? switchTargetFor(providers) : null;
-
-  useEffect(() => {
-    let cancelled = false;
-    loadFinderProviderState()
-      .then((state) => {
-        if (!cancelled) setProviders(state);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setKeyError(err instanceof Error ? err.message : String(err));
-        setProviders({ used: null, hasOpenRouter: false, hasOpenCode: false });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // Remember the chosen map mode; first run stays in 3D.
   useEffect(() => {
     void initMapMode();
+  }, []);
+
+  // The shortlist keys drive the bookmark state in the rows.
+  useEffect(() => {
+    if (useTracked.getState().loaded) return;
+    void useTracked.getState().load().catch(() => undefined);
+  }, []);
+
+  // Country outlines give every result country a real position on the map.
+  useEffect(() => {
+    let cancelled = false;
+    loadCountries()
+      .then((loaded) => {
+        if (!cancelled) setFeatures(loaded);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // The performance suggestion is one-time: once dismissed or accepted it never returns.
@@ -208,11 +206,6 @@ export function FinderScreen() {
 
   const showingResults = phase !== 'idle' && !editing;
 
-  // A reset elsewhere (for example after deleting local data) must also close an embedded detail.
-  useEffect(() => {
-    if (phase === 'idle') setDetail(null);
-  }, [phase]);
-
   // The list is gone once results take the search tab, so drop any focus it set.
   useEffect(() => {
     if (showingResults) setHoverIso(null);
@@ -220,27 +213,10 @@ export function FinderScreen() {
 
   const runSearch = () => {
     setHoverIso(null);
-    setDetail(null);
+    setSaveError(null);
     setTab('search');
     setOpen(true);
     void search();
-  };
-
-  const openDetail = (uni: UniResult) => {
-    setDetail({ rorId: uni.rorId, program: uni.program, uni });
-    setTab('search');
-    setOpen(true);
-  };
-
-  const switchAndSearch = async (provider: NonNullable<typeof switchTo>) => {
-    try {
-      await setSetting('default_provider', provider);
-      setProviders(await loadFinderProviderState());
-    } catch (err) {
-      setKeyError(err instanceof Error ? err.message : String(err));
-      return;
-    }
-    runSearch();
   };
 
   const selected = useMemo(
@@ -248,21 +224,55 @@ export function FinderScreen() {
     [scope],
   );
   const highlightContinent = scope.kind === 'continent' ? scope.continent : null;
-  const markers = useMemo<MapMarker[]>(
-    () =>
-      results.flatMap((uni) =>
-        typeof uni.lat === 'number' && typeof uni.lng === 'number'
-          ? [{ lat: uni.lat, lng: uni.lng, label: uni.name }]
-          : [],
-      ),
-    [results],
+
+  // One marker per result country, at its map centre; a single result names its city.
+  const markers = useMemo<MapMarker[]>(() => {
+    if (!features) return [];
+    const counts = new Map<string, number>();
+    for (const entry of rows) {
+      const code = entry.row.countryCode?.toUpperCase();
+      if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+    }
+    const seen = new Set<string>();
+    const list: MapMarker[] = [];
+    for (const entry of rows) {
+      const code = entry.row.countryCode?.toUpperCase();
+      if (!code || seen.has(code)) continue;
+      const view = viewForCountry(code, features);
+      if (!view) continue;
+      seen.add(code);
+      const label =
+        (counts.get(code) ?? 0) === 1
+          ? [entry.row.city, entry.row.university.name].filter(Boolean).join(' · ')
+          : countryName(code, uiLang);
+      list.push({ lat: view.lat, lng: view.lng, label });
+    }
+    return list;
+  }, [rows, features, uiLang]);
+
+  const savedKeys = useMemo(
+    () => new Set(tracked.map((item) => item.key).filter((key): key is string => Boolean(key))),
+    [tracked],
   );
-  const lastProgress = progress[progress.length - 1];
-  const showTooFew =
-    phase === 'done' && (progress.some(isTooFew) || (summary !== null && summary.verified < 3));
-  const noCareer = careers.length === 0;
-  const canSearch = !noCareer && hasKey === true && phase !== 'searching';
-  const reason = noCareer ? t('search.noCareer') : null;
+  const saveRow = (row: ProgrammeRow) => {
+    setSaveError(null);
+    void useTracked
+      .getState()
+      .add({ row })
+      .catch((err: unknown) => setSaveError(err instanceof Error ? err.message : String(err)));
+  };
+
+  const canSearch = careers.length > 0 && phase !== 'searching';
+  const truncated = sources.find((source) => source.truncated) ?? null;
+  // Credit only the sources that actually put a row (or a link) on this page.
+  const usedSources = useMemo(() => {
+    const ids = new Set<string>();
+    for (const entry of rows) {
+      ids.add(entry.row.source);
+      for (const link of entry.links) ids.add(link.source);
+    }
+    return sources.filter((source) => ids.has(source.source));
+  }, [rows, sources]);
 
   const mapProps = {
     selected,
@@ -296,7 +306,6 @@ export function FinderScreen() {
 
   const searchControls = (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-3 @min-[480px]:p-4">
-      {keyError && <ErrorNote message={keyError} />}
       <div className="grid gap-4 @min-[680px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] @min-[680px]:items-start">
         <section className="flex flex-col gap-3">
           <h2 className="text-[1.0625rem] leading-[1.35] font-semibold text-foreground">
@@ -306,23 +315,10 @@ export function FinderScreen() {
         </section>
 
         <div className="flex flex-col items-center gap-3 pt-2 text-center">
-          {hasKey === false && (
-            <div className="self-stretch text-left">
-              <ErrorNote
-                message={t('key.message')}
-                action={
-                  <Button variant="secondary" onClick={() => navigate('/settings')}>
-                    {t('key.openSettings')}
-                  </Button>
-                }
-              />
-            </div>
-          )}
-
           <Button onClick={runSearch} disabled={!canSearch}>
             {t('search.button')}
           </Button>
-          {reason && <p className="text-sm text-chart-grey">{reason}</p>}
+          {careers.length === 0 && <p className="text-sm text-chart-grey">{t('search.noCareer')}</p>}
         </div>
       </div>
     </div>
@@ -360,7 +356,7 @@ export function FinderScreen() {
               disabled={phase !== 'done'}
               onClick={() => void search({ refresh: true })}
             >
-              {t('search.reverify')}
+              {t('search.again')}
             </Button>
           )}
           <Button
@@ -369,7 +365,6 @@ export function FinderScreen() {
             disabled={phase === 'searching'}
             onClick={() => {
               reset();
-              setDetail(null);
               setTab('careers');
             }}
           >
@@ -381,67 +376,94 @@ export function FinderScreen() {
       <div className="min-h-0 flex-1 overflow-y-auto pt-3 pr-1">
         {phase === 'searching' && (
           <ProgressLine
-            message={lastProgress ? translateProgress(lastProgress, t) : t('progress.searching')}
+            message={stage === 'ranking' ? t('progress.ranking') : t('progress.sources')}
           />
         )}
 
-        {phase === 'done' && summary && (
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs text-chart-grey tabular-nums">
-            <span>{t('progress.verified', { verified: summary.verified, removed: summary.removed })}</span>
-            {usage && (
-              <span>{t('progress.usage', { calls: usage.aiCalls, model: usage.model })}</span>
-            )}
+        {saveError && <ErrorNote message={saveError} />}
+        {widened && <p className="pb-2 text-sm text-chart-grey">{t('results.widened')}</p>}
+
+        {usage && (
+          <div className="flex flex-col gap-1 pb-2 font-mono text-xs text-chart-grey tabular-nums">
+            <span>
+              {t('results.usage', {
+                rows: usage.rows,
+                sources: usage.sources,
+                calls: usage.aiCalls,
+                ms: usage.ms,
+              })}
+            </span>
           </div>
         )}
 
-        {showTooFew && <ErrorNote message={t('warning.tooFew')} />}
+        {phase === 'error' && error && (
+          <ErrorNote
+            message={error}
+            action={
+              <Button variant="secondary" onClick={runSearch}>
+                {t('search.tryAgain')}
+              </Button>
+            }
+          />
+        )}
 
-        {phase === 'error' &&
-          error &&
-          (error.missingKey ? (
-            <ErrorNote
-              message={t('key.message')}
-              action={
-                <Button variant="secondary" onClick={() => navigate('/settings')}>
-                  {t('key.openSettings')}
+        {truncated && (
+          <p className="pb-2 text-sm text-chart-grey">
+            {t('results.truncated', { source: truncated.credit, total: truncated.total })}
+          </p>
+        )}
+
+        {rows.length > 0 && (
+          <>
+            <motion.ol
+              layout={reduceMotion ? false : 'position'}
+              className="flex flex-col border-t border-hairline"
+              aria-busy={!ranked && phase === 'searching'}
+            >
+              {rows.map((entry, index) => {
+                const key = programmeKeyOf(entry.row);
+                return (
+                  <ResultRow
+                    key={key}
+                    entry={entry}
+                    rank={index + 1}
+                    index={index}
+                    saved={savedKeys.has(key)}
+                    onSave={saveRow}
+                  />
+                );
+              })}
+            </motion.ol>
+            <ul className="flex flex-col gap-1 pt-3">
+              {usedSources.map((source) => (
+                <li key={source.source} className="text-xs text-chart-grey">
+                  {source.credit}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {phase === 'done' && rows.length === 0 && (
+          <EmptyState
+            title={t('empty.title')}
+            description={filters.tuitionFreeOnly ? t('empty.freeOnly') : t('empty.description')}
+            action={
+              filters.tuitionFreeOnly ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    // The rows exist; the student's own filter hid every one of them.
+                    setFilter('tuitionFreeOnly', false);
+                    void search();
+                  }}
+                >
+                  {t('empty.showWithFees')}
                 </Button>
-              }
-            />
-          ) : (
-            <ErrorNote
-              message={error.message}
-              action={
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={runSearch}>
-                    {t('search.tryAgain')}
-                  </Button>
-                  {switchTo && (
-                    <Button variant="secondary" onClick={() => void switchAndSearch(switchTo)}>
-                      {t('search.switchProvider', { provider: PROVIDER_NAME[switchTo] })}
-                    </Button>
-                  )}
-                </div>
-              }
-            />
-          ))}
-
-        {results.length > 0 && providers?.used === 'opencode' && (
-          <p className="text-sm text-chart-grey">{t('source.ownPages')}</p>
-        )}
-
-        {results.length > 0 && (
-          <motion.ol
-            layout={reduceMotion ? false : 'position'}
-            className="flex flex-col border-t border-hairline"
-          >
-            {results.map((uni, index) => (
-              <ResultRow key={uni.rorId} uni={uni} rank={index + 1} index={index} onOpen={openDetail} />
-            ))}
-          </motion.ol>
-        )}
-
-        {phase === 'done' && results.length === 0 && (
-          <EmptyState title={t('empty.title')} description={t('empty.description')} />
+              ) : undefined
+            }
+          />
         )}
       </div>
     </div>
@@ -549,15 +571,7 @@ export function FinderScreen() {
                   )}
 
                   {tab === 'search' &&
-                    (detail ? (
-                      <UniDetailView
-                        embedded
-                        rorId={detail.rorId}
-                        program={detail.program}
-                        uni={detail.uni}
-                        onBack={() => setDetail(null)}
-                      />
-                    ) : showingResults ? (
+                    (showingResults ? (
                       resultsPanel
                     ) : (
                       <div className="min-h-0 flex-1 overflow-hidden">{searchControls}</div>

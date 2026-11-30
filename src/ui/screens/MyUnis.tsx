@@ -63,12 +63,12 @@ export function MyUnisScreen() {
   const core = useCore();
   const today = new Date();
   const sorted = sortByDeadline(items, today);
-  const recheckables = items.filter((u) => u.deadlineFact);
+  const recheckables = items.filter((u) => Boolean(u.row));
 
   /** Re-checks every university that has a deadline fact, one at a time, updating as results land. */
   const recheckList = async () => {
     if (rechecking) return;
-    const targets = useTracked.getState().items.filter((u) => u.deadlineFact);
+    const targets = useTracked.getState().items.filter((u) => Boolean(u.row));
     if (targets.length === 0) return;
     setRechecking(true);
     setRecheckTotal(targets.length);
@@ -106,11 +106,11 @@ export function MyUnisScreen() {
     });
   };
 
-  const openDetail = (uni: TrackedUni) =>
-    // The detail program is the one the page was added with; a renamed programName would be a cache miss.
-    navigate(`/finder/uni/${encodeURIComponent(uni.rorId)}?program=${encodeURIComponent(uni.detailProgram ?? uni.programName)}`, {
-      state: { tracked: uni },
-    });
+  /** The programme page takes the saved listing row; legacy rows have none yet. */
+  const openDetail = (uni: TrackedUni) => {
+    if (!uni.row) return;
+    navigate('/finder/programme', { state: { row: uni.row } });
+  };
 
   let body: ReactNode;
   if (loadError) {
@@ -151,7 +151,9 @@ export function MyUnisScreen() {
               introIndex={intro ? index : undefined}
               onEdit={() => setEditing(uni)}
               onOpen={() => openDetail(uni)}
+              openable={Boolean(uni.row)}
               onRecheck={() => recheckOne(uni)}
+              recheckable={Boolean(uni.row)}
               rechecking={recheckId === uni.id}
             />
           ))}

@@ -22,8 +22,8 @@
     "search": "Buscar"
   },
   "careers": {
-    "none": "Todavía no hay carreras guardadas. Guarda una carrera en Brújula o escríbela abajo.",
-    "placeholder": "Escribe una carrera y pulsa Intro"
+    "none": "Todavía no hay carreras guardadas. Guarda una en Brújula o escribe una abajo.",
+    "placeholder": "Escribe una carrera y pulsa Enter"
   },
   "scope": {
     "world": "Todo el mundo",
@@ -56,94 +56,224 @@
     "noCareer": "Elige al menos una carrera para buscar.",
     "newSearch": "Nueva búsqueda",
     "edit": "Editar búsqueda",
-    "tryAgain": "Intentar de nuevo",
-    "switchProvider": "Buscar con {{provider}} en su lugar",
-    "reverify": "Verificar de nuevo",
+    "tryAgain": "Reintentar",
+    "again": "Buscar otra vez",
     "stop": "Detener"
   },
-  "key": {
-    "message": "La búsqueda de universidades necesita una clave de IA. Añade una clave de OpenRouter (la mejor, con búsqueda web verificada) o una clave de OpenCode Go en Configuración.",
-    "openSettings": "Abrir ajustes",
-    "noOpencode": "Falta la clave de OpenCode Go. Añádela en Configuración o busca con OpenRouter."
-  },
   "progress": {
-    "searching": "Buscando en la web…",
-    "cached": "Resultados guardados cargados.",
-    "checking": "Comprobando {{count}} candidatas en el registro de universidades…",
-    "verified": "{{verified}} verificadas, {{removed}} descartadas.",
-    "tooFew": "No se pudieron verificar suficientes resultados. Prueba con un ámbito más reducido.",
-    "suggesting": "Sugiriendo universidades…",
-    "readingPages": "Leyendo las páginas oficiales ({{done}} de {{total}})…",
-    "readingFacts": "Leyendo las páginas para extraer datos…",
-    "usage": "ai {{calls}} llamadas en {{model}}",
-    "candidatePages": "Comprobando {{count}} páginas candidatas…"
+    "sources": "Buscando programas en listados reales…",
+    "ranking": "Ordenándolos para ti…"
   },
-  "warning": {
-    "tooFew": "No se pudieron verificar suficientes resultados. Prueba con un ámbito más reducido."
-  },
-  "admission": {
-    "Reach": "Ambiciosa",
-    "Match": "Equilibrada",
-    "Safety": "Segura",
-    "Unknown": "Desconocida"
+  "results": {
+    "usage": "{{rows}} programas · {{sources}} fuentes · {{calls}} llamadas a IA · {{ms}} ms",
+    "widened": "La búsqueda estrecha no tenía resultados, así que se amplió.",
+    "truncated": "{{source}} encontró más de lo que devolvió ({{total}} en total): acota la búsqueda para ver el resto."
   },
   "row": {
     "rank": "{{rank}}",
+    "free": "Gratis para ti",
+    "notFreeUnknown": "No es gratis; importe no publicado",
     "tuitionUnknown": "Matrícula desconocida",
-    "overviewMissing": "No encontrado — consulta el sitio oficial",
-    "costDepends": "Depende de la ciudadanía",
-    "needToLearn": "Tendrías que aprender {{language}}",
-    "usualLevel": "Nivel habitual {{level}}",
-    "sources": "Fuentes: {{count}}",
-    "why": "Por qué encaja contigo"
+    "why": "Por qué encaja",
+    "alsoOn": "También en {{sources}}",
+    "save": "Guardar en mis universidades",
+    "saved": "Guardada en mis universidades",
+    "oneYear": "1 año",
+    "years": "{{count}} años",
+    "months": "{{count}} meses"
+  },
+  "fee": {
+    "home": "Tasa nacional",
+    "eu": "Tasa UE/EEE",
+    "statutory": "Tasa legal",
+    "international": "Tasa internacional",
+    "exempt": "Exento de la tasa alta"
   },
   "fit": {
+    "career": "Encaje con la carrera",
     "language": "Idioma",
-    "cost": "Costo",
-    "admission": "Admisión",
-    "career": "Afinidad con la carrera"
-  },
-  "empty": {
-    "title": "Ninguna universidad verificada coincide con esta búsqueda",
-    "description": "Prueba con un ámbito más amplio o con otras carreras."
-  },
-  "detail": {
-    "loading": "Leyendo las páginas oficiales de la universidad…",
-    "refresh": "Actualizar",
-    "back": "Volver",
-    "addToList": "Añadir a mi lista",
-    "inList": "En tu lista",
-    "openList": "Abrir mi lista",
-    "lastChecked": "Última revisión",
-    "noProgram": "Abre esta universidad desde Atlas o Preselección. Al enlace le falta el programa.",
-    "addError": "No se pudo añadir la universidad. Inténtalo de nuevo.",
-    "errorTitle": "No se pudo cargar esta página",
-    "tryAgain": "Intentar de nuevo",
-    "missingKey": "Añade una clave de IA en Configuración.",
-    "openSettings": "Abrir ajustes",
-    "sections": {
-      "overview": "Resumen",
-      "language": "Idioma de enseñanza",
-      "tuition": "Matrícula",
-      "scholarships": "Becas",
-      "deadlines": "Fechas límite de solicitud",
-      "nextDeadline": "Próxima fecha límite",
-      "exams": "Exámenes requeridos",
-      "requirements": "Requisitos de admisión",
-      "apply": "Cómo solicitar"
-    },
-    "untitled": "Detalles de la universidad",
-    "addNeedsName": "Abre esta universidad desde Atlas para añadirla a tu lista."
+    "cost": "Coste"
   },
   "source": {
-    "ownPages": "Encontrado en las páginas de las propias universidades. Puede haber menos resultados que con la búsqueda web."
+    "bachelorsportal": "Bachelorsportal",
+    "daad": "DAAD",
+    "cricos": "CRICOS",
+    "parcoursup": "Parcoursup",
+    "studyinfo": "Studyinfo",
+    "discoveruni": "Discover Uni",
+    "scorecard": "College Scorecard"
+  },
+  "empty": {
+    "title": "Ningún programa coincidió con esta búsqueda",
+    "description": "Prueba otro campo de estudio o un lugar más amplio.",
+    "freeOnly": "Ningún programa de esta búsqueda es sin matrícula para ti. El filtro de matrícula gratuita está activo: desactívalo para ver las opciones más cercanas y cuánto cuestan.",
+    "showWithFees": "Ver programas con matrícula"
   },
   "errors": {
-    "onboardFirst": "Termina el perfil antes de buscar."
+    "sourcesFailed": "Ninguna fuente de programas respondió. Comprueba la conexión y vuelve a intentarlo."
   },
   "perf": {
     "message": "La animación va pesada en este dispositivo. Cambia a 2D para que todo vaya más fluido.",
     "switch": "Cambiar a 2D",
     "dismiss": "Descartar sugerencia"
+  },
+  "programme": {
+    "back": "Volver",
+    "missingRowTitle": "Abre un programa desde los resultados",
+    "missingRow": "Las páginas de programa se abren desde el buscador, para mostrar antes los datos del listado.",
+    "checked": "Comprobado",
+    "viewPortal": "Ver en Bachelorsportal",
+    "refresh": "Actualizar",
+    "usage": "{{pages}} páginas · {{searches}} búsquedas · {{calls}} llamadas de IA · {{ms}} ms",
+    "dataFrom": "Datos de {{source}}",
+    "months": "{{count}} meses",
+    "period": {
+      "year": "año",
+      "semester": "semestre",
+      "month": "mes",
+      "credit": "crédito",
+      "total": "total"
+    },
+    "stage": {
+      "label": "Progreso del detalle",
+      "finding_pages": "Buscando las páginas oficiales",
+      "reading": "Leyéndolas",
+      "extracting": "Extrayendo los datos",
+      "done": "Listo"
+    },
+    "sections": {
+      "apply": "¿Puedo entrar?",
+      "pay": "¿Cuánto pagaré?",
+      "when": "¿Cuándo y cómo?",
+      "visa": "Visa",
+      "programme": "El programa"
+    },
+    "recognition": "Reconocimiento",
+    "languageFloor": "Nivel de idioma exigido",
+    "notSet": "No publicado",
+    "noRules": "Todavía no hay reglas para este país.",
+    "notPublishedAny": "Las páginas encontradas no publican los requisitos oficiales.",
+    "feeStatusLabel": "Tu tipo de matrícula",
+    "defaultFee": "Precio nacional por defecto",
+    "feeStatus": {
+      "home": "Matrícula nacional",
+      "eu": "Matrícula UE",
+      "statutory": "Matrícula legal",
+      "international": "Matrícula internacional",
+      "exempt": "Sin matrícula",
+      "unknown": "Tipo de matrícula"
+    },
+    "scholarships": "Becas y exenciones",
+    "applyLink": "Enlace de solicitud",
+    "route": "Vía de solicitud",
+    "nationalRoute": "Vía nacional",
+    "visaLabel": "Visa",
+    "fundsProof": "Fondos a demostrar: {{money}}.",
+    "overview": "Descripción",
+    "duration": "Duración",
+    "languages": "Idioma",
+    "startDates": "Fechas de inicio",
+    "verdict": {
+      "meets": "Cumples esto",
+      "not_yet": "Aún no",
+      "needs_answer": "Una respuesta más",
+      "unknown": "Aún no se puede saber"
+    },
+    "status": {
+      "verified": "Verificado",
+      "not_published": "No publicado",
+      "conflicting": "En conflicto",
+      "notPublishedLink": "No publicado: consulta la página oficial",
+      "notPublished": "No publicado: aún no hay enlace oficial"
+    },
+    "conflict": {
+      "other": "También publicado"
+    },
+    "evidence": {
+      "open": "Ver la fuente {{index}}",
+      "marker": "fuente",
+      "checked": "Comprobado {{date}}"
+    },
+    "answer": {
+      "nationalities": "¿Qué nacionalidades tienes?",
+      "nationalitiesPlaceholder": "CO, US",
+      "residence": "¿Dónde vives?",
+      "residenceYears": "¿Cuántos años completos llevas viviendo ahí?",
+      "diploma": "¿Qué diploma vas a terminar?",
+      "subjects": "¿Qué asignaturas IB (HL/SL) y notas tienes?",
+      "subjectsPlaceholder": "Matemáticas HL 6, Física SL 5",
+      "grades": "Tu nota total prevista del IB (sobre 45)",
+      "languageTests": "Examen de inglés y nota",
+      "intakeYear": "¿En qué año quieres empezar?",
+      "priorDegree": "¿Ya tienes un título?",
+      "universityYearsCompleted": "¿Cuántos años de universidad has completado?",
+      "choose": "Elige",
+      "yes": "Sí",
+      "no": "No",
+      "diplomaKind": "Diploma",
+      "diplomaCountry": "País",
+      "testKind": "Examen",
+      "testScore": "Nota",
+      "save": "Guardar",
+      "saved": "Guardado"
+    },
+    "diploma": {
+      "IB": "Bachillerato Internacional",
+      "AP": "Advanced Placement",
+      "US_HSD": "Diploma de secundaria de EE. UU.",
+      "A_LEVELS": "A-Levels",
+      "EUROPEAN_BAC": "Bachillerato Europeo",
+      "NATIONAL": "Diploma nacional"
+    },
+    "verdictText": {
+      "info": "Información",
+      "recognition": {
+        "direct": "Tu título está reconocido para entrar directamente.",
+        "subjectRestricted": "El reconocimiento depende de las asignaturas que cursaste.",
+        "foundationYear": "Primero necesitarías un año preparatorio (Studienkolleg).",
+        "oneYear": "Primero necesitarías un año de estudios universitarios.",
+        "unknown": "Aún no se puede decidir el reconocimiento con las reglas publicadas."
+      },
+      "grades": {
+        "need": "El programa pide {{points}} puntos del IB.",
+        "meets": "Tus {{predicted}} puntos previstos cumplen los {{points}} publicados.",
+        "notYet": "Tus {{predicted}} puntos previstos están por debajo de los {{points}} publicados."
+      },
+      "subjects": {
+        "need": "Añade tus asignaturas y niveles del IB.",
+        "check": "Comprueba tus asignaturas con el requisito publicado."
+      },
+      "language": {
+        "sameMeets": "Tu {{kind}} {{score}} cumple el mínimo publicado de {{min}}.",
+        "sameNotYet": "Tu {{kind}} {{score}} está por debajo del mínimo publicado de {{min}}.",
+        "convertedMeets": "Tu {{kind}} {{score}} ({{cefr}}) cumple el mínimo de {{reqKind}} {{min}} ({{reqCefr}}).",
+        "convertedNotYet": "Tu {{kind}} {{score}} ({{cefr}}) está por debajo del mínimo de {{reqKind}} {{min}} ({{reqCefr}}).",
+        "needTest": "Añade tu examen de inglés y tu nota.",
+        "needLevel": "Añade tu nivel de inglés.",
+        "floorMeets": "Tu inglés {{level}} cumple el mínimo nacional {{floor}}.",
+        "floorNotYet": "Tu inglés {{level}} está por debajo del mínimo nacional {{floor}}."
+      },
+      "fees": {
+        "need": "Dinos tu nacionalidad y residencia para saber tu tipo de matrícula.",
+        "info": {
+          "home": "Pagas la matrícula nacional.",
+          "eu": "Pagas la matrícula de la UE.",
+          "statutory": "Pagas la matrícula legal.",
+          "international": "Pagas la matrícula internacional.",
+          "exempt": "No pagas matrícula.",
+          "unknown": "Tu tipo de matrícula aún no está publicado."
+        }
+      },
+      "visa": {
+        "required": "Necesitarás un visado de estudiante.",
+        "requiredFunds": "Necesitarás un visado de estudiante; fondos a demostrar: {{funds}}.",
+        "notRequired": "No necesitas visado de estudiante.",
+        "need": "Dinos tu nacionalidad para comprobar el requisito de visado."
+      },
+      "deadline": {
+        "upcoming": "Plazo de {{intake}}: {{date}}.",
+        "passed": "El plazo de {{intake}} ({{date}}) ya pasó."
+      }
+    }
   }
 }

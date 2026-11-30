@@ -15,6 +15,8 @@ const TABLES = [
   'counselor_session',
   'uni_search',
   'uni_detail_cache',
+  'source_cache',
+  'programme_detail_cache',
   'tracked_uni',
   'profile_language',
   'profile',
@@ -56,14 +58,27 @@ export async function exportAllData(): Promise<ExportFile> {
  * outside this map would otherwise smuggle arbitrary SQL through the webview bridge.
  */
 const ALLOWED_COLUMNS: Record<(typeof EXPORT_TABLES)[number], readonly string[]> = {
-  profile: ['id', 'name', 'primary_lang', 'ui_lang', 'citizenship_country', 'residence_country', 'program', 'grades_json', 'created_at', 'updated_at'],
+  profile: [
+    'id', 'name', 'primary_lang', 'ui_lang', 'citizenship_country', 'residence_country', 'program',
+    'grades_json', 'created_at', 'updated_at', 'counselor_facts_json', 'weights_json',
+    'nationalities_json', 'residence_years', 'diploma_json', 'language_tests_json', 'intake_year',
+    'prior_degree', 'university_years_completed', 'budget_json',
+  ],
   profile_language: ['lang_code', 'level'],
   counselor_session: ['id', 'started_at', 'provider', 'weights_json', 'status', 'notes_json'],
   counselor_message: ['id', 'session_id', 'role', 'content', 'created_at'],
-  career_path: ['id', 'session_id', 'title', 'summary', 'why_you', 'degree_keywords_json', 'fit_breakdown_json', 'saved'],
+  career_path: [
+    'id', 'session_id', 'title', 'summary', 'why_you', 'degree_keywords_json', 'fit_breakdown_json',
+    'saved', 'kind', 'next_steps_json', 'field_of_study', 'overall', 'facts_json', 'batch', 'reaction',
+    'reaction_why',
+  ],
   uni_search: ['id', 'careers_json', 'scope_json', 'filters_json', 'created_at', 'results_json', 'rejected_count'],
   uni_detail_cache: ['ror_id', 'program_key', 'detail_json', 'checked_at'],
-  tracked_uni: ['id', 'ror_id', 'name', 'city', 'program_name', 'detail_program', 'status', 'deadline', 'required_exams_json', 'language', 'country_code', 'notes', 'added_at', 'updated_at'],
+  tracked_uni: [
+    'id', 'ror_id', 'name', 'city', 'program_name', 'detail_program', 'status', 'deadline',
+    'required_exams_json', 'language', 'country_code', 'notes', 'added_at', 'updated_at',
+    'deadline_fact_json', 'checked_at', 'programme_row_json', 'programme_key',
+  ],
   settings: ['key', 'value'],
 };
 

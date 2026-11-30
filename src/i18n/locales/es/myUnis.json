@@ -21,7 +21,8 @@
     "checkedStale": "Verificado el {{date}} — hace más de un mes",
     "recheck": "Revisar",
     "recheckFor": "Revisar la fecha límite de {{name}}",
-    "rechecking": "Revisando…"
+    "rechecking": "Revisando…",
+    "legacyNoRow": "Guardada antes de que existieran las filas de programas: ábrela desde Atlas para actualizarla."
   },
   "page": {
     "recheckList": "Revisar la lista",
