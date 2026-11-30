@@ -178,7 +178,9 @@ export class OpenRouterClient implements AiClient {
       engine: 'exa',
       max_results: maxResults,
     };
-    if (options.allowedDomains?.length) plugin.allowed_domains = options.allowedDomains;
+    // The web plugin's schema key is `include_domains` (`allowed_domains` is the
+    // server tool's; an unknown key is ignored, so the filter never applied).
+    if (options.allowedDomains?.length) plugin.include_domains = options.allowedDomains;
 
     const base: Record<string, unknown> = {
       model: this.model,

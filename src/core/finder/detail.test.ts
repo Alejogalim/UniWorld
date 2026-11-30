@@ -142,6 +142,11 @@ describe('loadDetail cancellation', () => {
             ],
           });
         }
+        if (init?.method !== 'POST') {
+          // Page enrichment uses GET: fail it so the run keeps the search snippet
+          // and reaches the model chat, where the abort below happens.
+          return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+        }
         // The student leaves while the model is answering: the reply still lands,
         // but the run is cancelled and must not become the cached answer.
         chatCalls++;

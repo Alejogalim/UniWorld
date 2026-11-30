@@ -126,3 +126,38 @@ describe('OpenRouter search hits and self-grounding', () => {
     expect(fact.sourceKind).toBe('official');
   });
 });
+
+describe('OpenRouter search request (F9)', () => {
+  it('sends allowed domains as bare hostnames under the web plugin’s include_domains key', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const http: HttpClient = {
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(init?.body ?? '{}') as Record<string, unknown>);
+        return response({
+          choices: [
+            {
+              message: {
+                content: 'Search complete.',
+                annotations: [
+                  {
+                    type: 'url_citation',
+                    url_citation: { url: TUM, title: 'TUM tuition', content: 'No tuition fees.' },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      },
+    };
+
+    const hits = await client(http).search(['TUM tuition fees'], { allowedDomains: ['tum.de'] });
+    expect(hits).toHaveLength(1);
+    // One request: the plugin accepted the filter, so no server-tool fallback.
+    expect(bodies).toHaveLength(1);
+    const plugin = (bodies[0]!.plugins as Record<string, unknown>[])[0]!;
+    expect(plugin.include_domains).toEqual(['tum.de']);
+    // `allowed_domains` is the server tool's key: the plugin ignores it.
+    expect(plugin.allowed_domains).toBeUndefined();
+  });
+});
