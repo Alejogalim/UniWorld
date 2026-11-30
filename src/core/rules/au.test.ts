@@ -114,6 +114,8 @@ describe('Australian route, visa and language floor', () => {
     expect(result.visa.value.fundsProof).toEqual({ amount: 29710, currency: 'AUD', period: 'year' });
     expect(result.visa.reason).toContain('OSHC');
     expect(result.visa.reason).toContain('AUD 2,500');
+    expect(result.visa.reason).toContain('Onshore Application Charge');
+    expect(result.visa.reason).toContain('AUD 1,500');
   });
 
   it('exempts UK, US, Canadian, NZ and Irish passport holders from English evidence', () => {

@@ -323,7 +323,7 @@ function visaVerdict(profile: Profile): RuleVerdict<{ required: boolean | null; 
 
   return {
     value: { required: true, fundsProof: money(LIVING_COSTS, 'year') },
-    reason: `A subclass 500 Student visa needs a Confirmation of Enrolment, Overseas Student Health Cover (OSHC), and evidence of funds for 12 months of living costs (AUD ${LIVING_COSTS.toLocaleString('en-AU')} for a single student), tuition and travel. The visa application charge starts at AUD ${VISA_FEE.toLocaleString('en-AU')} for the main applicant.`,
+    reason: `A subclass 500 Student visa needs a Confirmation of Enrolment, Overseas Student Health Cover (OSHC), and evidence of funds for 12 months of living costs (AUD ${LIVING_COSTS.toLocaleString('en-AU')} for a single student), tuition and travel. The visa application charge starts at AUD ${VISA_FEE.toLocaleString('en-AU')} for the main applicant; from 28 November 2026 an extra Onshore Application Charge of AUD 1,500 per applicant applies when you lodge in Australia under an exemption to the offshore rule.`,
     citation: citation('visa'),
   };
 }
@@ -343,7 +343,7 @@ function languageFloorVerdict(profile: Profile): RuleVerdict<string | null> {
   return {
     value: 'IELTS Academic 6.0',
     reason:
-      'The subclass 500 standard stream requires IELTS Academic 6.0 overall (PTE Academic 47, TOEFL iBT 67) for tests taken on or after 7 August 2025; packaged ELICOS lowers the floor to 5.5 with 10 weeks and 5.0 with 20 weeks. Five years of study in English in Australia, the UK, USA, Canada, NZ, South Africa or Ireland also exempts you. The university’s admission requirement is often higher — check the course.',
+      'When the document checklist requires English evidence, the minimum for tests taken on or after 7 August 2025 is IELTS Academic 6.0 overall (PTE Academic 47, TOEFL iBT 67); packaged ELICOS lowers the floor to 5.5 with 10 weeks and 5.0 with 20 weeks. Five years of study in English in Australia, the UK, USA, Canada, NZ, South Africa or Ireland also exempts you. The university’s admission requirement is often higher — check the course.',
     citation: citation('english', 'English language evidence section, tests on or after 2025-08-07'),
     ...(nats.length ? {} : { needs: ['nationalities' as const] }),
   };

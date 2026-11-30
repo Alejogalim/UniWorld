@@ -25,7 +25,7 @@ describe('Canadian fee class', () => {
     const result = evaluateCanada(student({ nationalities: ['CA'] }));
     expect(result.feeStatus.value).toBe('home');
     expect(result.defaultFee.value).toBeNull();
-    expect(result.defaultFee.reason).toContain('3,118');
+    expect(result.defaultFee.reason).toContain('3,000');
     expect(result.feeStatus.citation?.url).toContain('univcan.ca');
   });
 

@@ -133,7 +133,7 @@ function feeVerdicts(profile: Profile): FeeAnswer {
       feeStatus: {
         value: 'unknown',
         reason:
-          'Nationality decides whether you are a domestic or an international applicant: US citizens and permanent residents are domestic, while non-US nationals studying on F-1 are international and cannot be charged in-state tuition.',
+          'Nationality decides whether you are a domestic or an international applicant: US citizens and permanent residents are domestic, while non-US nationals studying on F-1 are international and do not qualify for a state’s in-state rate.',
         citation: citation('fees'),
         needs: ['nationalities'],
       },
@@ -167,7 +167,7 @@ function feeVerdicts(profile: Profile): FeeAnswer {
     feeStatus: {
       value: 'international',
       reason:
-        'Non-US nationals are international applicants unless they hold US permanent resident status (a green card), which the profile does not record. An F-1 holder is not eligible for in-state tuition at a public university; public universities charge non-resident, out-of-state or separate international rates, and private universities charge a single rate. International students are also not eligible for US federal financial aid.',
+        'Non-US nationals are international applicants unless they hold US permanent resident status (a green card), which the profile does not record. F-1 status does not by itself give in-state residency: Illinois states plainly that an F-1 holder is not eligible for in-state tuition, and each state sets its own domicile rules, so public universities charge non-resident, out-of-state or separate international rates and private universities charge a single rate. International students are also not eligible for US federal financial aid.',
       citation: citation('fees', 'University of Illinois residency FAQ, question 29'),
     },
     defaultFee: {

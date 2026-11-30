@@ -200,7 +200,7 @@ function feeVerdicts(profile: Profile): FeeAnswer {
       defaultFee: {
         value: null,
         reason:
-          'There is no national domestic fee: Universities Canada’s 2026-27 table ranges from about CAD 3,118 to CAD 11,780 for an arts and humanities undergraduate year, by university and province. Check the university’s fee page.',
+          'There is no national domestic fee: Universities Canada’s 2026-27 table ranges from about CAD 3,000 to CAD 12,986 for an arts and humanities undergraduate year, by university and province. Check the university’s fee page.',
         citation: citation('domesticFees'),
       },
     };
@@ -210,7 +210,7 @@ function feeVerdicts(profile: Profile): FeeAnswer {
     feeStatus: {
       value: 'international',
       reason:
-        'Non-Canadians study on a study permit and pay the international rate, which each province and institution sets; there is no in-province domestic rate for permit holders. Canadian permanent residents are domestic even with another nationality, but the profile records nationality only. International undergraduate tuition averaged about CAD 41,746 in 2026.',
+        'Non-Canadians study on a study permit and pay the international rate, which each province and institution sets: a study permit does not make you a domestic student. Canadian permanent residents are domestic even with another nationality, but the profile records nationality only. International undergraduate tuition averaged about CAD 41,746 in 2026.',
       citation: citation('fees'),
     },
     defaultFee: {
@@ -332,7 +332,7 @@ function visaVerdict(profile: Profile, ctx: CanadaContext): RuleVerdict<{ requir
   const place = quebec ? 'Quebec (CAQ amount)' : 'outside Quebec';
   return {
     value: { required: true, fundsProof: money(living, 'year') },
-    reason: `A study permit needs a letter of acceptance from a designated learning institution, a provincial or territorial attestation letter (PAL/TAL) in most cases, and proof of funds for the first year: tuition, transport and CAD ${living.toLocaleString('en-CA')} for living costs ${place}. A master’s or doctoral programme at a public DLI is exempt from the PAL/TAL from 1 January 2026; Quebec issues a CAQ instead. The permit fee is CAD ${STUDY_PERMIT_FEE.toLocaleString('en-CA')} and biometrics cost CAD ${BIOMETRICS_FEE.toLocaleString('en-CA')} (US nationals are exempt from biometrics).`,
+    reason: `A study permit needs a letter of acceptance from a designated learning institution, a provincial or territorial attestation letter (PAL/TAL) in most cases, and proof of funds for the first year: tuition, transport and CAD ${living.toLocaleString('en-CA')} for living costs ${place}. A degree-granting master’s or doctoral programme at a public DLI is exempt from the PAL/TAL from 1 January 2026; Quebec issues a CAQ instead. The permit fee is CAD ${STUDY_PERMIT_FEE.toLocaleString('en-CA')} and biometrics cost CAD ${BIOMETRICS_FEE.toLocaleString('en-CA')} (US nationals are exempt from biometrics).`,
     citation: citation(quebec ? 'quebecCosts' : 'funds'),
   };
 }
