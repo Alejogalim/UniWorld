@@ -16,8 +16,11 @@
  * 1 agriculture/forestry/nutrition · 17 social sciences · 56 engineering · 146 art/music/design ·
  * 193 mathematics/natural sciences (ICT lives here too — DAAD has no separate ICT group) ·
  * 255 medicine/health · 273 language and cultural studies · 380 economics/law · 381 teaching degree.
- * `q` is a free-text search over names and subjects, so it is sent alongside the group to keep
- * recall ("computer science" returns 254 bachelor rows on its own; 41 inside group 193).
+ * `q` is a free-text search over names and subjects, ANDed with the group: it narrows the group to
+ * programmes whose text mentions the phrase ("computer science" alone = 254 bachelor rows, 81
+ * inside group 193). Because it can only narrow, a headline phrase whose English word never appears
+ * in a German programme's name or subject yields zero ("medicine" inside group 255 = 0, while group
+ * 255 alone = 6); Bachelorsportal is the second source for DE and covers that gap.
  *
  * Tuition: `tuitionFees` is a display string. "No tuition fees" → 0 EUR; a figure is only stored
  * when the string names a currency (EUR/USD/GBP); the many bare numbers ("19,125") have no
