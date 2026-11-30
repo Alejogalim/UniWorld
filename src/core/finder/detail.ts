@@ -1,4 +1,4 @@
-import type { Fact, UniDetail } from '../contracts';
+import type { Fact, Provider, UniDetail } from '../contracts';
 import { AiFormatError, callJson, nextTokenBudget } from '../ai/json';
 import { detailPrompt } from '../ai/prompts';
 import { createAiClient, pickFinderProvider } from '../ai/index';
@@ -191,7 +191,7 @@ export function officialDomains(record: {
  * OpenCode key is, detail still works by fetching the university's own pages
  * and extracting facts from that same text (the quote check never relaxes).
  */
-async function detailProvider(deps: CoreDeps): Promise<'openrouter' | 'opencode'> {
+async function detailProvider(deps: CoreDeps): Promise<Provider> {
   const provider = await pickFinderProvider(deps);
   if (provider) return provider;
   throw new Error(
@@ -215,11 +215,11 @@ export async function loadDetail(
   if (signal?.aborted) throw abortError(signal);
   const now = deps.now?.() ?? new Date();
   const checkedAt = now.toISOString();
-  const record = ror.byRorId(rorId);
+  const record = await ror.byRorId(rorId);
   if (!record) {
     throw new Error(
-      `Unknown ROR id: ${rorId}. Only active organizations with types: education are ` +
-        'bundled in data/universities.json; use an ID from Finder results.',
+      `Unknown ROR id: ${rorId}. Only active education organizations are ` +
+        'in the bundled registry (data/registry.sqlite); use an ID from Finder results.',
     );
   }
 

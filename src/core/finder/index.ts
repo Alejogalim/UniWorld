@@ -189,8 +189,8 @@ export async function finderSearch(
       }
     };
 
-    const verifyGroup = (group: CandidateGroup) => {
-      const { verified, removed, reasons: groupReasons } = verifyCandidates(group.candidates, {
+    const verifyGroup = async (group: CandidateGroup) => {
+      const { verified, removed, reasons: groupReasons } = await verifyCandidates(group.candidates, {
         ror,
         index: CitationIndex.fromHits(group.hits),
         profile,
@@ -213,7 +213,7 @@ export async function finderSearch(
           type: 'progress',
           message: `Checking ${found.candidates.length} candidates against the university registry…`,
         });
-        const { verified, removed, reasons: verifyReasons } = verifyCandidates(found.candidates, {
+        const { verified, removed, reasons: verifyReasons } = await verifyCandidates(found.candidates, {
           ror,
           index: found.index,
           profile,

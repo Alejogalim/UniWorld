@@ -8,11 +8,9 @@ import {
   normalizedName,
 } from '../normalize';
 import type { CandidateIdentity, RorMatch, UniversityRecord } from './types';
+import type { RegistryCandidate, RegistryNameEntry, RegistryPort } from '../ports';
 
-interface NameEntry {
-  record: UniversityRecord;
-  reason: 'name' | 'alias' | 'acronym';
-}
+type NameEntry = RegistryNameEntry;
 
 const MAIN_MARKERS = [
   'university',
@@ -47,12 +45,12 @@ const UNIT_MARKERS = [
   'observatory',
 ];
 
-function looksLikeUnit(record: UniversityRecord): boolean {
+function looksLikeUnit(record: Pick<UniversityRecord, 'name'>): boolean {
   const name = normalizeText(record.name);
   return UNIT_MARKERS.some((marker) => name.includes(marker));
 }
 
-function looksLikeMain(record: UniversityRecord): boolean {
+function looksLikeMain(record: Pick<UniversityRecord, 'name'>): boolean {
   const name = normalizeText(record.name);
   return MAIN_MARKERS.some((marker) => name.includes(marker)) || !looksLikeUnit(record);
 }
@@ -91,7 +89,10 @@ export function normalizeRorId(id: string): string {
   return trimmed.toLowerCase();
 }
 
-function countryMatches(record: UniversityRecord, identity: CandidateIdentity): boolean {
+function countryMatches(
+  record: Pick<UniversityRecord, 'country_code' | 'country_name'>,
+  identity: CandidateIdentity,
+): boolean {
   const code = identity.country?.trim().toUpperCase() ?? '';
   if (/^[A-Z]{2}$/.test(code)) return record.country_code.toUpperCase() === code;
   const name = identity.country?.trim();
@@ -105,140 +106,34 @@ function countryMatches(record: UniversityRecord, identity: CandidateIdentity): 
 }
 
 /**
- * In-memory index over data/universities.json. Pure data: the app and the CLI
- * both build it from the same JSON file.
+ * ROR matching over a `RegistryPort` (data/registry.sqlite through Rust in the
+ * app, bun:sqlite in tests and the CLI). The matching rules are unchanged: the
+ * port answers the same index questions the in-memory maps used to, with the
+ * keys this file computes.
  */
 export class RorStore {
-  private readonly records: UniversityRecord[];
-  private readonly byId = new Map<string, UniversityRecord>();
-  private readonly byDomain = new Map<string, UniversityRecord[]>();
-  private readonly byName = new Map<string, NameEntry[]>();
-  private readonly byFullName = new Map<string, NameEntry[]>();
-  private readonly byToken = new Map<string, Set<UniversityRecord>>();
-  private readonly byCountry = new Map<string, UniversityRecord[]>();
+  constructor(private readonly registry: RegistryPort) {}
 
-  constructor(records: UniversityRecord[]) {
-    this.records = records;
-    for (const record of records) {
-      const id = normalizeRorId(record.ror_id);
-      if (!this.byId.has(id)) this.byId.set(id, record);
-
-      for (const domain of record.domains ?? []) {
-        for (const candidate of domainCandidates(domain.toLowerCase())) {
-          const list = this.byDomain.get(candidate) ?? [];
-          if (!list.includes(record)) list.push(record);
-          this.byDomain.set(candidate, list);
-        }
-      }
-      const websiteHost = record.website ? hostOf(record.website) : null;
-      if (websiteHost) {
-        for (const candidate of domainCandidates(websiteHost)) {
-          const list = this.byDomain.get(candidate) ?? [];
-          if (!list.includes(record)) list.push(record);
-          this.byDomain.set(candidate, list);
-        }
-      }
-
-      const addName = (value: string, reason: NameEntry['reason']) => {
-        const key = reason === 'acronym' ? normalizeText(value) : normalizedName(value);
-        if (key) {
-          const list = this.byName.get(key) ?? [];
-          if (!list.some((entry) => entry.record === record)) list.push({ record, reason });
-          this.byName.set(key, list);
-        }
-        const fullKey = normalizeText(value);
-        if (fullKey) {
-          const fullList = this.byFullName.get(fullKey) ?? [];
-          if (!fullList.some((entry) => entry.record === record)) {
-            fullList.push({ record, reason });
-          }
-          this.byFullName.set(fullKey, fullList);
-        }
-      };
-      addName(record.name, 'name');
-      for (const alias of record.aliases ?? []) addName(alias, 'alias');
-      for (const acronym of record.acronyms ?? []) addName(acronym, 'acronym');
-
-      for (const token of new Set(nameTokens([record.name, ...(record.aliases ?? [])].join(' ')))) {
-        const set = this.byToken.get(token) ?? new Set<UniversityRecord>();
-        set.add(record);
-        this.byToken.set(token, set);
-      }
-      for (const acronym of record.acronyms ?? []) {
-        for (const token of nameTokens(acronym)) {
-          const set = this.byToken.get(token) ?? new Set<UniversityRecord>();
-          set.add(record);
-          this.byToken.set(token, set);
-        }
-      }
-
-      const countryKey = record.country_code.toUpperCase();
-      const list = this.byCountry.get(countryKey) ?? [];
-      list.push(record);
-      this.byCountry.set(countryKey, list);
-    }
+  async size(): Promise<number> {
+    return this.registry.size();
   }
 
-  static fromJson(value: unknown): RorStore {
-    if (!Array.isArray(value)) throw new Error('universities.json must be an array');
-    const records = value.filter(isUniversityRecord);
-    if (records.length === 0) throw new Error('universities.json contains no valid records');
-    return new RorStore(records);
-  }
-
-  /**
-   * Build the same indexes from multiple per-continent arrays (loaded by
-   * src/core/app.ts loadRor). Dedupes by ror_id, first part wins — identical to
-   * fromJson over the concatenation, so results never depend on split order
-   * beyond that.
-   */
-  static fromParts(parts: { continent: string; data: unknown }[]): RorStore {
-    const records: UniversityRecord[] = [];
-    const seen = new Set<string>();
-    for (const part of parts) {
-      if (!Array.isArray(part.data)) {
-        throw new Error(`universities-${part.continent}.json must be an array`);
-      }
-      for (const record of part.data.filter(isUniversityRecord)) {
-        const id = normalizeRorId(record.ror_id);
-        if (seen.has(id)) continue;
-        seen.add(id);
-        records.push(record);
-      }
-    }
-    if (records.length === 0) {
-      throw new Error('universities split files contain no valid records');
-    }
-    return new RorStore(records);
-  }
-
-  get size(): number {
-    return this.records.length;
-  }
-
-  byRorId(rorId: string): UniversityRecord | null {
-    return this.byId.get(normalizeRorId(rorId)) ?? null;
-  }
-
-  all(): readonly UniversityRecord[] {
-    return this.records;
+  async byRorId(rorId: string): Promise<UniversityRecord | null> {
+    return this.registry.byRorId(normalizeRorId(rorId));
   }
 
   /** Best ROR match for an extracted candidate, or null (then it is removed). */
-  match(identity: CandidateIdentity): RorMatch | null {
-    const domainMatch = this.matchByDomain(identity);
+  async match(identity: CandidateIdentity): Promise<RorMatch | null> {
+    const domainMatch = await this.matchByDomain(identity);
     if (domainMatch) return domainMatch;
-    const fullName = this.matchFullName(identity);
+    const fullName = await this.matchFullName(identity);
     if (fullName !== undefined) return fullName;
-    const exact = this.matchByName(identity);
+    const exact = await this.matchByName(identity);
     if (exact !== undefined) return exact;
     return this.matchFuzzy(identity);
   }
 
-  private chooseEntry(
-    entries: NameEntry[],
-    identity: CandidateIdentity,
-  ): RorMatch | null {
+  private chooseEntry(entries: NameEntry[], identity: CandidateIdentity): RorMatch | null {
     const countryFiltered = entries.filter((entry) => countryMatches(entry.record, identity));
     if (countryFiltered.length === 0) return null;
 
@@ -267,24 +162,24 @@ export class RorStore {
   }
 
   /** Exact match against the full name/alias/acronym, before stopword removal. */
-  private matchFullName(identity: CandidateIdentity): RorMatch | null | undefined {
+  private async matchFullName(identity: CandidateIdentity): Promise<RorMatch | null | undefined> {
     const key = normalizeText(identity.name);
     if (!key) return undefined;
-    const entries = this.byFullName.get(key);
-    if (!entries) return undefined;
+    const entries = await this.registry.fullNameEntries(key);
+    if (entries.length === 0) return undefined;
     return this.chooseEntry(entries, identity);
   }
 
-  private matchByName(identity: CandidateIdentity): RorMatch | null | undefined {
+  private async matchByName(identity: CandidateIdentity): Promise<RorMatch | null | undefined> {
     const key = normalizedName(identity.name);
     if (!key) return undefined;
-    const entries = this.byName.get(key);
-    if (!entries) return undefined;
+    const entries = await this.registry.nameEntries(key);
+    if (entries.length === 0) return undefined;
     return this.chooseEntry(entries, identity);
   }
 
   private domainScore(
-    record: UniversityRecord,
+    record: RegistryCandidate,
     label: string,
     domain: string,
     identity: CandidateIdentity,
@@ -321,10 +216,10 @@ export class RorStore {
   }
 
   private pickDomainRecord(
-    records: UniversityRecord[],
+    records: RegistryCandidate[],
     identity: CandidateIdentity,
     domain: string,
-  ): UniversityRecord | null {
+  ): RegistryCandidate | null {
     const countryFiltered = records.filter((record) => countryMatches(record, identity));
     const pool = countryFiltered.length > 0 ? countryFiltered : records;
     if (pool.length === 1) return pool[0] ?? null;
@@ -353,42 +248,33 @@ export class RorStore {
     return top.record;
   }
 
-  private matchByDomain(identity: CandidateIdentity): RorMatch | null {
+  private async matchByDomain(identity: CandidateIdentity): Promise<RorMatch | null> {
     for (const sourceUrl of identity.sourceUrls ?? []) {
       const host = hostOf(sourceUrl);
       if (!host) continue;
       const candidates = domainCandidates(host);
-      const pool = new Map<string, UniversityRecord>();
-      for (const candidate of candidates) {
-        for (const record of this.byDomain.get(candidate) ?? []) {
-          pool.set(record.ror_id, record);
-        }
-      }
-      if (pool.size === 0) continue;
+      const records = await this.registry.domainRecords(candidates);
+      if (records.length === 0) continue;
       const registrable = candidates[candidates.length - 1] ?? host;
-      const record = this.pickDomainRecord([...pool.values()], identity, registrable);
+      const picked = this.pickDomainRecord(records, identity, registrable);
+      if (!picked) continue;
+      const record = await this.registry.byRorId(picked.ror_id);
       if (record) return { record, score: 0.99, reason: 'domain' };
     }
     return null;
   }
 
-  private matchFuzzy(identity: CandidateIdentity): RorMatch | null {
+  private async matchFuzzy(identity: CandidateIdentity): Promise<RorMatch | null> {
     const candidateTokens = nameTokens(identity.name);
     if (candidateTokens.length === 0) return null;
 
-    const pool = new Set<UniversityRecord>();
-    for (const token of candidateTokens) {
-      const set = this.byToken.get(token);
-      if (set) for (const record of set) pool.add(record);
-    }
-    if (pool.size === 0) {
+    let pool = await this.registry.tokenRecords(candidateTokens);
+    if (pool.length === 0) {
       const code = identity.country?.trim().toUpperCase() ?? '';
-      if (/^[A-Z]{2}$/.test(code)) {
-        for (const record of this.byCountry.get(code) ?? []) pool.add(record);
-      }
+      if (/^[A-Z]{2}$/.test(code)) pool = await this.registry.countryRecords(code);
     }
 
-    const scored: { record: UniversityRecord; score: number; reason: RorMatch['reason'] }[] = [];
+    const scored: { record: RegistryCandidate; score: number; reason: RorMatch['reason'] }[] = [];
     for (const record of pool) {
       if (!countryMatches(record, identity)) continue;
       const names = [record.name, ...(record.aliases ?? [])];
@@ -414,11 +300,13 @@ export class RorStore {
     if (top.score < ROR_FUZZY_THRESHOLD) return null;
     const second = scored[1];
     if (second && top.score - second.score < ROR_FUZZY_MARGIN) return null;
-    return top;
+    const record = await this.registry.byRorId(top.record.ror_id);
+    if (!record) return null;
+    return { record, score: top.score, reason: top.reason };
   }
 
   /** Exposed for tests and debugging. */
-  findByName(name: string, country?: string): UniversityRecord | null {
-    return this.match({ name, country })?.record ?? null;
+  async findByName(name: string, country?: string): Promise<UniversityRecord | null> {
+    return (await this.match({ name, country }))?.record ?? null;
   }
 }

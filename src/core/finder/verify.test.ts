@@ -3,10 +3,11 @@ import type { Profile, SearchInput } from '../contracts';
 import { CitationIndex } from '../grounding/citationValidator';
 import { FIXTURE_RECORDS } from '../grounding/fixtures';
 import { RorStore } from '../grounding/rorStore';
+import { createRegistryFromRecords } from '../adapters/bunRegistry';
 import type { ExtractedCandidate } from '../schemas';
 import { verifyCandidates } from './verify';
 
-const ror = new RorStore(FIXTURE_RECORDS);
+const ror = new RorStore(createRegistryFromRecords(FIXTURE_RECORDS));
 
 const profile: Profile = {
   name: 'Ana',
@@ -83,8 +84,8 @@ function run(overrides: Partial<ExtractedCandidate> = {}, searchInput: SearchInp
 }
 
 describe('verifyCandidates', () => {
-  it('keeps a ROR-matched university with verified facts', () => {
-    const { verified, removed } = run();
+  it('keeps a ROR-matched university with verified facts', async () => {
+    const { verified, removed } = await run();
     expect(removed).toBe(0);
     expect(verified).toHaveLength(1);
     const uni = verified[0]!.result;
@@ -97,9 +98,9 @@ describe('verifyCandidates', () => {
     expect(uni.tuition.sourceKind).toBe('official');
   });
 
-  it('drops the candidate when ROR has no match', () => {
+  it('drops the candidate when ROR has no match', async () => {
     const empty = { value: null, sourceUrl: null, quote: null };
-    const { verified, removed } = verifyCandidates(
+    const { verified, removed } = await verifyCandidates(
       [
         candidate({
           name: 'Fake Online University',
@@ -115,14 +116,14 @@ describe('verifyCandidates', () => {
     expect(removed).toBe(1);
   });
 
-  it('drops a university outside the selected scope', () => {
-    const { verified, removed } = run({}, { ...input, scope: { kind: 'countries', codes: ['DE'] } });
+  it('drops a university outside the selected scope', async () => {
+    const { verified, removed } = await run({}, { ...input, scope: { kind: 'countries', codes: ['DE'] } });
     expect(verified).toHaveLength(0);
     expect(removed).toBe(1);
   });
 
-  it('keeps the university but nulls a fact with a bad quote', () => {
-    const { verified } = run({
+  it('keeps the university but nulls a fact with a bad quote', async () => {
+    const { verified } = await run({
       overview: {
         value: 'A public university in Barcelona',
         sourceUrl: OVERVIEW_URL,
@@ -134,8 +135,8 @@ describe('verifyCandidates', () => {
     expect(verified[0]!.result.tuition.value).toBe('Free');
   });
 
-  it('nulls a fact whose URL the search did not return', () => {
-    const { verified } = run({
+  it('nulls a fact whose URL the search did not return', async () => {
+    const { verified } = await run({
       tuition: {
         value: 'Free',
         sourceUrl: 'https://www.ub.edu/not-returned',
@@ -145,13 +146,13 @@ describe('verifyCandidates', () => {
     expect(verified[0]!.result.tuition.value).toBeNull();
   });
 
-  it('applies tuition-free only with a verified free fact', () => {
+  it('applies tuition-free only with a verified free fact', async () => {
     const paid = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
       { url: LANGUAGES_URL, text: 'The language of instruction is English.' },
       { url: TUITION_URL, text: 'International students pay tuition of €12,000 per year.' },
     ]);
-    const { verified, removed } = verifyCandidates(
+    const { verified, removed } = await verifyCandidates(
       [
         candidate({
           tuition: {
@@ -173,7 +174,7 @@ describe('verifyCandidates', () => {
     expect(removed).toBe(1);
   });
 
-  it('does not show EU-only free tuition to a non-EU student under the free filter', () => {
+  it('does not show EU-only free tuition to a non-EU student under the free filter', async () => {
     const euOnlyText = 'Tuition is free for EU and EEA students only.';
     const euOnly = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
@@ -189,7 +190,7 @@ describe('verifyCandidates', () => {
     });
     const filter = { ...input.filters, tuitionFreeOnly: true };
 
-    const eu = verifyCandidates([candidateEu], {
+    const eu = await verifyCandidates([candidateEu], {
       ror,
       index: euOnly,
       profile,
@@ -198,7 +199,7 @@ describe('verifyCandidates', () => {
     });
     expect(eu.verified).toHaveLength(1);
 
-    const nonEu = verifyCandidates([candidateEu], {
+    const nonEu = await verifyCandidates([candidateEu], {
       ror,
       index: euOnly,
       profile: { ...profile, citizenship: 'US' },
@@ -209,13 +210,13 @@ describe('verifyCandidates', () => {
     expect(nonEu.removed).toBe(1);
   });
 
-  it('excludes a language the student does not speak at B2', () => {
+  it('excludes a language the student does not speak at B2', async () => {
     const german = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
       { url: LANGUAGES_URL, text: 'The language of instruction is German.' },
       { url: TUITION_URL, text: 'There are no tuition fees for all students.' },
     ]);
-    const { verified, removed } = verifyCandidates(
+    const { verified, removed } = await verifyCandidates(
       [
         candidate({
           languages: {
@@ -231,9 +232,9 @@ describe('verifyCandidates', () => {
     expect(removed).toBe(1);
   });
 
-  it('keeps a university that does not state its language of instruction', () => {
+  it('keeps a university that does not state its language of instruction', async () => {
     const empty = { value: null, sourceUrl: null, quote: null };
-    const { verified, removed, reasons } = verifyCandidates(
+    const { verified, removed, reasons } = await verifyCandidates(
       [candidate({ languages: empty })],
       { ror, index, profile, input, checkedAt: '2026-11-21' },
     );
@@ -243,13 +244,13 @@ describe('verifyCandidates', () => {
     expect(verified[0]!.result.languages.value).toBeNull();
   });
 
-  it('counts a verified, unspeakable language as language_not_spoken', () => {
+  it('counts a verified, unspeakable language as language_not_spoken', async () => {
     const german = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
       { url: LANGUAGES_URL, text: 'The language of instruction is German.' },
       { url: TUITION_URL, text: 'There are no tuition fees for all students.' },
     ]);
-    const { verified, reasons } = verifyCandidates(
+    const { verified, reasons } = await verifyCandidates(
       [
         candidate({
           languages: {
@@ -265,7 +266,7 @@ describe('verifyCandidates', () => {
     expect(reasons.language_not_spoken).toBe(1);
   });
 
-  it('includes a need-to-learn language only when the filter is on', () => {
+  it('includes a need-to-learn language only when the filter is on', async () => {
     const french = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
       { url: LANGUAGES_URL, text: 'The language of instruction is French.' },
@@ -278,7 +279,7 @@ describe('verifyCandidates', () => {
         quote: 'The language of instruction is French',
       },
     });
-    const allowed = verifyCandidates([candidateFrench], {
+    const allowed = await verifyCandidates([candidateFrench], {
       ror,
       index: french,
       profile,
@@ -293,7 +294,7 @@ describe('verifyCandidates', () => {
     expect(allowed.verified[0]!.result.needToLearn?.usualLevel.value).toBeNull();
   });
 
-  it('populates requirements from a verified languageRequirement', () => {
+  it('populates requirements from a verified languageRequirement', async () => {
     const german = CitationIndex.fromHits([
       {
         url: LANGUAGES_URL,
@@ -301,7 +302,7 @@ describe('verifyCandidates', () => {
       },
       { url: TUITION_URL, text: 'There are no tuition fees for all students.' },
     ]);
-    const { verified } = verifyCandidates(
+    const { verified } = await verifyCandidates(
       [
         candidate({
           languageRequirement: {
@@ -318,8 +319,8 @@ describe('verifyCandidates', () => {
     expect(verified[0]!.requirements?.sourceKind).toBe('official');
   });
 
-  it('leaves requirements null when the languageRequirement quote does not verify', () => {
-    const { verified } = verifyCandidates(
+  it('leaves requirements null when the languageRequirement quote does not verify', async () => {
+    const { verified } = await verifyCandidates(
       [
         candidate({
           languageRequirement: {
@@ -335,7 +336,7 @@ describe('verifyCandidates', () => {
     expect(verified[0]!.requirements).toBeNull();
   });
 
-  it('fills the usual level when the page states it', () => {
+  it('fills the usual level when the page states it', async () => {
     const german = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
       {
@@ -344,7 +345,7 @@ describe('verifyCandidates', () => {
       },
       { url: TUITION_URL, text: 'There are no tuition fees for all students.' },
     ]);
-    const { verified } = verifyCandidates(
+    const { verified } = await verifyCandidates(
       [
         candidate({
           languages: {
@@ -373,7 +374,7 @@ describe('verifyCandidates', () => {
     expect(verified[0]!.result.needToLearn?.usualLevel.sourceKind).toBe('official');
   });
 
-  it('merges two candidates matched to the same ROR record', () => {
+  it('merges two candidates matched to the same ROR record', async () => {
     const second = candidate({
       tuition: { value: null, sourceUrl: null, quote: null },
       languages: {
@@ -387,7 +388,7 @@ describe('verifyCandidates', () => {
       { url: LANGUAGES_URL, text: 'The language of instruction is English and Spanish.' },
       { url: TUITION_URL, text: 'There are no tuition fees for all students.' },
     ]);
-    const { verified } = verifyCandidates([candidate(), second], {
+    const { verified } = await verifyCandidates([candidate(), second], {
       ror,
       index: spanishIndex,
       profile,
@@ -399,7 +400,7 @@ describe('verifyCandidates', () => {
     expect(verified[0]!.result.tuition.value).toBe('Free');
   });
 
-  it('prefers free tuition regardless of candidate order when merging', () => {
+  it('prefers free tuition regardless of candidate order when merging', async () => {
     const both = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
       { url: LANGUAGES_URL, text: 'The language of instruction is English.' },
@@ -423,14 +424,14 @@ describe('verifyCandidates', () => {
       },
     });
     const ctx = { ror, index: both, profile, input, checkedAt: '2026-11-21' };
-    const forward = verifyCandidates([paid, free], ctx);
-    const reverse = verifyCandidates([free, paid], ctx);
+    const forward = await verifyCandidates([paid, free], ctx);
+    const reverse = await verifyCandidates([free, paid], ctx);
     expect(forward.verified[0]!.result.tuition.value).toBe('Free');
     expect(reverse.verified[0]!.result.tuition.value).toBe('Free');
   });
 
-  it('filters by continent using the ROR record', () => {
-    const europe = verifyCandidates([candidate()], {
+  it('filters by continent using the ROR record', async () => {
+    const europe = await verifyCandidates([candidate()], {
       ror,
       index,
       profile,
@@ -438,7 +439,7 @@ describe('verifyCandidates', () => {
       checkedAt: '2026-11-21',
     });
     expect(europe.verified).toHaveLength(1);
-    const asia = verifyCandidates([candidate()], {
+    const asia = await verifyCandidates([candidate()], {
       ror,
       index,
       profile,
@@ -450,7 +451,7 @@ describe('verifyCandidates', () => {
 });
 
 describe('verifyCandidates round-2 strictness', () => {
-  it('nulls "Free" tuition claimed from a scholarship-only quote', () => {
+  it('nulls "Free" tuition claimed from a scholarship-only quote', async () => {
     const tuitionUrl = 'https://www.ub.edu/scholarships';
     const scholarshipIndex = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
@@ -460,7 +461,7 @@ describe('verifyCandidates round-2 strictness', () => {
         text: 'Merit scholarships cover part of the tuition for some international students each year.',
       },
     ]);
-    const { verified } = verifyCandidates(
+    const { verified } = await verifyCandidates(
       [
         candidate({
           tuition: {
@@ -482,7 +483,7 @@ describe('verifyCandidates round-2 strictness', () => {
     expect(verified[0]!.result.tuition.value).toBeNull();
   });
 
-  it('nulls an exam list with a number-bearing item missing from the quote', () => {
+  it('nulls an exam list with a number-bearing item missing from the quote', async () => {
     const examsUrl = 'https://www.ub.edu/requirements';
     const examsIndex = CitationIndex.fromHits([
       { url: OVERVIEW_URL, text: 'The University of Barcelona is a public university located in Barcelona.' },
@@ -492,7 +493,7 @@ describe('verifyCandidates round-2 strictness', () => {
       },
       { url: TUITION_URL, text: 'There are no tuition fees for all students.' },
     ]);
-    const { verified } = verifyCandidates(
+    const { verified } = await verifyCandidates(
       [
         candidate({
           languages: { value: null, sourceUrl: null, quote: null },

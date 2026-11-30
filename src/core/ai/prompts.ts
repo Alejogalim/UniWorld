@@ -72,10 +72,33 @@ export function notesToText(notes: CounselorNotes): string {
 }
 
 export interface CounselorPromptContext {
-  /** Student messages in the session so far, including the one being answered now. */
-  studentAnswers: number;
-  /** Running notes (plan 30), or null/absent before the first update. */
+  /** Kept for callers; the value lives in `counselorContextMessage` so this prefix stays cacheable. */
+  studentAnswers?: number;
+  /** Kept for callers; notes go into the trailing context message, never into the prefix. */
   notes?: CounselorNotes | null;
+}
+
+/**
+ * The one trailing message with what the model needs per turn: the running
+ * notes and how many answers the student has given. Keeping it out of the
+ * system prompt makes the system prefix identical every turn, so the provider
+ * can cache it (Anthropic `cache_control`, DeepSeek prefix caching).
+ */
+export function counselorContextMessage(
+  notes: CounselorNotes | null,
+  studentAnswers: number,
+): ChatMessage {
+  return {
+    role: 'user',
+    content: [
+      'Session context for you only (the student never sees this). Do not reply to this message and never mention the notes or the count.',
+      `Student answers so far: ${studentAnswers}.`,
+      notes
+        ? `Your private notes from this conversation (they can lag one answer behind; the messages are the source of truth):\n${notesToText(notes)}`
+        : 'No notes yet: rely on the messages.',
+      'Use this only to find the biggest gap for your next question.',
+    ].join('\n'),
+  };
 }
 
 /** How the counselor runs the six intake topics (plan 29): its own questions, one follow-up, a control tag. */
@@ -103,7 +126,7 @@ export function counselorIntakeSection(): string {
 
 export function counselorSystemPrompt(
   profile: Profile,
-  context: CounselorPromptContext = { studentAnswers: 0 },
+  _context?: CounselorPromptContext,
 ): string {
   const lang = respondIn(profile);
   const code = primaryLanguage(profile);
@@ -147,9 +170,7 @@ export function counselorSystemPrompt(
 
     [
       'WHAT YOU KNOW SO FAR',
-      context.notes
-        ? `Your private notes from this conversation (they can lag one answer behind; the messages are the source of truth). Use them to find the biggest gap. Never read them out or mention them.\n${notesToText(context.notes)}`
-        : 'No notes yet: rely on the messages.',
+      'A short context note after the conversation lists your private notes and how many answers the student has given. Use it to find the biggest gap. Never read it out or mention it, and never mention the count.',
     ].join('\n'),
 
     [
@@ -191,8 +212,7 @@ export function counselorSystemPrompt(
 
     [
       'WRAPPING UP',
-      `Student answers so far: ${context.studentAnswers}.`,
-      `When the student has given about 8 to 10 answers, or earlier if every checklist area is covered, wrap up once. In two or three sentences, open with "Here is what I've heard" (said naturally in ${lang}) and name the main things you learned, using their own details, including one tension worth thinking about if there is one. Then say they can press "${button}" whenever they are ready, and end with one light question, such as whether you missed anything important.`,
+      `The context note says how many answers the student has given. When they have given about 8 to 10 answers, or earlier if every checklist area is covered, wrap up once. In two or three sentences, open with "Here is what I've heard" (said naturally in ${lang}) and name the main things you learned, using their own details, including one tension worth thinking about if there is one. Then say they can press "${button}" whenever they are ready, and end with one light question, such as whether you missed anything important.`,
       'If you have already wrapped up and they keep chatting, carry on with the same rules: follow what they bring up or explore the biggest remaining gap. Do not repeat the summary.',
     ].join('\n'),
 

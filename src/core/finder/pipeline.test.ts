@@ -6,6 +6,7 @@ import { InMemoryCounselorStore } from '../adapters/memory';
 import type { HttpClient, HttpRequestInit, HttpResponseLike } from '../ports';
 import { FIXTURE_RECORDS } from '../grounding/fixtures';
 import { RorStore } from '../grounding/rorStore';
+import { createRegistryFromRecords } from '../adapters/bunRegistry';
 import { finderSearch } from './index';
 import { loadDetail } from './detail';
 
@@ -22,7 +23,7 @@ const profile: Profile = {
   citizenship: 'ES',
 };
 
-const ror = new RorStore(FIXTURE_RECORDS);
+const ror = new RorStore(createRegistryFromRecords(FIXTURE_RECORDS));
 
 const ABOUT = 'https://www.ub.edu/about';
 const PROGRAMS = 'https://www.ub.edu/programs';

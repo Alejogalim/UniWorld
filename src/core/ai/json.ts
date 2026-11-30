@@ -1,7 +1,69 @@
-import type { z } from 'zod';
-import type { ChatMessage } from './types';
+import { z } from 'zod';
+import type { ChatMessage, JsonSchemaSpec } from './types';
 import type { Logger } from '../ports';
 import { looksTruncated } from './transport';
+
+/**
+ * Keywords strict structured output does not accept at most providers
+ * (Anthropic/OpenAI keep to type/properties/required/items/enum). The Zod
+ * schema still enforces them when the reply is parsed, so dropping them is safe.
+ */
+const STRICT_UNSUPPORTED = new Set([
+  '$schema',
+  '$id',
+  'title',
+  'description',
+  'default',
+  'examples',
+  'minLength',
+  'maxLength',
+  'minItems',
+  'maxItems',
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'multipleOf',
+  'pattern',
+  'format',
+]);
+
+/** Removes keywords providers reject and marks every object closed. */
+function strictify(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(strictify);
+  if (!node || typeof node !== 'object') return node;
+  const source = node as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (STRICT_UNSUPPORTED.has(key)) continue;
+    if (key === 'properties' && value && typeof value === 'object') {
+      out.properties = Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([name, child]) => [
+          name,
+          strictify(child),
+        ]),
+      );
+      continue;
+    }
+    out[key] = strictify(value);
+  }
+  if (out.type === 'object') out.additionalProperties = false;
+  return out;
+}
+
+/**
+ * The JSON Schema for a Zod schema, for providers that support structured
+ * output. Returns null when the schema uses something JSON Schema cannot
+ * express (a transform): the caller then falls back to `json_object`.
+ */
+export function jsonSchemaFor(schema: z.ZodTypeAny, name: string): JsonSchemaSpec | null {
+  try {
+    const json = z.toJSONSchema(schema, { io: 'output' });
+    return { name, schema: strictify(json) as Record<string, unknown> };
+  } catch {
+    return null;
+  }
+}
 
 export class AiFormatError extends Error {
   constructor(

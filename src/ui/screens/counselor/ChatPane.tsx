@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/ui/components/Input";
@@ -23,6 +23,7 @@ export function ChatPane() {
   const error = useCounselor((s) => s.error);
   const pending = useCounselor((s) => s.pending);
   const sendAnswer = useCounselor((s) => s.sendAnswer);
+  const stop = useCounselor((s) => s.stop);
 
   // Messages present at mount are not animated; only ones that arrive afterwards fade in.
   const [initialIds] = useState(() => new Set(messages.map((m) => m.id)));
@@ -145,9 +146,15 @@ export function ChatPane() {
             onKeyDown={onKeyDown}
             className="min-h-10 flex-1 resize-none rounded-none border-0 bg-transparent px-3 py-2 shadow-none focus-visible:outline-0 focus-visible:shadow-none"
           />
-          <Button onClick={submit} disabled={!canSend} className="min-w-24">
-            {busy ? t("chat.sending") : t("chat.send")}
-          </Button>
+          {status === "sending" ? (
+            <Button variant="secondary" onClick={stop} className="min-w-24">
+              {t("chat.stop")}
+            </Button>
+          ) : (
+            <Button onClick={submit} disabled={!canSend} className="min-w-24">
+              {busy ? t("chat.sending") : t("chat.send")}
+            </Button>
+          )}
         </div>
         {!touch && <p className="text-center text-xs text-chart-grey">{t("chat.enterHint")}</p>}
         {intake && fresh && (
@@ -189,7 +196,11 @@ function IntakeProgress({ step }: { step: number }) {
   );
 }
 
-function MessageView({
+/**
+ * Memoized on its own props: the streaming bubble is the only message whose
+ * object changes per frame, so the rest of the log never re-renders (plan 43).
+ */
+const MessageView = memo(function MessageView({
   message,
   showLabel,
   animate,
@@ -223,4 +234,4 @@ function MessageView({
       </p>
     </div>
   );
-}
+});

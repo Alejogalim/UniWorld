@@ -1,5 +1,7 @@
 import type { AiModel, Provider } from '../contracts';
 import {
+  COMMANDCODE_MODELS_URL,
+  COMMANDCODE_USER_AGENT,
   OPENCODE_MODEL,
   OPENCODE_MODELS_URL,
   OPENCODE_USER_AGENT,
@@ -62,12 +64,21 @@ export async function fetchProviderModels(
   provider: Provider,
   options: ModelListOptions,
 ): Promise<AiModel[]> {
-  const url = provider === 'openrouter' ? `${OPENROUTER_BASE_URL}/models` : OPENCODE_MODELS_URL;
+  const url =
+    provider === 'openrouter'
+      ? `${OPENROUTER_BASE_URL}/models`
+      : provider === 'commandcode'
+        ? COMMANDCODE_MODELS_URL
+        : OPENCODE_MODELS_URL;
   const headers: Record<string, string> = {};
+  const key = options.apiKey?.trim();
   if (provider === 'opencode') {
-    const key = options.apiKey?.trim();
     if (key) headers.Authorization = `Bearer ${key}`;
     headers['User-Agent'] = OPENCODE_USER_AGENT;
+  } else if (provider === 'commandcode') {
+    if (key) headers.Authorization = `Bearer ${key}`;
+    headers['x-cmd-zdr'] = '1';
+    headers['User-Agent'] = COMMANDCODE_USER_AGENT;
   }
 
   const response = await options.http.fetch(url, {
@@ -81,6 +92,8 @@ export async function fetchProviderModels(
     if (provider === 'opencode' && response.status === 404) {
       return [{ id: OPENCODE_MODEL, name: OPENCODE_MODEL }];
     }
+    // A CommandCode key that cannot list models still has the default model.
+    if (provider === 'commandcode') return [];
     throw new ProviderError(await readError(response), response.status);
   }
   const payload: unknown = await response.json();

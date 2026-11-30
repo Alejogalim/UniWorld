@@ -158,10 +158,10 @@ function applyFilters(
  * Design §7.3 step 4: match ROR, validate every fact, then enforce scope and
  * filters. Anything unverified is dropped and counted as removed.
  */
-export function verifyCandidates(
+export async function verifyCandidates(
   candidates: ExtractedCandidate[],
   ctx: VerifyContext,
-): { verified: VerifiedUniversity[]; removed: number; reasons: RemovalReasons } {
+): Promise<{ verified: VerifiedUniversity[]; removed: number; reasons: RemovalReasons }> {
   const byRorId = new Map<string, VerifiedUniversity>();
   let removed = 0;
   const reasons: RemovalReasons = {};
@@ -178,7 +178,7 @@ export function verifyCandidates(
       candidate.tuition.sourceUrl,
     ].filter((url): url is string => Boolean(url));
 
-    const match = ctx.ror.match({
+    const match = await ctx.ror.match({
       name: candidate.name,
       country: candidate.countryCode ?? candidate.country ?? null,
       sourceUrls,

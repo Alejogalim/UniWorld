@@ -111,7 +111,11 @@
     "connected": "Connection works",
     "failedTitle": "Connection failed",
     "noDetail": "The provider did not say why. Check the key and try again.",
-    "savedInKeychain": "Saved in your keychain. Type a new key to replace it."
+    "savedInKeychain": "Saved in your keychain. Type a new key to replace it.",
+    "commandcode": {
+      "label": "CommandCode key",
+      "optional": "Optional. Powers career ideas and notes."
+    }
   },
   "actions": {
     "next": "Next",

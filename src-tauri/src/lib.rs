@@ -1,6 +1,8 @@
 use keyring::Entry;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
+mod net;
+mod registry;
 mod webview_fetch;
 
 const KEYCHAIN_SERVICE: &str = "com.uniworld.app";
@@ -8,7 +10,7 @@ const KEYCHAIN_SERVICE: &str = "com.uniworld.app";
 /// The only keychain entries the app may touch. Anything else is refused, so a script in the
 /// webview cannot read other entries under the same service.
 fn is_allowed_account(account: &str) -> bool {
-    matches!(account, "openrouter" | "opencode") || (cfg!(test) && account == "__uniworld_selftest__")
+    matches!(account, "openrouter" | "opencode" | "commandcode") || (cfg!(test) && account == "__uniworld_selftest__")
 }
 
 fn entry(account: &str) -> Result<Entry, String> {
@@ -84,6 +86,11 @@ pub fn run() {
         description: "db_tuning",
         sql: include_str!("../../src/db/migrations/008_db_tuning.sql"),
         kind: MigrationKind::Up,
+    }, Migration {
+        version: 9,
+        description: "source_cache",
+        sql: include_str!("../../src/db/migrations/009_source_cache.sql"),
+        kind: MigrationKind::Up,
     }];
 
     // The context is mutable so the dev-only W0.2 spike can run without the config windows
@@ -99,6 +106,8 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(webview_fetch::HiddenBrowser::default())
+        .manage(net::NetState::default())
+        .manage(registry::RegistryState::default())
         .setup(move |app| {
             if spike {
                 webview_fetch::maybe_spawn_spike(app.handle());
@@ -117,7 +126,22 @@ pub fn run() {
         // NOTE: `sql:allow-execute`/`sql:allow-select` are still granted to the webview in
         // capabilities/default.json because every store calls the plugin directly. Trimming
         // them requires migrating those calls into Rust commands (like the secret_ ones) first.
-        .invoke_handler(tauri::generate_handler![secret_get, secret_set, secret_delete])
+        .invoke_handler(tauri::generate_handler![
+            secret_get,
+            secret_set,
+            secret_delete,
+            net::net_fetch,
+            net::net_stream,
+            net::net_cancel,
+            webview_fetch::webview_fetch,
+            webview_fetch::webview_cancel,
+            registry::registry_size,
+            registry::registry_by_ror_id,
+            registry::registry_name_entries,
+            registry::registry_domain_records,
+            registry::registry_token_records,
+            registry::registry_country_records,
+        ])
         .run(context)
         .expect("error while running tauri application");
 }

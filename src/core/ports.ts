@@ -13,6 +13,7 @@ import type {
   UniDetail,
   UniResult,
 } from './contracts';
+import type { UniversityRecord } from './grounding/types';
 
 export interface HttpRequestInit {
   method?: string;
@@ -65,6 +66,46 @@ export interface Logger {
   info?(message: string): void;
   warn?(message: string): void;
   error?(message: string): void;
+}
+
+// ---------- University registry (read-only ROR index) ----------
+
+/**
+ * A pool row: what the matcher scores a candidate on. The full record (city,
+ * lat/lng, continent) is fetched once, only for the winner.
+ */
+export type RegistryCandidate = Omit<UniversityRecord, 'continent' | 'city' | 'lat' | 'lng'>;
+
+/** One name hit, mirroring the matcher's `NameEntry`. */
+export interface RegistryNameEntry {
+  record: UniversityRecord;
+  reason: 'name' | 'alias' | 'acronym';
+}
+
+/**
+ * The index lookups `RorStore` needs. Matching stays in the core (it is the
+ * spec the tests pin down); the port only answers exact key questions so the
+ * 31k-record registry never has to be loaded or parsed on the UI thread.
+ *
+ * Keys are already normalized by the caller (`normalizeText`, `normalizedName`,
+ * `domainCandidates`, `nameTokens`, `normalizeRorId`): the store keeps the
+ * semantics, the port keeps them cheap.
+ */
+export interface RegistryPort {
+  /** Records in the registry (deduped by ROR id). */
+  size(): Promise<number>;
+  /** `rorId` is already normalized with `normalizeRorId`. */
+  byRorId(rorId: string): Promise<UniversityRecord | null>;
+  /** Exact stopword-stripped name key → name/alias/acronym entries. */
+  nameEntries(key: string): Promise<RegistryNameEntry[]>;
+  /** Exact full name key (`normalizeText`, before stopword removal). */
+  fullNameEntries(key: string): Promise<RegistryNameEntry[]>;
+  /** Records reachable from any of the host / registrable-domain candidates. */
+  domainRecords(candidates: string[]): Promise<RegistryCandidate[]>;
+  /** Records whose name, aliases or acronyms contain any of the tokens. */
+  tokenRecords(tokens: string[]): Promise<RegistryCandidate[]>;
+  /** Every record of one country, in registry order. */
+  countryRecords(countryCode: string): Promise<RegistryCandidate[]>;
 }
 
 // ---------- Persistence ports (SQL in the app, JSON in the CLI) ----------
