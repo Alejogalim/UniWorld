@@ -130,7 +130,7 @@ function unknownRecognition(
 
 // ---------- fees ----------
 
-function isQuebecResident(profile: Profile, ctx: FranceContext): boolean {
+function isQuebecResident(ctx: FranceContext): boolean {
   if (ctx.quebecResident === true) return true;
   if (ctx.region && /qu[eé]bec/i.test(ctx.region)) return true;
   return false;
@@ -218,8 +218,8 @@ function feeVerdicts(
     };
   }
 
-  if (isQuebecResident(profile, ctx) || isFrenchTaxHousehold(profile)) {
-    const basis = isQuebecResident(profile, ctx)
+  if (isQuebecResident(ctx) || isFrenchTaxHousehold(profile)) {
+    const basis = isQuebecResident(ctx)
       ? 'Quebec residents are exempt from the differentiated rate by right'
       : `a student attached to a French tax household for more than ${taxHouseholdYears} years is exempt from the differentiated rate by right`;
     return {

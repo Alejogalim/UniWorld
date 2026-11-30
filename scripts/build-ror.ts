@@ -351,7 +351,9 @@ async function main(): Promise<void> {
   log(`Wrote ${path.relative(process.cwd(), META_PATH)}`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (import.meta.main) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
