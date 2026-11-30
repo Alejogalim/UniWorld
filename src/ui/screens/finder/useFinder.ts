@@ -10,7 +10,7 @@ import type {
   SourceId,
 } from '@/core/contracts';
 import { factsFromProfile } from '@/core/counselor/facts';
-import { countriesInLimits } from './careerLimits';
+import { scopeFromLimits } from './careerLimits';
 import { useProfile } from '@/store/profile';
 
 export interface FinderFilters {
@@ -113,14 +113,13 @@ export const useFinder = create<FinderState>((set, get) => ({
     const fields = [
       ...new Set([career.fieldOfStudy ?? '', ...(career.degreeKeywords ?? [])].map((value) => value.trim())),
     ].filter(Boolean);
-    const countries = countriesInLimits(facts.limits, profile?.uiLang ?? 'en');
-    const scope = get().scope;
     set({
       careers: [career.title],
       fieldOfStudy: career.fieldOfStudy ? [career.fieldOfStudy] : [],
       degreeKeywords: fields,
-      // A limit the student stated wins over a global scope; an explicit choice stays.
-      scope: scope.kind === 'global' && countries.length > 0 ? { kind: 'countries', codes: countries } : scope,
+      // A limit the student stated (countries, then continent) wins over a global
+      // scope; an explicit choice stays.
+      scope: scopeFromLimits(facts.limits, profile?.uiLang ?? 'en', get().scope),
       filters:
         profile?.budget && 'freeOnly' in profile.budget
           ? { ...get().filters, tuitionFreeOnly: true }

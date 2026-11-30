@@ -78,7 +78,8 @@
     "openSettings": "Mở cài đặt",
     "noReply": "La Bàn chưa trả lời. Thử lại để tiếp tục.",
     "tryAgain": "Thử lại",
-    "switchAndRetry": "Chuyển sang {{provider}} và thử lại"
+    "switchAndRetry": "Chuyển sang {{provider}} và thử lại",
+    "gateClosed": "Ý tưởng nghề nghiệp cần La Bàn nghe về: {{areas}}."
   },
   "noProfile": {
     "title": "Hoàn tất hồ sơ trước",

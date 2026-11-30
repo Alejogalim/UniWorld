@@ -145,5 +145,114 @@
     "message": "La animación va pesada en este dispositivo. Cambia a 2D para que todo vaya más fluido.",
     "switch": "Cambiar a 2D",
     "dismiss": "Descartar sugerencia"
+  },
+  "programme": {
+    "back": "Volver",
+    "missingRowTitle": "Abre un programa desde los resultados",
+    "missingRow": "Las páginas de programa se abren desde el buscador, para mostrar antes los datos del listado.",
+    "checked": "Comprobado",
+    "viewPortal": "Ver en Bachelorsportal",
+    "refresh": "Actualizar",
+    "usage": "{{pages}} páginas · {{searches}} búsquedas · {{calls}} llamadas de IA · {{ms}} ms",
+    "dataFrom": "Datos de {{source}}",
+    "months": "{{count}} meses",
+    "period": {
+      "year": "año",
+      "semester": "semestre",
+      "month": "mes",
+      "credit": "crédito",
+      "total": "total"
+    },
+    "stage": {
+      "label": "Progreso del detalle",
+      "finding_pages": "Buscando las páginas oficiales",
+      "reading": "Leyéndolas",
+      "extracting": "Extrayendo los datos",
+      "done": "Listo"
+    },
+    "sections": {
+      "apply": "¿Puedo entrar?",
+      "pay": "¿Cuánto pagaré?",
+      "when": "¿Cuándo y cómo?",
+      "visa": "Visa",
+      "programme": "El programa"
+    },
+    "recognition": "Reconocimiento",
+    "languageFloor": "Nivel de idioma exigido",
+    "notSet": "No publicado",
+    "noRules": "Todavía no hay reglas para este país.",
+    "notPublishedAny": "Las páginas encontradas no publican los requisitos oficiales.",
+    "feeStatusLabel": "Tu tipo de matrícula",
+    "defaultFee": "Precio nacional por defecto",
+    "feeStatus": {
+      "home": "Matrícula nacional",
+      "eu": "Matrícula UE",
+      "statutory": "Matrícula legal",
+      "international": "Matrícula internacional",
+      "exempt": "Sin matrícula",
+      "unknown": "Tipo de matrícula"
+    },
+    "scholarships": "Becas y exenciones",
+    "applyLink": "Enlace de solicitud",
+    "route": "Vía de solicitud",
+    "nationalRoute": "Vía nacional",
+    "visaLabel": "Visa",
+    "fundsProof": "Fondos a demostrar: {{money}}.",
+    "overview": "Descripción",
+    "duration": "Duración",
+    "languages": "Idioma",
+    "startDates": "Fechas de inicio",
+    "verdict": {
+      "meets": "Cumples esto",
+      "not_yet": "Aún no",
+      "needs_answer": "Una respuesta más",
+      "unknown": "Aún no se puede saber"
+    },
+    "status": {
+      "verified": "Verificado",
+      "not_published": "No publicado",
+      "conflicting": "En conflicto",
+      "notPublishedLink": "No publicado: consulta la página oficial",
+      "notPublished": "No publicado: aún no hay enlace oficial"
+    },
+    "conflict": {
+      "other": "También publicado"
+    },
+    "evidence": {
+      "open": "Ver la prueba",
+      "marker": "fuente",
+      "checked": "Comprobado {{date}}"
+    },
+    "answer": {
+      "nationalities": "¿Qué nacionalidades tienes?",
+      "nationalitiesPlaceholder": "CO, US",
+      "residence": "¿Dónde vives?",
+      "residenceYears": "¿Cuántos años completos llevas viviendo ahí?",
+      "diploma": "¿Qué diploma vas a terminar?",
+      "subjects": "¿Qué asignaturas IB (HL/SL) y notas tienes?",
+      "subjectsPlaceholder": "Matemáticas HL 6, Física SL 5",
+      "grades": "Tu nota total prevista del IB (sobre 45)",
+      "languageTests": "Examen de inglés y nota",
+      "intakeYear": "¿En qué año quieres empezar?",
+      "priorDegree": "¿Ya tienes un título?",
+      "universityYearsCompleted": "¿Cuántos años de universidad has completado?",
+      "choose": "Elige",
+      "yes": "Sí",
+      "no": "No",
+      "diplomaKind": "Diploma",
+      "diplomaCountry": "País",
+      "testKind": "Examen",
+      "testScore": "Nota",
+      "save": "Guardar",
+      "saved": "Guardado"
+    },
+    "diploma": {
+      "IB": "Bachillerato Internacional",
+      "AP": "Advanced Placement",
+      "US_HSD": "Diploma de secundaria de EE. UU.",
+      "A_LEVELS": "A-Levels",
+      "EUROPEAN_BAC": "Bachillerato Europeo",
+      "NATIONAL": "Diploma nacional"
+    }
   }
 }

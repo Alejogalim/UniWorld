@@ -27,6 +27,7 @@ async function initialize(): Promise<CoreApi> {
   return createCoreApi({
     ror,
     fetch: tauriFetchPort,
+    fetchPort: tauriFetchPort,
     deps: {
       http: new TauriHttpClient(),
       secrets: tauriSecrets,
@@ -55,6 +56,8 @@ export function createAppCore(): CoreApi {
     },
     finder: {
       search: async (input, onEvent, opts) => (await getReady()).finder.search(input, onEvent, opts),
+      programme: async (row, onEvent, options) =>
+        (await getReady()).finder.programme(row, onEvent, options),
     },
   };
 }

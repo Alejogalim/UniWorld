@@ -446,5 +446,14 @@ export interface CoreApi {
       onEvent: (e: ProgrammeSearchEvent) => void,
       opts?: { refresh?: boolean; signal?: AbortSignal },
     ): Promise<void>;
+    /**
+     * Programme detail page (W3.B): layers stream through `onEvent` (rules, portal, stages,
+     * facts, verdicts) and resolve to the full detail. Click-only.
+     */
+    programme(
+      row: ProgrammeRow,
+      onEvent: (e: DetailEvent) => void,
+      opts?: { refresh?: boolean; signal?: AbortSignal },
+    ): Promise<ProgrammeDetail>;
   };
 }

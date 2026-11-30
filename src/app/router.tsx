@@ -2,9 +2,9 @@ import { createMemoryRouter, Navigate } from 'react-router';
 import { AppShell } from '@/ui/layout/AppShell';
 import { CounselorScreen } from '@/ui/screens/Counselor';
 import { FinderScreen } from '@/ui/screens/Finder';
+import { ProgrammeScreen } from '@/ui/screens/programme/ProgrammeDetail';
 import { MyUnisScreen } from '@/ui/screens/MyUnis';
 import { OnboardingScreen } from '@/ui/screens/Onboarding';
-import { UniDetailScreen } from '@/ui/screens/UniDetail';
 import { SettingsScreen } from '@/ui/screens/Settings';
 import { FirstLaunchGate, RootRedirect } from './FirstLaunchGate';
 
@@ -20,7 +20,7 @@ export const router = createMemoryRouter([
           { path: 'onboarding', element: <OnboardingScreen /> },
           { path: 'counselor', element: <CounselorScreen /> },
           { path: 'finder', element: <FinderScreen /> },
-          { path: 'finder/uni/:rorId', element: <UniDetailScreen /> },
+          { path: 'finder/programme', element: <ProgrammeScreen /> },
           { path: 'my-unis', element: <MyUnisScreen /> },
           { path: 'settings', element: <SettingsScreen /> },
         ],
