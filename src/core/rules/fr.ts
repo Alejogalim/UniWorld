@@ -80,7 +80,7 @@ interface FrRulesFile {
 const data = raw as unknown as FrRulesFile;
 
 const EU_EEA_CH: Record<string, true> = {
-  AT: true, BE: true, BG: true, HR: true, CY: true, CZ: true, DK: true, EE: true,
+  AT: true, BE: true, BG: true, HR: true, CY: true, CZ: true, DE: true, DK: true, EE: true,
   FI: true, FR: true, GR: true, HU: true, IE: true, IT: true, LV: true, LT: true,
   LU: true, MT: true, NL: true, PL: true, PT: true, RO: true, SK: true, SI: true,
   ES: true, SE: true, IS: true, LI: true, NO: true, CH: true,

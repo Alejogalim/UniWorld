@@ -21,11 +21,15 @@ const COLOMBIAN_DIPLOMA = {
 };
 
 describe('Finnish fees', () => {
-  it('gives EU/EEA nationals free tuition', () => {
-    const result = evaluateFinland(student({ nationalities: ['ES'], diploma: COLOMBIAN_DIPLOMA }));
-    expect(result.feeStatus.value).toBe('eu');
-    expect(result.defaultFee.value).toEqual({ amount: 0, currency: 'EUR', period: 'year' });
-    expect(result.visa.value.required).toBe(false);
+  it('gives EU/EEA/CH nationals free tuition', () => {
+    for (const nationality of ['ES', 'DE', 'CH']) {
+      const result = evaluateFinland(
+        student({ nationalities: [nationality], diploma: COLOMBIAN_DIPLOMA }),
+      );
+      expect(result.feeStatus.value).toBe('eu');
+      expect(result.defaultFee.value).toEqual({ amount: 0, currency: 'EUR', period: 'year' });
+      expect(result.visa.value.required).toBe(false);
+    }
   });
 
   it('gives Finnish nationals home status', () => {

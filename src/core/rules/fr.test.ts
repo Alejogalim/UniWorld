@@ -21,11 +21,15 @@ const COLOMBIAN_DIPLOMA = {
 };
 
 describe('French fees', () => {
-  it('charges the €178 national rate to EU/EEA nationals', () => {
-    const result = evaluateFrance(student({ nationalities: ['ES'], diploma: COLOMBIAN_DIPLOMA }));
-    expect(result.feeStatus.value).toBe('eu');
-    expect(result.defaultFee.value).toEqual({ amount: 178, currency: 'EUR', period: 'year' });
-    expect(result.visa.value.required).toBe(false);
+  it('charges the €178 national rate to EU/EEA/CH nationals', () => {
+    for (const nationality of ['ES', 'DE', 'CH']) {
+      const result = evaluateFrance(
+        student({ nationalities: [nationality], diploma: COLOMBIAN_DIPLOMA }),
+      );
+      expect(result.feeStatus.value).toBe('eu');
+      expect(result.defaultFee.value).toEqual({ amount: 178, currency: 'EUR', period: 'year' });
+      expect(result.visa.value.required).toBe(false);
+    }
   });
 
   it('charges the €178 national rate to French nationals and recognises the French bac', () => {

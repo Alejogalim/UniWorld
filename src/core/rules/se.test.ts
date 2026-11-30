@@ -22,11 +22,15 @@ const COLOMBIAN_DIPLOMA = {
 
 describe('Swedish fees', () => {
   it('gives EU/EEA nationals free tuition and no application fee', () => {
-    const result = evaluateSweden(student({ nationalities: ['ES'], diploma: COLOMBIAN_DIPLOMA }));
-    expect(result.feeStatus.value).toBe('eu');
-    expect(result.defaultFee.value).toEqual({ amount: 0, currency: 'SEK', period: 'year' });
-    expect(result.feeStatus.reason).toContain('no application or tuition fees');
-    expect(result.visa.value.required).toBe(false);
+    for (const nationality of ['ES', 'DE', 'NO']) {
+      const result = evaluateSweden(
+        student({ nationalities: [nationality], diploma: COLOMBIAN_DIPLOMA }),
+      );
+      expect(result.feeStatus.value).toBe('eu');
+      expect(result.defaultFee.value).toEqual({ amount: 0, currency: 'SEK', period: 'year' });
+      expect(result.feeStatus.reason).toContain('no application or tuition fees');
+      expect(result.visa.value.required).toBe(false);
+    }
   });
 
   it('gives Swedish nationals home status', () => {

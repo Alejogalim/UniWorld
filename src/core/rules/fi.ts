@@ -51,7 +51,7 @@ interface FiRulesFile {
 const data = raw as unknown as FiRulesFile;
 
 const EU_EEA_CH: Record<string, true> = {
-  AT: true, BE: true, BG: true, HR: true, CY: true, CZ: true, DK: true, EE: true,
+  AT: true, BE: true, BG: true, HR: true, CY: true, CZ: true, DE: true, DK: true, EE: true,
   FI: true, FR: true, GR: true, HU: true, IE: true, IT: true, LV: true, LT: true,
   LU: true, MT: true, NL: true, PL: true, PT: true, RO: true, SK: true, SI: true,
   ES: true, SE: true, IS: true, LI: true, NO: true, CH: true,
@@ -146,7 +146,7 @@ function feeVerdicts(profile: Profile): {
   return {
     feeStatus: {
       value: 'international',
-      reason: `Non-EU/EEA/Swiss students pay tuition for English-taught bachelor’s programmes, typically €${tuitionMin.toLocaleString('en-US')}–€${tuitionMax.toLocaleString('en-US')} per year set by the institution, plus a €${applicationFee} application fee (charged for all degree programmes whatever the language). Degree programmes taught in Finnish or Swedish and doctoral programmes are free, and exemptions apply to permanent residents and holders of a continuous permit granted for reasons other than studies.`,
+      reason: `Non-EU/EEA/Swiss students pay tuition for English-taught bachelor’s and master’s programmes, typically €${tuitionMin.toLocaleString('en-US')}–€${tuitionMax.toLocaleString('en-US')} per year set by the institution, plus a €${applicationFee} application fee (charged for all degree programmes whatever the language). Degree programmes taught in Finnish or Swedish and doctoral programmes are free, and exemptions apply to permanent residents and holders of a continuous permit granted for reasons other than studies.`,
       citation: citation('fees'),
     },
     defaultFee: {
