@@ -92,6 +92,11 @@ pub fn run() {
         sql: include_str!("../../src/db/migrations/009_source_cache.sql"),
         kind: MigrationKind::Up,
     }, Migration {
+        version: 10,
+        description: "counselor_v2",
+        sql: include_str!("../../src/db/migrations/010_counselor_v2.sql"),
+        kind: MigrationKind::Up,
+    }, Migration {
         version: 11,
         description: "programme_detail",
         sql: include_str!("../../src/db/migrations/011_programme_detail.sql"),

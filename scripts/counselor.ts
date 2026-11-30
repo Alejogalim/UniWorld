@@ -8,8 +8,9 @@
  *   bun run counselor --weights 9,8,7,6
  *   bun run counselor --provider opencode --demo
  *
- * In the chat, type /careers after ~8 student messages to test career
- * synthesis without the UI. `--demo` seeds eight answers and prints careers.
+ * In the chat, type /careers once the five core areas are covered to test
+ * career synthesis without the UI (an uncovered area is refused, as in the app).
+ * `--demo` seeds the answers and prints careers.
  */
 import { createInterface } from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
@@ -24,6 +25,7 @@ import { FetchHttpClient } from '../src/core/adapters/fetchHttp';
 import { EnvSecretStore, StaticProfile, StaticSettings, consoleLogger } from '../src/core/adapters/env';
 import { InMemoryCounselorStore } from '../src/core/adapters/memory';
 import { Counselor } from '../src/core/counselor/index';
+import { emptyAreaFacts, toCounselorFacts } from '../src/core/counselor/facts';
 
 interface Args {
   provider: Provider | null;
@@ -112,6 +114,18 @@ async function main(): Promise<void> {
           : { us: { gpaUnweighted: 3.8, sat: 1450 } },
   };
 
+  // The career ideas are gated on what the counselor learned, and demo mode
+  // prints them without a conversation, so seed the five core areas.
+  if (args.demo) {
+    const facts = emptyAreaFacts();
+    facts.interests = ['likes building things and solving problems with code'];
+    facts.strengths = ['fixes computers and explains exercises to friends', 'enjoys maths and computer science'];
+    facts.values = ['creativity, learning and financial stability'];
+    facts.workStyle = ['wants to work in a product team, experimenting right away'];
+    facts.limits = ['limited family budget, stays near home or takes a scholarship'];
+    profile.counselorFacts = toCounselorFacts(facts);
+  }
+
   const store = new InMemoryCounselorStore();
   const settings = new StaticSettings(process.env.UNIFINDER_MODEL?.trim() || null, args.provider);
   const deps = {
@@ -126,7 +140,7 @@ async function main(): Promise<void> {
   const counselor = new Counselor(deps, store);
   const { sessionId } = await counselor.start();
   console.log(
-    `Session ${sessionId}. Type /careers after ~8 messages, or "exit" to quit.`,
+    `Session ${sessionId}. Type /careers once the five core areas are covered, or "exit" to quit.`,
   );
 
   if (args.demo) {

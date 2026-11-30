@@ -11,6 +11,9 @@ const career = (title: string) => ({
   title,
   summary: 'A summary long enough to pass validation.',
   whyYou: 'You said you enjoy solving problems and building things.',
+  kind: 'fit',
+  nextSteps: ['Talk to someone doing it'],
+  fieldOfStudy: 'Computer Science',
   degreeKeywords: ['Computer Science'],
   scores: { passions: 8, strengths: 7, goals: 9, earning: 6 },
 });
@@ -23,8 +26,13 @@ describe('careerIdeasSchema', () => {
     ).toBe(true);
   });
 
-  it('rejects fewer than 3 careers', () => {
-    expect(careerIdeasSchema.safeParse({ careers: [career('Alpha')] }).success).toBe(false);
+  it('accepts a single parsed card (the stream validates each object as it closes)', () => {
+    expect(careerIdeasSchema.safeParse({ careers: [career('Alpha')] }).success).toBe(true);
+  });
+
+  it('rejects an idea without a kind, next steps or an English field', () => {
+    const { kind: _kind, nextSteps: _nextSteps, fieldOfStudy: _field, ...bare } = career('Alpha');
+    expect(careerIdeasSchema.safeParse({ careers: [bare] }).success).toBe(false);
   });
 
   it('rejects more than 5 careers', () => {

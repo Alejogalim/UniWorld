@@ -1,43 +1,57 @@
-import type { CareerPath, CounselorWeights, Level, Profile } from '../contracts';
-import type { CareerIdeasAI } from '../schemas';
+import type { CareerIdea, CounselorWeights } from '../contracts';
+import type { CareerIdeaAI } from '../schemas';
 
-export function weightedFitBreakdown(
-  scores: CareerIdeasAI['careers'][number]['scores'],
+/** Slider dimensions, in the order the UI shows them. */
+export const CAREER_DIMENSIONS = ['passions', 'strengths', 'goals', 'earning'] as const;
+
+/**
+ * Fit as the student's sliders say it: each dimension 0–100 and a weighted
+ * overall. Computed here, never taken from the model, so the order of the cards
+ * always matches the sliders the student can see.
+ */
+export function weightedFit(
+  scores: CareerIdeaAI['scores'],
   weights: CounselorWeights,
-): Record<string, number> {
-  const dimensions = ['passions', 'strengths', 'goals', 'earning'] as const;
-  const weightTotal = dimensions.reduce((sum, key) => sum + (weights[key] ?? 0), 0);
-  const breakdown: Record<string, number> = {};
-  for (const key of dimensions) {
-    breakdown[key] = Math.round((scores[key] / 10) * 100);
+): { fitBreakdown: Record<string, number>; overall: number } {
+  const weightTotal = CAREER_DIMENSIONS.reduce((sum, key) => sum + (weights[key] ?? 0), 0);
+  const fitBreakdown: Record<string, number> = {};
+  for (const key of CAREER_DIMENSIONS) {
+    fitBreakdown[key] = Math.round((scores[key] / 10) * 100);
   }
   const weighted =
     weightTotal > 0
-      ? dimensions.reduce((sum, key) => sum + scores[key] * (weights[key] ?? 0), 0) /
+      ? CAREER_DIMENSIONS.reduce((sum, key) => sum + scores[key] * (weights[key] ?? 0), 0) /
         (10 * weightTotal)
       : 0;
-  breakdown.overall = Math.round(Math.max(0, Math.min(1, weighted)) * 100);
-  return breakdown;
+  return {
+    fitBreakdown,
+    overall: Math.round(Math.max(0, Math.min(1, weighted)) * 100),
+  };
 }
 
-export function toCareerPaths(
-  ai: CareerIdeasAI,
+/** A model career plus the code-computed fit, ready for the store. */
+export function toCareerIdea(
+  ai: CareerIdeaAI,
   weights: CounselorWeights,
-): Omit<CareerPath, 'id' | 'saved'>[] {
-  return ai.careers.map((career) => ({
-    title: career.title,
-    summary: career.summary,
-    whyYou: career.whyYou,
-    degreeKeywords: career.degreeKeywords.map((keyword) => keyword.trim()).filter(Boolean),
-    fitBreakdown: weightedFitBreakdown(career.scores, weights),
-  }));
+  batch: number,
+): Omit<CareerIdea, 'id' | 'saved'> {
+  const { fitBreakdown, overall } = weightedFit(ai.scores, weights);
+  return {
+    title: ai.title.trim(),
+    summary: ai.summary.trim(),
+    whyYou: ai.whyYou.trim(),
+    kind: ai.kind,
+    facts: null,
+    nextSteps: ai.nextSteps.map((step) => step.trim()).filter(Boolean),
+    fieldOfStudy: ai.fieldOfStudy.trim(),
+    degreeKeywords: ai.degreeKeywords.map((keyword) => keyword.trim()).filter(Boolean),
+    fitBreakdown,
+    overall,
+    batch,
+  };
 }
 
-/** Design §14: B2 or higher, or Native, counts as "speaks". */
-export function speaksLanguage(level: Level): boolean {
-  return level === 'B2' || level === 'C1' || level === 'C2' || level === 'native';
-}
-
-export function counselorLanguage(profile: Profile): string {
-  return profile.primaryLang;
+/** Highest weighted fit first; ties keep the model's order (stable sort). */
+export function sortByOverall(careers: readonly CareerIdea[]): CareerIdea[] {
+  return [...careers].sort((a, b) => b.overall - a.overall);
 }

@@ -3,6 +3,10 @@ import i18n from 'i18next';
 import { useCore } from '@/app/useCore';
 import type { FinderEvent, Scope, SearchInput, UniResult } from '@/core/contracts';
 import { FINDER_NEEDS_OPENROUTER, MissingKeyError } from '@/core';
+import type { CareerIdea } from '@/core/contracts';
+import { factsFromProfile } from '@/core/counselor/facts';
+import { countriesInLimits } from './careerLimits';
+import { useProfile } from '@/store/profile';
 
 export const MAX_SHOWN_RESULTS = 12;
 
@@ -42,6 +46,8 @@ export interface FinderError {
 
 interface FinderState {
   careers: string[];
+  /** English degree keywords handed over by the counselor, so the finder skips its own keyword call. */
+  degreeKeywords: string[];
   scope: Scope;
   filters: FinderFilters;
   phase: FinderPhase;
@@ -54,6 +60,8 @@ interface FinderState {
   /** The search is shown in the two-column layout until "New search". */
   editing: boolean;
   setCareers(careers: string[]): void;
+  /** One career idea as the search: its title, its English degrees, and the limits the student stated. */
+  setCareerHandoff(career: Pick<CareerIdea, 'title'> & Partial<Pick<CareerIdea, 'fieldOfStudy' | 'degreeKeywords'>>): void;
   addCareer(career: string): void;
   removeCareer(career: string): void;
   setScope(scope: Scope): void;
@@ -69,6 +77,7 @@ interface FinderState {
 
 const INITIAL = {
   careers: [] as string[],
+  degreeKeywords: [] as string[],
   scope: { kind: 'global' } as Scope,
   filters: { tuitionFreeOnly: false, spokenLanguagesOnly: true, includeNeedToLearn: false },
   phase: 'idle' as FinderPhase,
@@ -97,13 +106,35 @@ export function insertResult(list: UniResult[], uni: UniResult): UniResult[] {
 /** In-memory Finder state. It survives navigation, so a finished search is still there when the student returns. */
 export const useFinder = create<FinderState>((set, get) => ({
   ...INITIAL,
-  setCareers: (careers) => set({ careers }),
+  setCareers: (careers) => set({ careers, degreeKeywords: [] }),
+  setCareerHandoff: (career) => {
+    const profile = useProfile.getState().profile;
+    const facts = factsFromProfile(profile?.counselorFacts);
+    const keywords = [...new Set([career.fieldOfStudy ?? '', ...(career.degreeKeywords ?? [])])]
+      .map((keyword) => keyword.trim())
+      .filter(Boolean);
+    const countries = countriesInLimits(facts.limits, profile?.uiLang ?? 'en');
+    const scope = get().scope;
+    set({
+      careers: [career.title],
+      degreeKeywords: keywords,
+      // A limit the student stated wins over a global scope; an explicit choice stays.
+      scope: scope.kind === 'global' && countries.length > 0 ? { kind: 'countries', codes: countries } : scope,
+      filters:
+        profile?.budget && 'freeOnly' in profile.budget
+          ? { ...get().filters, tuitionFreeOnly: true }
+          : get().filters,
+    });
+  },
   addCareer: (career) => {
     const value = career.trim();
     if (!value || get().careers.includes(value)) return;
-    set({ careers: [...get().careers, value] });
+    // The student changed the careers, so the counselor's English keywords for
+    // the old ones no longer apply: let the finder derive fresh ones.
+    set({ careers: [...get().careers, value], degreeKeywords: [] });
   },
-  removeCareer: (career) => set({ careers: get().careers.filter((c) => c !== career) }),
+  removeCareer: (career) =>
+    set({ careers: get().careers.filter((c) => c !== career), degreeKeywords: [] }),
   setScope: (scope) => set({ scope }),
   toggleCountry: (iso) => {
     const scope = get().scope;
@@ -119,7 +150,7 @@ export const useFinder = create<FinderState>((set, get) => ({
   setFilter: (key, value) => set({ filters: { ...get().filters, [key]: value } }),
   setEditing: (editing) => set({ editing }),
   search: async (opts) => {
-    const { careers, scope, filters } = get();
+    const { careers, degreeKeywords, scope, filters } = get();
     if (careers.length === 0 || get().phase === 'searching') return;
     const id = ++runId;
     const controller = new AbortController();
@@ -133,7 +164,12 @@ export const useFinder = create<FinderState>((set, get) => ({
       error: null,
       editing: false,
     });
-    const input: SearchInput = { careers, scope, filters };
+    const input: SearchInput = {
+      careers,
+      scope,
+      filters,
+      ...(degreeKeywords.length > 0 ? { degreeKeywords } : {}),
+    };
     const onEvent = (event: FinderEvent) => {
       if (id !== runId) return;
       switch (event.type) {
@@ -189,6 +225,12 @@ export const useFinder = create<FinderState>((set, get) => ({
     runId++;
     controllerByRun.get(runId - 1)?.abort();
     controllerByRun.delete(runId - 1);
-    set({ ...INITIAL, careers: get().careers, scope: get().scope, filters: get().filters });
+    set({
+      ...INITIAL,
+      careers: get().careers,
+      degreeKeywords: get().degreeKeywords,
+      scope: get().scope,
+      filters: get().filters,
+    });
   },
 }));

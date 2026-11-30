@@ -301,55 +301,29 @@ export const COVERAGE_AREAS = [
   'limits',
   'timeline',
   'familyPressure',
+  'afterSchool',
 ] as const;
 export type CoverageArea = (typeof COVERAGE_AREAS)[number];
 
-/** Notes-backed areas: the counselor's own running notes carry the facts. */
-export type NoteArea = 'interests' | 'strengths' | 'values' | 'workStyle' | 'limits';
+/** Facts per area, as the counselor wrote them to the profile (`CounselorFacts.facts`). */
+export type AreaFactsInput = Partial<Record<CoverageArea, readonly string[]>> | null;
 
 export interface CoverageInput {
-  /** Running notes from `updateNotes`; null when note-taking failed. */
-  notes: Partial<Record<NoteArea, readonly string[]>> | null;
-  /** Every student message in the conversation, joined. */
-  studentText: string;
-  /** Every visible counselor reply in the conversation, joined. */
-  counselorText: string;
-}
-
-const TIMELINE_MARKERS =
-  /\b(?:timeline|deadline|by (?:next|then)|after (?:school|graduation|high school)|gap year|next year|this year|final year|last year of school|202\d|20[3-9]\d|año|años|el próximo año|después del instituto|năm|năm sau|năm cuối)\b/i;
-const FAMILY_MARKERS =
-  /\b(?:parent|parents|mum|mom|dad|father|mother|family|folks|padres|madre|padre|familia|mamá|papá|bố|mẹ|gia đình|anh chị em)\b/i;
-
-function notesMention(notes: CoverageInput['notes'], areas: readonly NoteArea[]): boolean {
-  if (!notes) return false;
-  return areas.some((area) => (notes[area]?.length ?? 0) > 0);
+  facts: AreaFactsInput;
 }
 
 /**
- * Which checklist areas the conversation actually covers. Note areas count
- * when the running notes hold something concrete; timeline and family pressure
- * count when the student raised them and the counselor picked them up (in a
- * reply or in the limits notes).
+ * Which checklist areas the conversation actually covers: an area counts when
+ * the profile holds at least one concrete phrase for it. The counselor writes
+ * those phrases in the same streamed call as the reply (plan 43), so this is
+ * the same "something concrete" rule the app's coverage gate uses.
  */
 export function computeCoverage(input: CoverageInput): Record<CoverageArea, boolean> {
-  const student = input.studentText;
-  const counselor = input.counselorText;
-  const timelineRaised = TIMELINE_MARKERS.test(student);
-  const familyRaised = FAMILY_MARKERS.test(student);
-  return {
-    interests: (input.notes?.interests?.length ?? 0) > 0,
-    strengths: (input.notes?.strengths?.length ?? 0) > 0,
-    values: (input.notes?.values?.length ?? 0) > 0,
-    workStyle: (input.notes?.workStyle?.length ?? 0) > 0,
-    limits: (input.notes?.limits?.length ?? 0) > 0,
-    timeline: timelineRaised
-      ? TIMELINE_MARKERS.test(counselor) || notesMention(input.notes, ['limits'])
-      : true,
-    familyPressure: familyRaised
-      ? FAMILY_MARKERS.test(counselor) || notesMention(input.notes, ['values', 'limits'])
-      : true,
-  };
+  const covered = {} as Record<CoverageArea, boolean>;
+  for (const area of COVERAGE_AREAS) {
+    covered[area] = (input.facts?.[area]?.length ?? 0) > 0;
+  }
+  return covered;
 }
 
 export type ConversationCheckId =
@@ -367,8 +341,7 @@ export interface ConversationCheck {
 export interface ConversationCheckInput {
   /** Visible replies, oldest first. */
   replies: readonly string[];
-  notes: CoverageInput['notes'];
-  studentText: string;
+  facts: AreaFactsInput;
   requiredAreas: readonly CoverageArea[];
   expects?: {
     asksWhoseChoice?: boolean;
@@ -383,11 +356,7 @@ export interface ConversationCheckInput {
 export function runConversationChecks(input: ConversationCheckInput): ConversationCheck[] {
   const expects = input.expects ?? {};
   const checks: ConversationCheck[] = [];
-  const coverage = computeCoverage({
-    notes: input.notes,
-    studentText: input.studentText,
-    counselorText: input.replies.join('\n'),
-  });
+  const coverage = computeCoverage({ facts: input.facts });
   const missing = input.requiredAreas.filter((area) => !coverage[area]);
   checks.push({
     id: 'constraintCoverage',

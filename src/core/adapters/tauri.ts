@@ -3,7 +3,7 @@ import type Database from '@tauri-apps/plugin-sql';
 import { getDb } from '@/db/client';
 import { getSecret } from '@/store/secrets';
 import { useProfile } from '@/store/profile';
-import type { Provider } from '../contracts';
+import type { Profile, Provider } from '../contracts';
 import type {
   HttpClient,
   HttpRequestInit,
@@ -61,6 +61,13 @@ export const tauriSecrets: SecretStore = {
 
 /** Reads the profile loaded by A's Zustand store; loads it if needed. */
 export const tauriProfile: ProfileStore = {
+  /** Writes through the profile store: SQL first, then the in-memory state the core reads next turn. */
+  async save(profile) {
+    const patch: Partial<Profile> = {};
+    if (profile.counselorFacts) patch.counselorFacts = profile.counselorFacts;
+    if (profile.weights) patch.weights = profile.weights;
+    await useProfile.getState().update(patch);
+  },
   async get() {
     const state = useProfile.getState();
     if (!state.loaded) {

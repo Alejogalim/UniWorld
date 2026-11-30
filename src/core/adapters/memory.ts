@@ -1,6 +1,6 @@
 import type {
-  CareerPath,
-  CounselorNotes,
+  CareerIdea,
+  CareerReaction,
   CounselorWeights,
   Provider,
   SearchInput,
@@ -69,8 +69,7 @@ export class InMemoryCounselorStore implements CounselorPersistence {
   private nextCareer = 1;
   private readonly sessions = new Map<number, CounselorSession>();
   private readonly messages = new Map<number, StoredMessage[]>();
-  private readonly careers = new Map<number, CareerPath[]>();
-  private readonly notes = new Map<number, CounselorNotes>();
+  private readonly careers = new Map<number, CareerIdea[]>();
 
   async createSession(provider: Provider, weights?: CounselorWeights | null): Promise<number> {
     const id = this.nextSession++;
@@ -89,14 +88,6 @@ export class InMemoryCounselorStore implements CounselorPersistence {
     if (session) session.weights = weights;
   }
 
-  async getNotes(sessionId: number): Promise<CounselorNotes | null> {
-    return this.notes.get(sessionId) ?? null;
-  }
-
-  async setNotes(sessionId: number, notes: CounselorNotes): Promise<void> {
-    this.notes.set(sessionId, notes);
-  }
-
   async addMessage(sessionId: number, message: StoredMessage): Promise<void> {
     const list = this.messages.get(sessionId) ?? [];
     list.push(message);
@@ -107,29 +98,42 @@ export class InMemoryCounselorStore implements CounselorPersistence {
     return [...(this.messages.get(sessionId) ?? [])];
   }
 
-  async saveCareers(
+  async saveCareerIdeas(
     sessionId: number,
-    careers: Omit<CareerPath, 'id' | 'saved'>[],
-  ): Promise<CareerPath[]> {
+    ideas: Omit<CareerIdea, 'id' | 'saved'>[],
+  ): Promise<CareerIdea[]> {
     const list = this.careers.get(sessionId) ?? [];
-    const saved = careers.map((career) => ({ ...career, id: this.nextCareer++, saved: false }));
+    const saved = ideas.map((idea) => ({ ...idea, id: String(this.nextCareer++), saved: false }));
     list.push(...saved);
     this.careers.set(sessionId, list);
     return saved;
   }
 
-  async listCareers(sessionId: number): Promise<CareerPath[]> {
+  async listCareerIdeas(sessionId: number): Promise<CareerIdea[]> {
     return [...(this.careers.get(sessionId) ?? [])];
   }
 
-  async listSavedCareers(): Promise<CareerPath[]> {
+  async listSavedCareers(): Promise<CareerIdea[]> {
     return [...this.careers.values()].flat().filter((career) => career.saved).reverse();
   }
 
-  async setCareerSaved(careerId: number, saved: boolean): Promise<void> {
+  async setCareerSaved(careerId: string, saved: boolean): Promise<void> {
     for (const list of this.careers.values()) {
       const career = list.find((entry) => entry.id === careerId);
       if (career) career.saved = saved;
     }
+  }
+
+  async setCareerReaction(careerId: string, reaction: CareerReaction | null): Promise<void> {
+    for (const list of this.careers.values()) {
+      const career = list.find((entry) => entry.id === careerId);
+      if (career) career.reaction = reaction;
+    }
+  }
+
+  async listCareerReactions(sessionId: number): Promise<CareerReaction[]> {
+    return (this.careers.get(sessionId) ?? [])
+      .map((career) => career.reaction)
+      .filter((reaction): reaction is CareerReaction => Boolean(reaction));
   }
 }

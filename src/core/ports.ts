@@ -4,8 +4,8 @@
  * the OS keychain, while scripts pass Bun-backed adapters.
  */
 import type {
-  CareerPath,
-  CounselorNotes,
+  CareerIdea,
+  CareerReaction,
   CounselorWeights,
   Profile,
   Provider,
@@ -59,6 +59,8 @@ export interface SettingsStore {
 
 export interface ProfileStore {
   get(): Promise<Profile | null>;
+  /** Writes what the counselor learned (facts, weights) back to the profile. */
+  save?(profile: Profile): Promise<void>;
 }
 
 export interface Logger {
@@ -162,16 +164,20 @@ export interface CounselorPersistence {
   createSession(provider: Provider, weights?: CounselorWeights | null): Promise<number>;
   getSession(sessionId: number): Promise<CounselorSession | null>;
   setWeights(sessionId: number, weights: CounselorWeights): Promise<void>;
-  /** The running notes for a session, or null when none were saved yet. */
-  getNotes(sessionId: number): Promise<CounselorNotes | null>;
-  setNotes(sessionId: number, notes: CounselorNotes): Promise<void>;
   addMessage(sessionId: number, message: StoredMessage): Promise<void>;
   listMessages(sessionId: number): Promise<StoredMessage[]>;
-  saveCareers(sessionId: number, careers: Omit<CareerPath, 'id' | 'saved'>[]): Promise<CareerPath[]>;
-  listCareers(sessionId: number): Promise<CareerPath[]>;
+  /** Appends cards; each returned card carries its stored id and saved flag. */
+  saveCareerIdeas(
+    sessionId: number,
+    ideas: Omit<CareerIdea, 'id' | 'saved'>[],
+  ): Promise<CareerIdea[]>;
+  listCareerIdeas(sessionId: number): Promise<CareerIdea[]>;
   /** Saved career cards across all sessions, newest first (Finder chips). */
-  listSavedCareers(): Promise<CareerPath[]>;
-  setCareerSaved(careerId: number, saved: boolean): Promise<void>;
+  listSavedCareers(): Promise<CareerIdea[]>;
+  setCareerSaved(careerId: string, saved: boolean): Promise<void>;
+  /** The student's reactions in a session, newest last. */
+  setCareerReaction(careerId: string, reaction: CareerReaction | null): Promise<void>;
+  listCareerReactions(sessionId: number): Promise<CareerReaction[]>;
 }
 
 export interface CoreDeps {
