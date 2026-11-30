@@ -373,6 +373,14 @@ Unchanged in behaviour. A 14px label in Chart Grey, the value in body text at we
 ### The Globe
 Ocean `#fbfaf8` in light and `#060607` in dark, so the sphere glows against the stars. Land `#d9d9d9` in light and `#26262a` in dark. Graticule faint. Selected countries are filled with ember. The globe renders on demand: a short arrival turn on open, then it rests and draws no frames until the student drags, zooms, hovers, selects, or a fly-to runs. No permanent idle rotation. MSAA is off with the pixel ratio capped at 1.5. The globe is a circle.
 
+### The 2D map
+The flat counterpart of the globe, same palette and data. Equal Earth projection on Canvas2D, fitted to the working column. The ocean is the projection's own silhouette with the ember rim of the atmosphere (same mixes), so the map floats on the starfield. Land tokens, dimmed coverage and faint 30° graticule as on the globe; hover draws an ink edge; selected and continent countries fill with ember with a soft glow on those countries only; result universities are small ember markers. HiDPI capped at 2×. Pan, wheel/pinch zoom and keyboard pan; the camera eases (90 ms time constant) and redraws sharp 120 ms after it settles; while moving it composites the last sharp render with a CSS transform. Snaps under reduced motion. No frames at rest.
+
+A 3D/2D segmented control sits top-right of the working column (radiogroup, arrow keys). First run starts in 3D; the choice is remembered. Selection and focus survive switching.
+
+### Performance suggestion
+While the student first uses the 3D globe, frame time is sampled in ~60-frame windows. After two windows with p95 above 24 ms, a one-time glass notice above the dock offers "Switch to 2D" or dismiss. Never switches automatically, never shows in 2D, static under reduced motion.
+
 ### Motion
 State changes: 180ms, `cubic-bezier(0.2, 0, 0, 1)`. Press: 120ms scale. The panel glow fades in over 300ms on first paint, opacity only. The screen transition keeps the 8px slide and fade. Result rows arrive in rank order with a 24ms stagger capped at eight rows. A few stars twinkle and a rare shooting star crosses; nothing drifts. The globe fly-to and contraction keep their durations. The status track (Shortlist) carries a travelling ember light and a breathing current node as CSS keyframes on tiny elements, paused off screen and while the window is hidden; its status-change fill (500ms) and node pop are state-driven (framer-motion). On the owner's Linux software-rendering path only small elements may animate, with transform and opacity: never a full-card or full-window animated layer, and no `requestAnimationFrame` loop. `prefers-reduced-motion` removes transforms and keeps opacity: on the status track no loops, no outcome ring, no draw-in, no pop, and the fill becomes a 250ms fade.
 
