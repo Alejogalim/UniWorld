@@ -164,6 +164,8 @@ export default function Map2DView({
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [hoverLabel, setHoverLabel] = useState<{ name: string; x: number; y: number } | null>(null);
+  /** False until the country geometry is projected; focus requests wait for it instead of being dropped. */
+  const [geometryReady, setGeometryReady] = useState(false);
   const reduceRef = useRef(reduceMotion);
   reduceRef.current = reduceMotion;
 
@@ -517,7 +519,11 @@ export default function Map2DView({
       s.target = clampCamera(s.target);
       if (!s.intro) {
         s.intro = true;
-        if (!reduceMotion) s.cam = { ...s.target, zoom: s.target.zoom * 0.94 };
+        if (!reduceMotion) {
+          // Arrive from slightly wide so the first paint settles into the fitted view.
+          s.cam = { ...s.target, zoom: s.target.zoom * 0.94 };
+          schedule();
+        }
       }
       s.baseCam = null;
       s.overlayCam = null;
@@ -552,7 +558,10 @@ export default function Map2DView({
     resizeCanvas();
 
     const pointOf = (event: { clientX: number; clientY: number }): { px: number; py: number } => {
-      const rect = base.getBoundingClientRect();
+      // Measured against the container, never the canvas: while the camera moves the canvases carry
+      // a CSS transform of the last sharp render, so their client rect is the transformed box and a
+      // drag read against it would follow itself at half speed. The container is never transformed.
+      const rect = el.getBoundingClientRect();
       return { px: event.clientX - rect.left, py: event.clientY - rect.top };
     };
 
@@ -758,6 +767,9 @@ export default function Map2DView({
       s.baseCam = null;
       s.overlayCam = null;
       s.pointers.clear();
+      // The effect must be re-entrant: a development remount (StrictMode runs mount, cleanup,
+      // mount again) replays it, and the arrival ease belongs to the mount, not to the instance.
+      s.intro = false;
     };
     // The renderer is built once; props are read through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -773,6 +785,7 @@ export default function Map2DView({
         s.features = features;
         s.world = buildWorld(features);
         s.redrawBase();
+        setGeometryReady(true);
       })
       .catch((err: unknown) => {
         if (!cancelled) console.error('Failed to load the 2D map geometry', err);
@@ -801,7 +814,7 @@ export default function Map2DView({
   // Focus a country from the list (hover or the picker's focus).
   useEffect(() => {
     const s = state.current;
-    if (!focusCountry || !s.features.length) return;
+    if (!focusCountry || !geometryReady || !s.features.length) return;
     const view = viewForCountry(focusCountry, s.features);
     if (!view) return;
     const [x, y] = equalEarth(view.lng, view.lat);
@@ -814,7 +827,7 @@ export default function Map2DView({
     } else {
       s.schedule();
     }
-  }, [focusCountry, reduceMotion]);
+  }, [focusCountry, reduceMotion, geometryReady]);
 
   // Camera requests from the country/continent picker.
   useEffect(() => {

@@ -3,8 +3,8 @@
  * plane geometry the 2D map needs: rings in projection units, bounds and hit testing.
  *
  * Everything here is pure and runs without a DOM, so the projection can be tested directly.
- * Projection units: x grows east, y grows north, the world spans roughly
- * x ∈ [-2.707, 2.707] and y ∈ [-1.311, 1.311].
+ * Projection units: x grows east, y grows north, the world spans
+ * x ∈ [-2.70663, 2.70663] and y ∈ [-1.31736, 1.31736] (aspect ratio 2.0546).
  */
 
 const A1 = 1.340264;
