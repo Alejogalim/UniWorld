@@ -105,7 +105,9 @@
   },
   "empty": {
     "title": "Không có chương trình nào khớp",
-    "description": "Hãy thử ngành khác hoặc phạm vi rộng hơn."
+    "description": "Hãy thử ngành khác hoặc phạm vi rộng hơn.",
+    "freeOnly": "Không có chương trình nào trong tìm kiếm này miễn học phí cho bạn. Bộ lọc miễn học phí đang bật — hãy tắt để xem các lựa chọn gần nhất và chi phí.",
+    "showWithFees": "Xem chương trình có học phí"
   },
   "errors": {
     "sourcesFailed": "Không nguồn chương trình nào phản hồi. Kiểm tra kết nối rồi thử lại."

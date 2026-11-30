@@ -105,7 +105,9 @@
   },
   "empty": {
     "title": "No programmes matched this search",
-    "description": "Try another field of study, or a wider place."
+    "description": "Try another field of study, or a wider place.",
+    "freeOnly": "No programme in this search is tuition-free for you. Your free-tuition filter is on — turn it off to see the closest options and what they cost.",
+    "showWithFees": "Show programmes with a fee"
   },
   "errors": {
     "sourcesFailed": "No programme source answered. Check your connection and try again."

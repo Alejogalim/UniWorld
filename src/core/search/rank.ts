@@ -97,6 +97,9 @@ export async function aiRank(
     const parsed = await callJson({
       schema: programmeRankSchema,
       messages: programmeRankPrompt(options.profile, payload(top), language),
+      // Exactly one provider call per search: a format failure keeps the deterministic order
+      // instead of paying for a retry the student never asked for.
+      retries: 0,
       complete: (messages, attempt) =>
         client.chat(messages, {
           json: true,

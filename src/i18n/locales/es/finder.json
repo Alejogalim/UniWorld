@@ -105,7 +105,9 @@
   },
   "empty": {
     "title": "Ningún programa coincidió con esta búsqueda",
-    "description": "Prueba otro campo de estudio o un lugar más amplio."
+    "description": "Prueba otro campo de estudio o un lugar más amplio.",
+    "freeOnly": "Ningún programa de esta búsqueda es sin matrícula para ti. El filtro de matrícula gratuita está activo: desactívalo para ver las opciones más cercanas y cuánto cuestan.",
+    "showWithFees": "Ver programas con matrícula"
   },
   "errors": {
     "sourcesFailed": "Ninguna fuente de programas respondió. Comprueba la conexión y vuelve a intentarlo."

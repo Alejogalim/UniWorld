@@ -30,6 +30,7 @@ import { createParcoursupAdapter } from '../src/core/sources/parcoursup';
 import { createStudyinfoAdapter } from '../src/core/sources/studyinfo';
 import { MemorySourceCache } from '../src/core/sources/cache';
 import { createSearchEngine } from '../src/core/search/index';
+import { readKeychainKey } from './eval/keys';
 import type { TokenUsage } from '../src/core/ai/types';
 
 const COST_CAP_USD = 0.03;
@@ -49,16 +50,20 @@ const liveFetch: FetchPort = {
   },
 };
 
-/** Reads the real keys from the environment, including CommandCode. */
+/**
+ * Reads the real keys from the environment, including CommandCode; when a variable is absent the
+ * app's keychain entry is read through `secret-tool` (never printed). Same order as detail-smoke.
+ */
 const secrets: SecretStore = {
   async get(provider: Provider): Promise<string | null> {
-    const name =
+    const fromEnv =
       provider === 'openrouter'
         ? process.env.OPENROUTER_API_KEY
         : provider === 'commandcode'
           ? process.env.COMMANDCODE_API_KEY
           : process.env.OPENCODE_API_KEY;
-    return name?.trim() || null;
+    if (fromEnv?.trim()) return fromEnv.trim();
+    return readKeychainKey(provider) || null;
   },
 };
 
@@ -190,7 +195,11 @@ async function runQuery(query: Query): Promise<Result> {
     sources: sources.length > 0 ? sources : [],
     aiCalls: usage?.aiCalls ?? 0,
     costUsd,
-    examples: ranked.slice(0, 3).map((entry) => `${entry.row.university.name} — ${entry.row.title}`),
+    examples: ranked.slice(0, 3).map(
+      (entry) =>
+        `${entry.row.university.name} — ${entry.row.title}\n      why: ${entry.whyFits}` +
+        (entry.free === null ? ' [free unknown]' : entry.free ? ' [free]' : ''),
+    ),
     error,
   };
 }

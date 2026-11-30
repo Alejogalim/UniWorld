@@ -71,6 +71,8 @@ export function FinderScreen() {
   const widened = useFinder((s) => s.widened);
   const error = useFinder((s) => s.error);
   const careers = useFinder((s) => s.careers);
+  const filters = useFinder((s) => s.filters);
+  const setFilter = useFinder((s) => s.setFilter);
   const scope = useFinder((s) => s.scope);
   const toggleCountry = useFinder((s) => s.toggleCountry);
   const search = useFinder((s) => s.search);
@@ -443,7 +445,25 @@ export function FinderScreen() {
         )}
 
         {phase === 'done' && rows.length === 0 && (
-          <EmptyState title={t('empty.title')} description={t('empty.description')} />
+          <EmptyState
+            title={t('empty.title')}
+            description={filters.tuitionFreeOnly ? t('empty.freeOnly') : t('empty.description')}
+            action={
+              filters.tuitionFreeOnly ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    // The rows exist; the student's own filter hid every one of them.
+                    setFilter('tuitionFreeOnly', false);
+                    void search();
+                  }}
+                >
+                  {t('empty.showWithFees')}
+                </Button>
+              ) : undefined
+            }
+          />
         )}
       </div>
     </div>
