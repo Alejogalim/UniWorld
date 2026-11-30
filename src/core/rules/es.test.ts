@@ -206,7 +206,7 @@ describe('Spanish routes and language', () => {
     expect(result.visa.citation?.url).toContain('exteriores.gob.es');
   });
 
-  it('flags B2 Spanish only for non-Spanish-speaking systems', () => {
+  it('flags B2 Spanish only when nationality and education system are both non-Spanish-speaking', () => {
     const german = evaluateSpain(
       student({ nationalities: ['DE'], diploma: GERMAN_DIPLOMA }),
     );
@@ -221,10 +221,36 @@ describe('Spanish routes and language', () => {
     expect(colombian.languageFloor.reason).toContain('Spanish-speaking');
   });
 
-  it('asks for the diploma before deciding the language floor', () => {
-    const result = evaluateSpain(student({ nationalities: ['CO'] }));
+  it('exempts a Spanish-speaking nationality even from a foreign system', () => {
+    const result = evaluateSpain(
+      student({ nationalities: ['CO'], diploma: { kind: 'IB', country: 'US' } }),
+    );
     expect(result.languageFloor.value).toBeNull();
-    expect(result.languageFloor.needs).toContain('diploma');
+    expect(result.languageFloor.reason).toContain('nationality of a Spanish-speaking country');
+  });
+
+  it('exempts a Spanish-speaking education system even for a foreign national', () => {
+    const result = evaluateSpain(
+      student({
+        nationalities: ['DE'],
+        diploma: { kind: 'NATIONAL', country: 'MX', name: 'Bachillerato General' },
+      }),
+    );
+    expect(result.languageFloor.value).toBeNull();
+    expect(result.languageFloor.reason).toContain('Spanish-speaking education system');
+  });
+
+  it('asks for the diploma or the nationality when it cannot decide', () => {
+    const noDiploma = evaluateSpain(student({ nationalities: ['DE'] }));
+    expect(noDiploma.languageFloor.value).toBeNull();
+    expect(noDiploma.languageFloor.needs).toContain('diploma');
+
+    const noNationality = evaluateSpain(student({ diploma: GERMAN_DIPLOMA }));
+    expect(noNationality.languageFloor.value).toBeNull();
+    expect(noNationality.languageFloor.needs).toContain('nationalities');
+
+    const neither = evaluateSpain(student());
+    expect(neither.languageFloor.needs).toEqual(['diploma', 'nationalities']);
   });
 });
 

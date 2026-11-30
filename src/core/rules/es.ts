@@ -325,7 +325,7 @@ function recognitionVerdict(profile: Profile): RuleVerdict<RecognitionClass> {
   }
 
   return unknownRecognition(
-    `Spain has no automatic equivalence for a ${country || 'foreign'} secondary diploma outside the UNEDasiss reciprocity group. You first need the homologación of your studies to the Spanish Bachillerato from the Ministry of Education (UNEDasiss neither homologates nor validates titles), then the UNEDasiss accreditation and at least four PCE exams for a competitive grade. A foreign university degree is homologated separately by the Ministry; for a master’s the university assesses the degree itself.`,
+    `Spain has no automatic equivalence for a ${country || 'foreign'} secondary diploma outside the UNEDasiss reciprocity group. You first need the homologación of your studies to the Spanish Bachillerato — from the Ministry of Education, Vocational Training and Sport, or, if you live in Cataluña, Galicia or the País Vasco, from the competent body of your own community (UNEDasiss neither homologates nor validates titles) — then the UNEDasiss accreditation and at least four PCE exams for a competitive grade. A foreign university degree is homologated separately (also through the community body in those three communities); for a master’s the university assesses the degree itself.`,
     [],
   );
 }
@@ -446,31 +446,59 @@ function visaVerdict(
 
 function languageFloorVerdict(profile: Profile): RuleVerdict<string | null> {
   const diploma = profile.diploma;
+  const country = (diploma?.country ?? '').toUpperCase();
+  const nats = nationalities(profile);
+  const spanishSystem = country !== '' && SPANISH_SPEAKING.has(country);
+  const spanishNational = nats.some((code) => SPANISH_SPEAKING.has(code));
+
+  if (spanishSystem || spanishNational) {
+    const because =
+      spanishSystem && spanishNational
+        ? 'Your education system and your nationality are both Spanish-speaking'
+        : spanishSystem
+          ? 'You come from a Spanish-speaking education system'
+          : 'You hold the nationality of a Spanish-speaking country';
+    return {
+      value: null,
+      reason: `${because}, so the Spanish B2 requirement does not apply: the Complutense asks for B2 only from students who are nationals of a non-Spanish-speaking country and also come from a non-Spanish-speaking education system. Individual universities may still ask for proof of level, and English-taught programmes set their own English requirement.`,
+      citation: citation('language', 'UCM: B2 only when nationality and education system are both non-Spanish-speaking'),
+    };
+  }
+
+  if (!diploma && !nats.length) {
+    return {
+      value: null,
+      reason:
+        'Add your diploma and your nationality: the Complutense asks for Spanish B2 only from students who are nationals of a non-Spanish-speaking country and also come from a non-Spanish-speaking education system.',
+      citation: citation('language'),
+      needs: ['diploma', 'nationalities'],
+    };
+  }
+
   if (!diploma) {
     return {
       value: null,
       reason:
-        'Add your diploma to see whether you come from a Spanish-speaking education system: universities ask applicants from other systems for Spanish B2.',
+        'We need your school-leaving diploma: the B2 rule applies only when the education system is also non-Spanish-speaking, so a Spanish-speaking system would exempt you.',
       citation: citation('language'),
       needs: ['diploma'],
     };
   }
 
-  const country = (diploma.country ?? '').toUpperCase();
-  if (SPANISH_SPEAKING.has(country)) {
+  if (!nats.length) {
     return {
       value: null,
       reason:
-        'You come from a Spanish-speaking education system, so no Spanish certificate is normally required. Individual universities may still ask for proof of level, and English-taught programmes set their own English requirement.',
-      citation: citation('language', 'UCM asks only students from non-Spanish-speaking systems'),
+        'We need your nationality: your education system is not Spanish-speaking, and a national of a Spanish-speaking country is exempt from the B2 rule while everyone else needs it.',
+      citation: citation('language'),
+      needs: ['nationalities'],
     };
   }
 
   return {
     value: 'B2 Spanish (institution-level)',
-    reason:
-      'Universities require Spanish at B2 when you come from a non-Spanish-speaking education system — an institutional rule, not a national one; the Complutense sets B2 unless the degree’s report says otherwise and other universities set the same or a different level. DELE, SIELE, Escuelas Oficiales de Idiomas and Madrid-district language-centre certificates are accepted directly; other certificates are checked by UNEDasiss. English-taught programmes require their own English level.',
-    citation: citation('language', 'Universidad Complutense de Madrid: B2 for non-Spanish-speaking systems'),
+    reason: `You are a national of a non-Spanish-speaking country (${nats.join('/')}) and come from a non-Spanish-speaking education system, so universities require Spanish at B2 — an institutional rule, not a national one; the Complutense sets B2 unless the degree’s report says otherwise and other universities set the same or a different level. DELE, SIELE, Escuelas Oficiales de Idiomas and Madrid-district language-centre certificates are accepted directly; other certificates are checked by UNEDasiss. English-taught programmes require their own English level.`,
+    citation: citation('language', 'Universidad Complutense de Madrid: B2 for non-Spanish-speaking nationality and system'),
   };
 }
 
