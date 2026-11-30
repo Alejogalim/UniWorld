@@ -31,7 +31,7 @@ import { CitationIndex } from '../grounding/citationValidator';
 import type { RorStore } from '../grounding/rorStore';
 import type { CoreDeps } from '../ports';
 import { evaluateCountryRules, type CountryRulesContext } from '../rules/index';
-import { fetchBpProgramme, languageCode } from '../sources/bachelorsportal';
+import { languageCode } from '../sources/bachelorsportal';
 import {
   cacheIsFresh,
   fingerprintsOf,
@@ -57,9 +57,11 @@ import {
   diplomaHints,
   FEE_STATUSES,
   moneyFrom,
+  withRawDefaults,
   type RawDetailExtraction,
 } from './extraction';
 import { createRorLookup, discoverPages, type PageDiscovery, type UniversityLookup } from './pages';
+import { fetchBpPortal, type PortalResult } from './portal';
 import { computeVerdicts } from './verdicts';
 
 export { PROGRAMME_DETAIL_TTL_MS, programmeKey, programmeRowKey } from './cache';
@@ -80,7 +82,8 @@ export interface ProgrammeDetailOptions {
   lookup?: UniversityLookup;
   discover?: (row: ProgrammeRow, signal?: AbortSignal) => Promise<PageDiscovery>;
   extract?: (hits: SearchHit[], row: ProgrammeRow, profile: Profile | null, signal?: AbortSignal) => Promise<{ raw: RawDetailExtraction; aiCalls: number }>;
-  fetchPortal?: (row: ProgrammeRow, signal?: AbortSignal) => Promise<ProgrammeRow>;
+  /** Layer 2 portal fetch; defaults to the Bachelorsportal webview visit when a port exists. */
+  portal?: (row: ProgrammeRow, signal?: AbortSignal) => Promise<PortalResult>;
   search?: (query: string, domains: string[], signal?: AbortSignal) => Promise<SearchHit[]>;
   rulesContext?: CountryRulesContext;
 }
@@ -169,6 +172,24 @@ export function verifiedFactCount(detail: ProgrammeDetail): number {
   return facts.filter((fact) => fact.status === 'verified' || fact.status === 'conflicting').length;
 }
 
+/** Only the sections that actually arrived, so a streaming page never shows a premature "Not published". */
+function partialFacts(detail: ProgrammeDetail, keys: string[]): Partial<ProgrammeDetail> {
+  const arrived = new Set(keys);
+  const out: Partial<ProgrammeDetail> = {};
+  if (arrived.has('overview')) out.overview = detail.overview;
+  if (arrived.has('durationMonths')) out.durationMonths = detail.durationMonths;
+  if (arrived.has('languages')) out.languages = detail.languages;
+  if (arrived.has('startDates')) out.startDates = detail.startDates;
+  if (arrived.has('fees')) out.fees = detail.fees;
+  if (arrived.has('requirements')) out.requirements = detail.requirements;
+  if (arrived.has('languageTests')) out.languageTests = detail.languageTests;
+  if (arrived.has('deadlines')) out.deadlines = detail.deadlines;
+  if (arrived.has('route')) out.route = detail.route;
+  if (arrived.has('scholarships')) out.scholarships = detail.scholarships;
+  if (arrived.has('applyUrl')) out.applyUrl = detail.applyUrl;
+  return out;
+}
+
 function abortError(signal: AbortSignal): unknown {
   return signal.reason ?? new Error('Aborted');
 }
@@ -176,6 +197,8 @@ function abortError(signal: AbortSignal): unknown {
 /** Page discovery gets 12s; the whole open is cancelled at 30s so nothing runs forever. */
 const DETAIL_PAGE_DEADLINE_MS = 10_000;
 const RUN_BUDGET_MS = 40_000;
+/** First facts are capped at 12s: whatever sections streamed by then are shown. */
+const EXTRACT_TIMEOUT_MS = 12_000;
 const MAX_PAGES_PER_OPEN = 5;
 
 /**
@@ -405,16 +428,19 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
 
     // Layer 2: the portal page (BP only). A failure here never stops the page.
     let portalRow = row;
+    let sourceProgrammeUrl: string | null = null;
     if (row.source === 'bachelorsportal') {
       try {
-        const fetchPortal =
-          options.fetchPortal ??
+        const portalFn =
+          options.portal ??
           (options.fetchPort
-            ? (target: ProgrammeRow, sig?: AbortSignal) => fetchBpProgramme(target.sourceUrl, options.fetchPort!, { signal: sig })
+            ? (target: ProgrammeRow, sig?: AbortSignal) =>
+                fetchBpPortal(target, options.fetchPort!, deps, sig)
             : null);
-        if (fetchPortal) {
-          const fresh = await fetchPortal(row, signal);
-          portalRow = { ...row, ...fresh, sourceKey: row.sourceKey, sourceUrl: row.sourceUrl };
+        if (portalFn) {
+          const portal = await portalFn(row, signal);
+          portalRow = { ...row, ...portal.row, sourceKey: row.sourceKey, sourceUrl: row.sourceUrl };
+          sourceProgrammeUrl = portal.officialUrl;
           onEvent({ type: 'portal', row: portalRow });
         }
       } catch (error) {
@@ -432,6 +458,7 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
         discoverPages(target, {
           deps,
           lookup,
+          sourceProgrammeUrl,
           search: options.search ?? ((query, domains, inner) => openRouterSearch(deps, query, domains, inner)),
           signal: sig,
           deadline: started + DETAIL_PAGE_DEADLINE_MS,
@@ -470,6 +497,23 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
       return detail;
     }
 
+    let partialRaw: Partial<RawDetailExtraction> = {};
+    const emitPartial = (sections: Partial<RawDetailExtraction>) => {
+      partialRaw = { ...partialRaw, ...sections };
+      const keys = Object.keys(partialRaw);
+      if (keys.length === 0) return;
+      const partialDetail = buildDetail({
+        row: portalRow,
+        raw: withRawDefaults(partialRaw),
+        hits: discovery.hits,
+        officialUrl: discovery.officialUrl,
+        officialDomains: discovery.officialDomains,
+        checkedAt: now().toISOString(),
+        rules,
+      });
+      const event = partialFacts(partialDetail, keys);
+      if (Object.keys(event).length > 0) onEvent({ type: 'facts', detail: event });
+    };
     const extract =
       options.extract ??
       ((hits: SearchHit[], target: ProgrammeRow, who: Profile | null, sig?: AbortSignal) =>
@@ -478,15 +522,23 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
           title: target.title,
           countryCode: target.countryCode,
           diplomaHints: diplomaHints(who),
-        }, sig));
+        }, sig, emitPartial));
 
     let aiCalls = 0;
     let detail: ProgrammeDetail;
+    let partialOnly = false;
+    const extractController = new AbortController();
+    const extractTimer = setTimeout(
+      () => extractController.abort(new Error('Extraction timed out')),
+      EXTRACT_TIMEOUT_MS,
+    );
+    const forwardExtractAbort = () => extractController.abort(signal.reason);
+    signal.addEventListener('abort', forwardExtractAbort, { once: true });
     try {
       onEvent({ type: 'stage', stage: 'extracting' });
-      const result = await extract(discovery.hits, portalRow, profile, signal);
+      const result = await extract(discovery.hits, portalRow, profile, extractController.signal);
       aiCalls = result.aiCalls;
-      signal?.throwIfAborted();
+      if (caller?.aborted) throw abortError(caller);
       detail = buildDetail({
         row: portalRow,
         raw: result.raw,
@@ -526,15 +578,26 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
       });
     } catch (error) {
       if (caller?.aborted) throw abortError(caller);
+      partialOnly = true;
       deps.logger?.warn?.(`Programme extraction failed: ${error instanceof Error ? error.message : String(error)}`);
-      detail = emptyDetail(portalRow, discovery.officialUrl, now().toISOString());
-      detail.fees = rules
-        ? [{ status: rules.feeStatus.value === 'unknown' ? 'unknown' : rules.feeStatus.value, fee: notPublished<Money>(discovery.officialUrl) }]
-        : [];
+      detail = buildDetail({
+        row: portalRow,
+        raw: withRawDefaults(partialRaw),
+        hits: discovery.hits,
+        officialUrl: discovery.officialUrl,
+        officialDomains: discovery.officialDomains,
+        checkedAt: now().toISOString(),
+        rules,
+      });
+      const streamed = partialFacts(detail, Object.keys(partialRaw));
+      if (Object.keys(streamed).length > 0) onEvent({ type: 'facts', detail: streamed });
+    } finally {
+      clearTimeout(extractTimer);
+      signal.removeEventListener('abort', forwardExtractAbort);
     }
 
     if (caller?.aborted) throw abortError(caller);
-    if (options.cache && verifiedFactCount(detail) > 0 && !signal.aborted) {
+    if (options.cache && !partialOnly && verifiedFactCount(detail) > 0 && !signal.aborted) {
       await options.cache.put(rowKey, { detail, fingerprints, checkedAt: detail.checkedAt });
     }
 

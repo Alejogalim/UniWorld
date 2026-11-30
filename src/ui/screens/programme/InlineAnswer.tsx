@@ -4,7 +4,6 @@ import type { Diploma, DiplomaKind, LanguageTest, LanguageTestKind, Profile, Pro
 import { Button } from '@/ui/components/ui/button';
 import { Input, Select } from '@/ui/components/Input';
 import { COUNTRY_CODES, countryName } from '@/ui/data/countries';
-import type { DetailAnswerField } from '@/store/programmeDetail';
 
 const DIPLOMA_KINDS: DiplomaKind[] = ['IB', 'AP', 'US_HSD', 'A_LEVELS', 'EUROPEAN_BAC', 'NATIONAL'];
 const TEST_KINDS: LanguageTestKind[] = ['IELTS', 'TOEFL', 'DUOLINGO', 'PTE', 'CAMBRIDGE'];
@@ -27,7 +26,7 @@ export function parseSubjects(text: string): { name: string; level: 'HL' | 'SL';
 interface InlineAnswerProps {
   field: ProfileField;
   profile: Profile;
-  onSave(field: DetailAnswerField, storedValue: unknown, patch: Partial<Profile>): Promise<void>;
+  onSave(patch: Partial<Profile>): Promise<void>;
 }
 
 /**
@@ -44,10 +43,10 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
 
-  const save = async (storedValue: unknown, patch: Partial<Profile>, fieldName: DetailAnswerField) => {
+  const save = async (patch: Partial<Profile>) => {
     setSaving(true);
     try {
-      await onSave(fieldName, storedValue, patch);
+      await onSave(patch);
       setDone(true);
     } finally {
       setSaving(false);
@@ -73,7 +72,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
         .map((code) => code.trim().toUpperCase())
         .filter((code) => /^[A-Z]{2}$/.test(code));
       if (codes.length === 0) return;
-      await save(codes, { nationalities: codes }, 'nationalities');
+      await save({ nationalities: codes });
     };
   } else if (field === 'residence') {
     control = (
@@ -85,7 +84,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
         ))}
       </Select>
     );
-    action = () => save(country, { residence: country }, 'residence');
+    action = () => save({ residence: country });
   } else if (field === 'residenceYears') {
     control = (
       <Input
@@ -99,7 +98,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
     );
     action = async () => {
       if (!Number.isFinite(numberValue) || numberValue < 0) return;
-      await save(numberValue, { residenceYears: numberValue }, 'residenceYears');
+      await save({ residenceYears: numberValue });
     };
   } else if (field === 'diploma') {
     control = (
@@ -122,7 +121,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
     );
     action = async () => {
       const diploma: Diploma = { kind, country };
-      await save(diploma, { diploma }, 'diploma');
+      await save({ diploma });
     };
   } else if (field === 'subjects') {
     control = (
@@ -137,7 +136,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
       const subjects = parseSubjects(value);
       if (subjects.length === 0) return;
       const grades = { ...(profile.grades ?? {}), ib: { ...(profile.grades?.ib ?? {}), subjects } };
-      await save(grades, { grades }, 'grades');
+      await save({ grades });
     };
   } else if (field === 'grades') {
     control = (
@@ -153,7 +152,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
     action = async () => {
       if (!Number.isFinite(numberValue)) return;
       const grades = { ...(profile.grades ?? {}), ib: { ...(profile.grades?.ib ?? {}), predictedTotal: numberValue } };
-      await save(grades, { grades }, 'grades');
+      await save({ grades });
     };
   } else if (field === 'languageTests') {
     control = (
@@ -179,7 +178,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
       if (!Number.isFinite(numberValue)) return;
       const test: LanguageTest = { kind: testKind, lang: 'en', score: numberValue };
       const tests = [...(profile.languageTests ?? []).filter((entry) => entry.kind !== testKind), test];
-      await save(tests, { languageTests: tests }, 'languageTests');
+      await save({ languageTests: tests });
     };
   } else if (field === 'intakeYear') {
     control = (
@@ -194,7 +193,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
     );
     action = async () => {
       if (!Number.isFinite(numberValue)) return;
-      await save(numberValue, { intakeYear: numberValue }, 'intakeYear');
+      await save({ intakeYear: numberValue });
     };
   } else if (field === 'priorDegree') {
     control = (
@@ -207,7 +206,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
     action = async () => {
       if (value === '') return;
       const priorDegree = value === 'yes';
-      await save(priorDegree, { priorDegree }, 'priorDegree');
+      await save({ priorDegree });
     };
   } else if (field === 'universityYearsCompleted') {
     control = (
@@ -222,7 +221,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
     );
     action = async () => {
       if (!Number.isFinite(numberValue)) return;
-      await save(numberValue, { universityYearsCompleted: numberValue }, 'universityYearsCompleted');
+      await save({ universityYearsCompleted: numberValue });
     };
   }
 

@@ -11,6 +11,7 @@ import type { RorStore } from '../grounding/rorStore';
 import type { CoreDeps } from '../ports';
 import type { CachedProgrammeDetail, ProgrammeDetailCache } from './cache';
 import { createProgrammeDetail, verifiedFactCount, type ProgrammeDetailOptions } from './index';
+import { completedSections, withRawDefaults } from './extraction';
 import {
   AU_PAGES,
   AU_RAW,
@@ -88,8 +89,8 @@ function engine(options: EngineOptions) {
         programmePageFound: true,
       };
     },
-    fetchPortal: options.portal
-      ? async (row) => ({ ...row, title: row.title })
+    portal: options.portal
+      ? async (row) => ({ row: { ...row, title: row.title }, officialUrl: null })
       : undefined,
     extract:
       options.extract ??
@@ -366,5 +367,33 @@ describe('fact model invariants', () => {
       expect(fact.source?.quote.length ?? 0).toBeGreaterThan(0);
       expect(fact.source?.url.startsWith('https://')).toBe(true);
     }
+  });
+});
+
+describe('streamed extraction sections', () => {
+  test('only complete top-level values are returned', () => {
+    const partial = '{"overview":{"value":"A programme","sourceUrl":"https://x","quote":"A programme"},"fees":[{"status":"international"';
+    const sections = completedSections(partial);
+    expect(Object.keys(sections)).toEqual(['overview']);
+    expect((sections.overview as { value: string }).value).toBe('A programme');
+  });
+
+  test('a closed reply returns every section, nested commas and braces included', () => {
+    const full = JSON.stringify({
+      overview: { value: 'A, B {C}', sourceUrl: null, quote: null },
+      fees: [{ status: 'home', amount: 0 }],
+      requirements: [{ diploma: 'IB', text: 'x, y' }],
+    });
+    const sections = completedSections(full);
+    expect(Object.keys(sections)).toEqual(['overview', 'fees', 'requirements']);
+    expect((sections.overview as { value: string }).value).toBe('A, B {C}');
+  });
+
+  test('defaults fill the sections that have not arrived', () => {
+    const raw = withRawDefaults({ overview: { value: 'x', sourceUrl: null, quote: null } });
+    expect(raw.overview.value).toBe('x');
+    expect(raw.fees).toEqual([]);
+    expect(raw.route.name).toBeNull();
+    expect(raw.applyUrl.value).toBeNull();
   });
 });

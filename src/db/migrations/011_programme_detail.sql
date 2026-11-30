@@ -11,10 +11,12 @@ CREATE TABLE IF NOT EXISTS programme_detail_cache (
 
 CREATE INDEX IF NOT EXISTS idx_programme_detail_checked_at ON programme_detail_cache (checked_at);
 
--- Plan-44 profile answers asked inline on the detail page ("one more answer"), stored per field so they
--- survive the next open without migrating the base profile table.
-CREATE TABLE IF NOT EXISTS profile_detail_answer (
-  field      TEXT PRIMARY KEY,
-  value_json TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
+-- Plan-44 profile answers (asked once, or inline on the programme page) live on the profile itself.
+ALTER TABLE profile ADD COLUMN nationalities_json TEXT NULL;
+ALTER TABLE profile ADD COLUMN residence_years INTEGER NULL;
+ALTER TABLE profile ADD COLUMN diploma_json TEXT NULL;
+ALTER TABLE profile ADD COLUMN language_tests_json TEXT NULL;
+ALTER TABLE profile ADD COLUMN intake_year INTEGER NULL;
+ALTER TABLE profile ADD COLUMN prior_degree INTEGER NULL;
+ALTER TABLE profile ADD COLUMN university_years_completed INTEGER NULL;
+ALTER TABLE profile ADD COLUMN budget_json TEXT NULL;

@@ -1,6 +1,8 @@
 import { create } from 'zustand';
-import type { Grades, Profile, Level, Lang } from '@/core/contracts';
+import type { Diploma, Grades, LanguageTest, Profile, Level, Lang } from '@/core/contracts';
 import { getDb } from '@/db/client';
+
+type Budget = NonNullable<Profile['budget']>;
 
 interface ProfileState {
   profile: Profile | null;
@@ -17,11 +19,29 @@ interface ProfileRow {
   residence_country: string | null;
   program: Profile['program'];
   grades_json: string | null;
+  nationalities_json: string | null;
+  residence_years: number | null;
+  diploma_json: string | null;
+  language_tests_json: string | null;
+  intake_year: number | null;
+  prior_degree: number | null;
+  university_years_completed: number | null;
+  budget_json: string | null;
 }
 
 interface LanguageRow {
   lang_code: string;
   level: Level;
+}
+
+/** A JSON column that a hand-edited database could have corrupted. */
+function parseJson<T>(value: string | null): T | null {
+  if (!value) return null;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return null;
+  }
 }
 
 export const useProfile = create<ProfileState>((set) => ({
@@ -31,7 +51,10 @@ export const useProfile = create<ProfileState>((set) => ({
   async load() {
     const db = await getDb();
     const rows = await db.select<ProfileRow[]>(
-      'SELECT name, primary_lang, ui_lang, citizenship_country, residence_country, program, grades_json FROM profile WHERE id = 1',
+      `SELECT name, primary_lang, ui_lang, citizenship_country, residence_country, program, grades_json,
+              nationalities_json, residence_years, diploma_json, language_tests_json, intake_year,
+              prior_degree, university_years_completed, budget_json
+       FROM profile WHERE id = 1`,
     );
     if (rows.length === 0) {
       set({ profile: null, loaded: true });
@@ -50,7 +73,23 @@ export const useProfile = create<ProfileState>((set) => ({
     };
     if (row.citizenship_country) profile.citizenship = row.citizenship_country;
     if (row.residence_country) profile.residence = row.residence_country;
-    if (row.grades_json) profile.grades = JSON.parse(row.grades_json) as Grades;
+    const grades = parseJson<Grades>(row.grades_json);
+    if (grades) profile.grades = grades;
+    // ----- plan 44 fields (asked once, or inline from the programme page) -----
+    const nationalities = parseJson<string[]>(row.nationalities_json);
+    if (nationalities) profile.nationalities = nationalities;
+    if (row.residence_years !== null) profile.residenceYears = row.residence_years;
+    const diploma = parseJson<Diploma>(row.diploma_json);
+    if (diploma) profile.diploma = diploma;
+    const languageTests = parseJson<LanguageTest[]>(row.language_tests_json);
+    if (languageTests) profile.languageTests = languageTests;
+    if (row.intake_year !== null) profile.intakeYear = row.intake_year;
+    if (row.prior_degree !== null) profile.priorDegree = row.prior_degree === 1;
+    if (row.university_years_completed !== null) {
+      profile.universityYearsCompleted = row.university_years_completed;
+    }
+    const budget = parseJson<Budget>(row.budget_json);
+    if (budget) profile.budget = budget;
     set({ profile, loaded: true });
   },
 
@@ -58,12 +97,20 @@ export const useProfile = create<ProfileState>((set) => ({
     const db = await getDb();
     const now = new Date().toISOString();
     const grades = p.grades ? JSON.stringify(p.grades) : null;
+    const nationalities = p.nationalities ? JSON.stringify(p.nationalities) : null;
+    const diploma = p.diploma ? JSON.stringify(p.diploma) : null;
+    const languageTests = p.languageTests ? JSON.stringify(p.languageTests) : null;
+    const budget = p.budget ? JSON.stringify(p.budget) : null;
     // lang_code is the primary key: a repeated code would fail the insert and lose the list, so keep one row per code.
     const languages = [...new Map(p.languages.map((l) => [l.lang as Lang, l.level])).entries()];
     try {
       await db.execute(
-        `INSERT INTO profile (id, name, primary_lang, ui_lang, citizenship_country, residence_country, program, grades_json, created_at, updated_at)
-         VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $8)
+        `INSERT INTO profile (
+           id, name, primary_lang, ui_lang, citizenship_country, residence_country, program, grades_json,
+           nationalities_json, residence_years, diploma_json, language_tests_json, intake_year,
+           prior_degree, university_years_completed, budget_json, created_at, updated_at
+         )
+         VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name,
            primary_lang = excluded.primary_lang,
@@ -72,6 +119,14 @@ export const useProfile = create<ProfileState>((set) => ({
            residence_country = excluded.residence_country,
            program = excluded.program,
            grades_json = excluded.grades_json,
+           nationalities_json = excluded.nationalities_json,
+           residence_years = excluded.residence_years,
+           diploma_json = excluded.diploma_json,
+           language_tests_json = excluded.language_tests_json,
+           intake_year = excluded.intake_year,
+           prior_degree = excluded.prior_degree,
+           university_years_completed = excluded.university_years_completed,
+           budget_json = excluded.budget_json,
            updated_at = excluded.updated_at`,
         [
           p.name,
@@ -81,6 +136,14 @@ export const useProfile = create<ProfileState>((set) => ({
           p.residence ?? null,
           p.program,
           grades,
+          nationalities,
+          p.residenceYears ?? null,
+          diploma,
+          languageTests,
+          p.intakeYear ?? null,
+          p.priorDegree === undefined ? null : p.priorDegree ? 1 : 0,
+          p.universityYearsCompleted ?? null,
+          budget,
           now,
         ],
       );

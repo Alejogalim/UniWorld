@@ -103,6 +103,83 @@ export const detailExtractionSchema = z.object({
   applyUrl: rawFactSchema,
 });
 
+/** A complete raw shape with every fact null: what a partial stream starts from. */
+export function emptyRaw(): RawDetailExtraction {
+  const emptyFact = { value: null, sourceUrl: null, quote: null };
+  return {
+    overview: { ...emptyFact },
+    durationMonths: { ...emptyFact },
+    languages: { ...emptyFact },
+    startDates: { ...emptyFact },
+    fees: [],
+    deadlines: [],
+    route: { name: null, url: null, sourceUrl: null, quote: null },
+    requirements: [],
+    languageTests: [],
+    scholarships: { ...emptyFact },
+    applyUrl: { ...emptyFact },
+  };
+}
+
+export function withRawDefaults(partial: Partial<RawDetailExtraction>): RawDetailExtraction {
+  return { ...emptyRaw(), ...partial };
+}
+
+/**
+ * The top-level keys whose JSON values are already complete in a partially
+ * streamed reply. Nested commas and braces inside strings are respected, so a
+ * section is emitted only once its value can be parsed.
+ */
+export function completedSections(text: string): Record<string, unknown> {
+  const open = text.indexOf('{');
+  if (open < 0) return {};
+  const segments: string[] = [];
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let start = open + 1;
+  let closed = false;
+  for (let i = open + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{' || ch === '[') {
+      depth += 1;
+    } else if (ch === '}' || ch === ']') {
+      if (depth === 0) {
+        segments.push(text.slice(start, i));
+        closed = true;
+        break;
+      }
+      depth -= 1;
+    } else if (ch === ',' && depth === 0) {
+      segments.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (!closed) segments.push(text.slice(start));
+
+  const out: Record<string, unknown> = {};
+  for (const segment of segments) {
+    const trimmed = segment.trim();
+    const match = /^"([^"]+)"\s*:\s*([\s\S]+)$/.exec(trimmed);
+    if (!match) continue;
+    try {
+      const parsed = JSON.parse(`{${trimmed}}`) as Record<string, unknown>;
+      if (match[1]! in parsed) out[match[1]!] = parsed[match[1]!];
+    } catch {
+      // The value is still arriving.
+    }
+  }
+  return out;
+}
+
 const NULLABLE_STRING = { anyOf: [{ type: 'string' }, { type: 'null' }] };
 const NULLABLE_NUMBER = { anyOf: [{ type: 'number' }, { type: 'null' }] };
 
@@ -288,17 +365,22 @@ export async function callDetailExtraction(
   hits: SearchHit[],
   context: ExtractionContext,
   signal?: AbortSignal,
+  onSection?: (sections: Partial<RawDetailExtraction>) => void,
 ): Promise<{ raw: RawDetailExtraction; aiCalls: number; model: string }> {
   const { client, choice } = await createJobClient(deps, 'extract', null, undefined, signal);
   let aiCalls = 0;
+  const schema = DETAIL_JSON_SCHEMA;
   const raw = await callJson({
     schema: detailExtractionSchema,
     messages: detailExtractionMessages(hits, context),
     complete: (messages, attempt) => {
       aiCalls += 1;
-      return client.chat(messages, {
+      let buffer = '';
+      const emitted = new Set<string>();
+      const sections: Partial<RawDetailExtraction> = {};
+      return client.stream(messages, {
         json: true,
-        jsonSchema: DETAIL_JSON_SCHEMA,
+        jsonSchema: schema,
         // The job is chosen with reasoning off; passing it stops a model that
         // thinks by default from spending the whole budget on hidden reasoning
         // and returning an empty reply.
@@ -306,6 +388,19 @@ export async function callDetailExtraction(
         temperature: 0.1,
         maxTokens: attempt === 0 ? 4_000 : 6_000,
         signal,
+        onToken: (token) => {
+          if (!onSection) return;
+          buffer += token;
+          const complete = completedSections(buffer);
+          let changed = false;
+          for (const [key, value] of Object.entries(complete)) {
+            if (emitted.has(key)) continue;
+            emitted.add(key);
+            (sections as Record<string, unknown>)[key] = value;
+            changed = true;
+          }
+          if (changed) onSection({ ...sections });
+        },
       });
     },
     logger: deps.logger,

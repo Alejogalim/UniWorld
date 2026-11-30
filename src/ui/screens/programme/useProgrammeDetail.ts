@@ -10,15 +10,7 @@ import type {
 } from '@/core/contracts';
 import { computeVerdicts } from '@/core/detail/verdicts';
 import { evaluateCountryRules } from '@/core/rules/index';
-import type { SqlClient } from '@/core/ports';
-import { getDb } from '@/db/client';
 import { useProfile } from '@/store/profile';
-import {
-  loadProfileAnswers,
-  mergeProfileAnswers,
-  saveProfileAnswer,
-  type DetailAnswerField,
-} from '@/store/programmeDetail';
 
 export type DetailStage = 'loading' | 'finding_pages' | 'reading' | 'extracting' | 'done';
 
@@ -42,20 +34,11 @@ export interface ProgrammeDetailModel {
   busy: boolean;
   profile: Profile | null;
   refresh(): void;
-  /** Saves one inline answer and recomputes the verdicts on device, no network. */
-  saveAnswer(field: DetailAnswerField, storedValue: unknown, patch: Partial<Profile>): Promise<void>;
+  /** Saves one inline answer to the profile and recomputes the verdicts on device, no network. */
+  saveAnswer(patch: Partial<Profile>): Promise<void>;
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-/** The app's plugin-sql handle is `select`/`execute`; the core talks `query`/`execute`. */
-async function detailSql(): Promise<SqlClient> {
-  const db = await getDb();
-  return {
-    query: (sql, params) => db.select(sql, params as unknown[]),
-    execute: (sql, params) => db.execute(sql, params as unknown[]),
-  };
-}
 
 /**
  * Runs the programme detail layers for one row: rules first, then the portal,
@@ -64,10 +47,9 @@ async function detailSql(): Promise<SqlClient> {
  */
 export function useProgrammeDetail(row: ProgrammeRow | null): ProgrammeDetailModel | null {
   const core = useCore();
-  const baseProfile = useProfile((state) => state.profile);
+  const profile = useProfile((state) => state.profile);
   const profileLoaded = useProfile((state) => state.loaded);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const profileRef = useRef<Profile | null>(null);
+  const profileRef = useRef<Profile | null>(profile);
 
   const [rules, setRules] = useState<CountryRulesResult | null>(null);
   const [partial, setPartial] = useState<Partial<ProgrammeDetail>>({});
@@ -87,25 +69,9 @@ export function useProgrammeDetail(row: ProgrammeRow | null): ProgrammeDetailMod
     if (!profileLoaded) void useProfile.getState().load().catch(() => undefined);
   }, [profileLoaded]);
 
-  // Base profile + the plan-44 answers stored by this page.
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!baseProfile) {
-        profileRef.current = null;
-        setProfile(null);
-        return;
-      }
-      const answers = await loadProfileAnswers(await detailSql());
-      if (cancelled) return;
-      const merged = mergeProfileAnswers(baseProfile, answers);
-      profileRef.current = merged;
-      setProfile(merged);
-    })().catch((err: unknown) => console.warn('Could not load profile answers', err));
-    return () => {
-      cancelled = true;
-    };
-  }, [baseProfile]);
+    profileRef.current = profile;
+  }, [profile]);
 
   const apply = useCallback((event: DetailEvent) => {
     switch (event.type) {
@@ -166,13 +132,12 @@ export function useProgrammeDetail(row: ProgrammeRow | null): ProgrammeDetailMod
   }, [row?.source, row?.sourceKey, run]);
 
   const saveAnswer = useCallback(
-    async (field: DetailAnswerField, storedValue: unknown, patch: Partial<Profile>) => {
-      await saveProfileAnswer(await detailSql(), field, storedValue);
-      const current = profileRef.current;
+    async (patch: Partial<Profile>) => {
+      const current = useProfile.getState().profile;
       if (!current) return;
       const next: Profile = { ...current, ...patch };
+      await useProfile.getState().save(next);
       profileRef.current = next;
-      setProfile(next);
       if (!row) return;
       const nextRules = evaluateCountryRules(row.countryCode, next);
       rulesRef.current = nextRules;

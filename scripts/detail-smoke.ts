@@ -7,7 +7,7 @@
  * Six real programmes (DE, NL, UK, FR, AU, US), real registry, real crawler,
  * real extraction. Keys: OPENROUTER_API_KEY / COMMANDCODE_API_KEY from the
  * shell, otherwise the app keychain entry (read through `secret-tool`, never
- * printed). Hard cap: $0.10 estimated for the whole run.
+ * printed). Hard cap: $0.05 estimated for the whole run (`--country` picks one).
  */
 import path from 'node:path';
 import type { Profile, ProgrammeRow, Provider } from '../src/core/contracts';
@@ -26,7 +26,7 @@ const DB_PATH = path.join(ROOT, 'data', 'registry.sqlite');
 /** Estimated unit costs; the point is a ceiling, not an invoice. */
 const COST_PER_EXTRACTION = 0.0015;
 const COST_PER_SEARCH = 0.007;
-const MAX_SPEND_USD = 0.1;
+const MAX_SPEND_USD = 0.05;
 
 class ScriptSecrets implements SecretStore {
   async get(provider: Provider): Promise<string | null> {
@@ -166,7 +166,9 @@ interface ResultLine {
 function args(argv: string[]) {
   const limitAt = argv.indexOf('--limit');
   const limit = limitAt >= 0 ? Math.max(1, Number(argv[limitAt + 1]) || ROWS.length) : ROWS.length;
-  return { limit, json: argv.includes('--json'), debug: argv.includes('--debug') };
+  const countryAt = argv.indexOf('--country');
+  const country = countryAt >= 0 ? (argv[countryAt + 1] ?? '').toUpperCase() : null;
+  return { limit, country, json: argv.includes('--json'), debug: argv.includes('--debug') };
 }
 
 async function main(): Promise<void> {
@@ -235,7 +237,10 @@ async function main(): Promise<void> {
   const results: ResultLine[] = [];
   let spent = 0;
 
-  for (const row of ROWS.slice(0, options.limit)) {
+  const selected = options.country
+    ? ROWS.filter((row) => row.countryCode === options.country)
+    : ROWS;
+  for (const row of selected.slice(0, options.limit)) {
     if (spent + COST_PER_EXTRACTION + COST_PER_SEARCH > MAX_SPEND_USD) {
       console.log(`Stopping: estimated spend would pass $${MAX_SPEND_USD.toFixed(2)}.`);
       break;
@@ -304,7 +309,9 @@ async function main(): Promise<void> {
         .join('\n'),
     );
   }
-  console.log(`\nEstimated spend: $${spent.toFixed(4)} (cap $${MAX_SPEND_USD.toFixed(2)})`);
+  const searched = results.filter((line) => line.searches > 0).length;
+  console.log(`\nPaid searches used: ${searched}/${results.length} (sitemap/source first)`);
+  console.log(`Estimated spend: $${spent.toFixed(4)} (cap $${MAX_SPEND_USD.toFixed(2)})`);
 }
 
 void main()

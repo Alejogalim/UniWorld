@@ -1,22 +1,12 @@
 /**
  * SQLite persistence for the programme detail page (migration 011).
  *
- * - `SqlProgrammeDetailStore` is the shared per-programme cache: the
- *   diploma-neutral `ProgrammeDetail`, the fingerprint of the pages it read,
- *   and the checked date. Personal verdicts never go in here.
- * - The answer methods keep the plan-44 profile answers (nationalities,
- *   residence years, diploma, tests, intake...) so an inline "one more answer"
- *   survives the next open. They live in their own table because the base
- *   profile table predates them.
+ * `SqlProgrammeDetailStore` is the shared per-programme cache: the
+ * diploma-neutral `ProgrammeDetail`, the fingerprint of the pages it read, and
+ * the checked date. Personal verdicts never go in here; the plan-44 profile
+ * answers live on the profile row itself (`src/store/profile.ts`).
  */
-import type {
-  Diploma,
-  LanguageTest,
-  Money,
-  Profile,
-  ProfileField,
-  ProgrammeDetail,
-} from '../core/contracts';
+import type { ProgrammeDetail } from '../core/contracts';
 import type {
   CachedProgrammeDetail,
   PageFingerprint,
@@ -62,79 +52,4 @@ export class SqlProgrammeDetailStore implements ProgrammeDetailCache {
       ],
     );
   }
-}
-
-interface AnswerRow {
-  field: string;
-  value_json: string;
-}
-
-/** The plan-44 profile fields an inline answer may set. */
-const ANSWER_FIELDS = [
-  'nationalities',
-  'residence',
-  'residenceYears',
-  'diploma',
-  'grades',
-  'languageTests',
-  'intakeYear',
-  'priorDegree',
-  'universityYearsCompleted',
-  'budget',
-] as const;
-
-export type DetailAnswerField = (typeof ANSWER_FIELDS)[number];
-
-export async function loadProfileAnswers(
-  sql: SqlClient,
-): Promise<Partial<Pick<Profile, DetailAnswerField>>> {
-  const rows = await sql.query<AnswerRow>('SELECT field, value_json FROM profile_detail_answer');
-  const answers: Record<string, unknown> = {};
-  for (const row of rows) {
-    if (!(ANSWER_FIELDS as readonly string[]).includes(row.field)) continue;
-    try {
-      answers[row.field] = JSON.parse(row.value_json) as unknown;
-    } catch {
-      // A corrupted row is ignored: the next answer overwrites it.
-    }
-  }
-  return answers as Partial<Pick<Profile, DetailAnswerField>>;
-}
-
-export async function saveProfileAnswer(
-  sql: SqlClient,
-  field: DetailAnswerField,
-  value: unknown,
-): Promise<void> {
-  await sql.execute(
-    `INSERT OR REPLACE INTO profile_detail_answer (field, value_json, updated_at) VALUES (?, ?, ?)`,
-    [field, JSON.stringify(value), new Date().toISOString()],
-  );
-}
-
-/** The loaded answers merged over the base profile, without touching the base fields. */
-export function mergeProfileAnswers(
-  profile: Profile | null,
-  answers: Partial<Pick<Profile, DetailAnswerField>>,
-): Profile | null {
-  if (!profile) return null;
-  const merged: Profile = { ...profile };
-  if (answers.nationalities) merged.nationalities = answers.nationalities;
-  if (answers.residence) merged.residence = answers.residence;
-  if (typeof answers.residenceYears === 'number') merged.residenceYears = answers.residenceYears;
-  if (answers.diploma) merged.diploma = answers.diploma as Diploma;
-  if (answers.grades) merged.grades = answers.grades as Profile['grades'];
-  if (answers.languageTests) merged.languageTests = answers.languageTests as LanguageTest[];
-  if (typeof answers.intakeYear === 'number') merged.intakeYear = answers.intakeYear;
-  if (typeof answers.priorDegree === 'boolean') merged.priorDegree = answers.priorDegree;
-  if (typeof answers.universityYearsCompleted === 'number') {
-    merged.universityYearsCompleted = answers.universityYearsCompleted;
-  }
-  if (answers.budget) merged.budget = answers.budget as { maxPerYear: Money } | { freeOnly: true };
-  return merged;
-}
-
-/** Which profile field an answer sets when the verdict asked for `subjects`. */
-export function answerFieldFor(field: ProfileField): DetailAnswerField {
-  return field === 'subjects' ? 'grades' : field;
 }

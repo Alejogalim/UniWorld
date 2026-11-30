@@ -8,11 +8,7 @@ import type { CoreDeps } from './ports';
 import { SqlSearchCache } from '../store/search';
 import { SqlDetailCache } from '../store/detailCache';
 import { SqlCounselorStore } from '../store/counselor';
-import {
-  SqlProgrammeDetailStore,
-  loadProfileAnswers,
-  mergeProfileAnswers,
-} from '../store/programmeDetail';
+import { SqlProgrammeDetailStore } from '../store/programmeDetail';
 
 /**
  * A `FetchPort` for the Bachelorsportal page: plain HTTP through the app's
@@ -65,17 +61,11 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
   const programmeStore =
     options.programmeCache ??
     (deps.sql ? new SqlProgrammeDetailStore(deps.sql) : undefined);
-  // Inline "one more answer" fields live beside the profile; both are read here.
-  const loadProfile = async () => {
-    const profile = await deps.profile.get();
-    if (!profile || !deps.sql) return profile;
-    return mergeProfileAnswers(profile, await loadProfileAnswers(deps.sql));
-  };
   const programmeDetail = createProgrammeDetail({
     deps,
     ror,
     cache: programmeStore,
-    profile: loadProfile,
+    profile: () => deps.profile.get(),
     fetchPort: options.fetchPort ?? defaultFetchPort(deps),
     now: deps.now,
   });
