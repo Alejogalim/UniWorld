@@ -296,6 +296,30 @@ describe('programme detail — cache and abort', () => {
     expect(verifiedFactCount(second.detail)).toBe(verifiedFactCount(first.detail));
   });
 
+  test('the shared cache keeps the programme, not the opener\'s own fee status', async () => {
+    const h = harness();
+    const first = await run(
+      FR_ROW,
+      { profile: BASE, pages: FR_PAGES, raw: FR_RAW, officialUrl: FR_PROGRAMME_URL },
+      h,
+    );
+    // BASE is outside the EU, so their own status row is synthesized for them.
+    expect(first.detail.fees.map((entry) => entry.status)).toContain('international');
+    const cached = [...h.cache.rows.values()][0]!;
+    expect(cached.detail.fees.map((entry) => entry.status)).not.toContain('international');
+
+    // The next student gets their own row, never the first student's.
+    h.events.length = 0;
+    const second = await run(
+      FR_ROW,
+      { profile: EU_NATIONAL, pages: FR_PAGES, raw: FR_RAW, officialUrl: FR_PROGRAMME_URL },
+      h,
+    );
+    const statuses = second.detail.fees.map((entry) => entry.status);
+    expect(statuses).toContain('eu');
+    expect(statuses).not.toContain('international');
+  });
+
   test('a refresh with unchanged pages re-checks without another extraction', async () => {
     const h = harness();
     await run(DE_ROW, { profile: IB_PROFILE, pages: DE_PAGES, raw: DE_RAW, officialUrl: DE_PROGRAMME_URL }, h);

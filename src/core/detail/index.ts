@@ -15,6 +15,7 @@ import type {
   CheckedFact,
   CountryRulesResult,
   DetailEvent,
+  FeeStatus,
   Lang,
   LanguageTestKind,
   Money,
@@ -170,6 +171,32 @@ export function verifiedFactCount(detail: ProgrammeDetail): number {
     ...detail.languageTests.map((entry) => entry.min),
   ];
   return facts.filter((fact) => fact.status === 'verified' || fact.status === 'conflicting').length;
+}
+
+/** The fee status this student has, as the country rules resolved it; null while still unknown. */
+function ownFeeStatus(rules: CountryRulesResult | null): FeeStatus | null {
+  const status = rules?.feeStatus.value;
+  return status && status !== 'unknown' ? status : null;
+}
+
+/**
+ * The fee row synthesized for the opener's own status belongs to that student,
+ * not to the programme: it is dropped before the shared cache is written, and
+ * re-added for whichever student opens the page next.
+ */
+function sharedDetail(detail: ProgrammeDetail, rules: CountryRulesResult | null): ProgrammeDetail {
+  const status = ownFeeStatus(rules);
+  if (!status) return detail;
+  const fees = detail.fees.filter(
+    (entry) => !(entry.status === status && entry.fee.status === 'not_published'),
+  );
+  return fees.length === detail.fees.length ? detail : { ...detail, fees };
+}
+
+function withOwnFeeRow(detail: ProgrammeDetail, rules: CountryRulesResult | null): ProgrammeDetail {
+  const status = ownFeeStatus(rules);
+  if (!status || detail.fees.some((entry) => entry.status === status)) return detail;
+  return { ...detail, fees: [...detail.fees, { status, fee: notPublished<Money>(detail.officialUrl) }] };
 }
 
 /** Only the sections that actually arrived, so a streaming page never shows a premature "Not published". */
@@ -420,7 +447,7 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
     const cached = options.cache ? await options.cache.get(rowKey) : null;
     if (cached && cacheIsFresh(cached.checkedAt, now()) && !opts.refresh) {
       signal?.throwIfAborted();
-      const detail = cached.detail;
+      const detail = withOwnFeeRow(cached.detail, rules);
       if (profile) onEvent({ type: 'verdicts', verdicts: computeVerdicts(detail, rules, profile, now().getTime()) });
       onEvent({ type: 'done', detail, usage: usageOf(started, 0, 0, 0) });
       return detail;
@@ -488,9 +515,13 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
     // Unchanged pages: no AI call, only a fresh checked date.
     const fingerprints = fingerprintsOf(discovery.hits);
     if (cached && sameFingerprints(cached.fingerprints, fingerprints)) {
-      const detail = touchDetail(cached.detail, now().toISOString());
+      const detail = withOwnFeeRow(touchDetail(cached.detail, now().toISOString()), rules);
       if (options.cache) {
-        await options.cache.put(rowKey, { detail, fingerprints, checkedAt: detail.checkedAt });
+        await options.cache.put(rowKey, {
+          detail: sharedDetail(detail, rules),
+          fingerprints,
+          checkedAt: detail.checkedAt,
+        });
       }
       if (profile) onEvent({ type: 'verdicts', verdicts: computeVerdicts(detail, rules, profile, now().getTime()) });
       onEvent({ type: 'done', detail, usage: usageOf(started, discovery.hits.length, discovery.searches, 0) });
@@ -598,7 +629,11 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
 
     if (caller?.aborted) throw abortError(caller);
     if (options.cache && !partialOnly && verifiedFactCount(detail) > 0 && !signal.aborted) {
-      await options.cache.put(rowKey, { detail, fingerprints, checkedAt: detail.checkedAt });
+      await options.cache.put(rowKey, {
+        detail: sharedDetail(detail, rules),
+        fingerprints,
+        checkedAt: detail.checkedAt,
+      });
     }
 
     if (profile) onEvent({ type: 'verdicts', verdicts: computeVerdicts(detail, rules, profile, now().getTime()) });
