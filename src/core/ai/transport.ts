@@ -1,4 +1,5 @@
 import type { HttpResponseLike } from '../ports';
+import type { TokenUsage } from './types';
 
 /**
  * Adds a wall-clock cap to a provider call so a stalled request cannot hang a
@@ -92,99 +93,237 @@ export function looksTruncated(content: string, finishReason: string | null): bo
 }
 
 interface SseChunk {
-  choices?: { delta?: { content?: string | null } }[];
+  choices?: {
+    delta?: { content?: string | null };
+    message?: { content?: string | null };
+    finish_reason?: string | null;
+  }[];
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+    cost?: number;
+    cost_usd?: number;
+  } | null;
+  error?: unknown;
+  type?: string;
+  message?: string;
+}
+
+function numberOrUndefined(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/** Maps OpenAI-style and OpenRouter-style usage fields onto one shape. */
+function usageFrom(chunk: SseChunk): TokenUsage | undefined {
+  const usage = chunk.usage;
+  if (!usage || typeof usage !== 'object') return undefined;
+  const mapped: TokenUsage = {
+    promptTokens: numberOrUndefined(usage.prompt_tokens),
+    completionTokens: numberOrUndefined(usage.completion_tokens),
+    totalTokens: numberOrUndefined(usage.total_tokens),
+    costUsd: numberOrUndefined(usage.cost) ?? numberOrUndefined(usage.cost_usd),
+  };
+  return Object.values(mapped).some((value) => value !== undefined) ? mapped : undefined;
+}
+
+/** Usage from a non-streamed completion payload, when the provider reports it. */
+export function extractUsage(payload: unknown): TokenUsage | undefined {
+  return usageFrom(payload as SseChunk);
+}
+
+/** The message of an in-stream error frame (`{"error": …}` or `{"type":"error"}`), or null. */
+function streamError(chunk: SseChunk): string | null {
+  if (chunk.error !== undefined && chunk.error !== null) {
+    if (typeof chunk.error === 'string') return chunk.error;
+    const nested = chunk.error as { message?: unknown; code?: unknown } | null;
+    if (typeof nested?.message === 'string') return nested.message;
+    if (typeof nested?.code === 'string') return nested.code;
+    return 'The AI provider reported an error mid-reply.';
+  }
+  if (chunk.type === 'error') {
+    return typeof chunk.message === 'string' && chunk.message.trim()
+      ? chunk.message
+      : 'The AI provider reported an error mid-reply.';
+  }
+  return null;
+}
+
+function abortReason(signal: AbortSignal): unknown {
+  const reason = signal.reason;
+  if (reason !== undefined && reason !== null) return reason;
+  // Older webviews expose no reason; a named error keeps the caller's abort check meaningful.
+  const error = new Error('Aborted.');
+  error.name = 'AbortError';
+  return error;
+}
+
+/** Rejects as soon as `signal` aborts; the read itself may not observe the signal (tauri http). */
+function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(abortReason(signal));
+  let onAbort: (() => void) | null = null;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(abortReason(signal));
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  return Promise.race([promise, aborted]).finally(() => {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+  });
+}
+
+export interface ConsumeSseOptions {
+  onToken: (token: string) => void;
+  /** No bytes for this long means the stream is dead. `0` disables the watchdog. */
+  idleTimeoutMs?: number;
+  signal?: AbortSignal;
+  onUsage?: (usage: TokenUsage) => void;
+}
+
+export interface SseCompletion {
+  content: string;
+  finishReason: string | null;
+  usage?: TokenUsage;
+}
+
+function applyChunk(chunk: SseChunk, state: SseCompletion, options: ConsumeSseOptions): void {
+  const error = streamError(chunk);
+  if (error !== null) throw new ProviderError(error);
+  const choice = chunk.choices?.[0];
+  const token = choice?.delta?.content ?? choice?.message?.content ?? '';
+  if (token) {
+    state.content += token;
+    options.onToken(token);
+  }
+  if (choice?.finish_reason) state.finishReason = choice.finish_reason;
+  const usage = usageFrom(chunk);
+  if (usage) {
+    state.usage = usage;
+    options.onUsage?.(usage);
+  }
 }
 
 /**
- * Reads an SSE response token by token. Falls back to a single text body when
- * the adapter cannot expose a stream (some Tauri http builds).
+ * Reads an SSE response token by token, with an idle watchdog and mid-stream
+ * error frames surfaced as `ProviderError`. Falls back to a single text body
+ * when the adapter cannot expose a stream (some Tauri http builds).
  */
-export async function consumeSse(
+export async function consumeSseDetailed(
   response: HttpResponseLike,
-  onToken: (token: string) => void,
-): Promise<string> {
+  options: ConsumeSseOptions,
+): Promise<SseCompletion> {
+  const state: SseCompletion = { content: '', finishReason: null };
   const body = response.body;
   if (!body) {
     const text = await response.text();
     // Some adapters (notably tauri-plugin-http) do not expose a stream body,
     // but the full SSE payload is still available as text.
     if (/^\s*data:/m.test(text)) {
-      let full = '';
       for (const line of text.split(/\r?\n/)) {
         const trimmed = line.trim();
         if (!trimmed.startsWith('data:')) continue;
         const data = trimmed.slice(5).trim();
         if (!data || data === '[DONE]') continue;
         try {
-          const chunk = JSON.parse(data) as SseChunk;
-          const token = chunk.choices?.[0]?.delta?.content ?? '';
-          if (token) {
-            full += token;
-            onToken(token);
-          }
-        } catch {
+          applyChunk(JSON.parse(data) as SseChunk, state, options);
+        } catch (error) {
+          if (error instanceof ProviderError) throw error;
           // ignore malformed lines
         }
       }
-      if (full) return full;
+      if (state.content) return state;
     }
     try {
       const payload: unknown = JSON.parse(text);
-      const content = extractContent(payload).content;
-      if (content) onToken(content);
-      return content;
+      const extracted = extractContent(payload);
+      if (extracted.content) {
+        state.content += extracted.content;
+        options.onToken(extracted.content);
+      }
+      state.finishReason = extracted.finishReason;
+      const usage = usageFrom(payload as SseChunk);
+      if (usage) {
+        state.usage = usage;
+        options.onUsage?.(usage);
+      }
     } catch {
-      return '';
+      // no usable body
     }
+    return state;
   }
 
   const reader = body.getReader();
   const decoder = new TextDecoder();
+  const idleTimeoutMs = options.idleTimeoutMs ?? 0;
   let buffer = '';
-  let full = '';
 
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() ?? '';
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) continue;
-      const data = trimmed.slice(5).trim();
-      if (!data || data === '[DONE]') continue;
+  try {
+    for (;;) {
+      if (options.signal?.aborted) throw abortReason(options.signal);
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const read = reader.read();
+      const watched =
+        idleTimeoutMs > 0
+          ? Promise.race([
+              read,
+              new Promise<never>((_, reject) => {
+                timer = setTimeout(() => {
+                  // Reject first: cancelling settles the pending read and would win the race.
+                  reject(new ProviderError('The AI stopped responding. Try again.'));
+                  void reader.cancel().catch(() => undefined);
+                }, idleTimeoutMs);
+              }),
+            ])
+          : read;
+      let result: Awaited<ReturnType<typeof reader.read>>;
       try {
-        const chunk = JSON.parse(data) as SseChunk;
-        const token = chunk.choices?.[0]?.delta?.content ?? '';
-        if (token) {
-          full += token;
-          onToken(token);
+        result = options.signal ? await raceAbort(watched, options.signal) : await watched;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (result.done) break;
+      buffer += decoder.decode(result.value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const data = trimmed.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+        try {
+          applyChunk(JSON.parse(data) as SseChunk, state, options);
+        } catch (error) {
+          if (error instanceof ProviderError) throw error;
+          // Ignore keep-alive and malformed lines.
         }
-      } catch {
-        // Ignore keep-alive and malformed lines.
       }
     }
-  }
 
-  const tail = buffer.trim();
-  if (tail.startsWith('data:')) {
-    const data = tail.slice(5).trim();
-    if (data && data !== '[DONE]') {
-      try {
-        const chunk = JSON.parse(data) as SseChunk;
-        const token = chunk.choices?.[0]?.delta?.content ?? '';
-        if (token) {
-          full += token;
-          onToken(token);
+    const tail = buffer.trim();
+    if (tail.startsWith('data:')) {
+      const data = tail.slice(5).trim();
+      if (data && data !== '[DONE]') {
+        try {
+          applyChunk(JSON.parse(data) as SseChunk, state, options);
+        } catch (error) {
+          if (error instanceof ProviderError) throw error;
+          // ignore
         }
-      } catch {
-        // ignore
       }
     }
+  } finally {
+    reader.releaseLock?.();
   }
 
-  return full;
+  return state;
+}
+
+/** Reads an SSE response and returns its text. */
+export async function consumeSse(
+  response: HttpResponseLike,
+  onToken: (token: string) => void,
+  options: Omit<ConsumeSseOptions, 'onToken'> = {},
+): Promise<string> {
+  return (await consumeSseDetailed(response, { ...options, onToken })).content;
 }
 
 export interface RetryOptions {

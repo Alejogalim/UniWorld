@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'bun:test';
+import type { HttpClient, HttpRequestInit, HttpResponseLike } from '../ports';
+import { CommandCodeClient } from './commandcode';
+import { ProviderError } from './transport';
+
+function response(payload: unknown, status = 200): HttpResponseLike {
+  const text = JSON.stringify(payload);
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => text,
+    json: async () => payload,
+  };
+}
+
+function sse(events: string[]): HttpResponseLike {
+  const text = `${events.map((event) => `data: ${event}\n\n`).join('')}data: [DONE]\n\n`;
+  return {
+    ok: true,
+    status: 200,
+    text: async () => text,
+    json: async () => ({}),
+    body: new Response(text).body,
+  };
+}
+
+class FakeHttp implements HttpClient {
+  readonly calls: { url: string; init?: HttpRequestInit }[] = [];
+
+  constructor(private readonly handler: (call: number) => HttpResponseLike) {}
+
+  async fetch(url: string, init?: HttpRequestInit): Promise<HttpResponseLike> {
+    this.calls.push({ url, init });
+    return this.handler(this.calls.length - 1);
+  }
+}
+
+function client(http: HttpClient) {
+  return new CommandCodeClient({ http, apiKey: 'cc-key' });
+}
+
+describe('CommandCodeClient', () => {
+  it('posts to the OpenAI-compatible endpoint with the bearer key and the ZDR header', async () => {
+    const http = new FakeHttp(() =>
+      response({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
+    );
+    await client(http).chat([{ role: 'user', content: 'hi' }], { maxTokens: 20 });
+
+    const call = http.calls[0]!;
+    expect(call.url).toBe('https://api.commandcode.ai/provider/v1/chat/completions');
+    expect(call.init?.headers?.Authorization).toBe('Bearer cc-key');
+    expect(call.init?.headers?.['x-cmd-zdr']).toBe('1');
+    const body = JSON.parse(call.init?.body ?? '{}') as { max_tokens?: number; model?: string };
+    expect(body.max_tokens).toBe(20);
+    expect(body.model).toBe('deepseek/deepseek-v4.1-flash');
+  });
+
+  it('streams tokens, usage and the finish reason', async () => {
+    const http = new FakeHttp(() =>
+      sse([
+        JSON.stringify({ choices: [{ delta: { content: 'Hel' } }] }),
+        JSON.stringify({ choices: [{ delta: { content: 'lo' } }] }),
+        JSON.stringify({
+          choices: [{ delta: {}, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 },
+        }),
+      ]),
+    );
+    const tokens: string[] = [];
+    let finish: { finishReason: string | null } | null = null;
+    let promptTokens = 0;
+    const reply = await client(http).stream([{ role: 'user', content: 'hi' }], {
+      maxTokens: 20,
+      onToken: (token) => tokens.push(token),
+      onFinish: (value) => {
+        finish = value;
+      },
+      onUsage: (usage) => {
+        promptTokens = usage.promptTokens ?? 0;
+      },
+    });
+
+    expect(reply).toBe('Hello');
+    expect(tokens.join('')).toBe('Hello');
+    expect(finish!.finishReason).toBe('stop');
+    expect(promptTokens).toBe(12);
+    const body = JSON.parse(http.calls[0]!.init?.body ?? '{}') as {
+      stream?: boolean;
+      stream_options?: { include_usage?: boolean };
+    };
+    expect(body.stream).toBe(true);
+    expect(body.stream_options?.include_usage).toBe(true);
+  });
+
+  it('raises a mid-stream error frame instead of returning a silent empty reply', async () => {
+    const http = new FakeHttp(() =>
+      sse([JSON.stringify({ error: { message: 'quota exceeded' } })]),
+    );
+    await expect(
+      client(http).stream([{ role: 'user', content: 'hi' }], { onToken: () => undefined }),
+    ).rejects.toBeInstanceOf(ProviderError);
+  });
+
+  it('retries a JSON call without response_format when the model rejects it', async () => {
+    const http = new FakeHttp((index) =>
+      index === 0
+        ? response({ error: 'response_format unsupported' }, 400)
+        : response({ choices: [{ message: { content: '{"ok":true}' } }] }),
+    );
+    const reply = await client(http).chat([{ role: 'user', content: 'hi' }], { json: true });
+    expect(reply).toBe('{"ok":true}');
+    expect(http.calls).toHaveLength(2);
+    const second = JSON.parse(http.calls[1]!.init?.body ?? '{}') as { response_format?: unknown };
+    expect(second.response_format).toBeUndefined();
+  });
+});

@@ -1,29 +1,45 @@
 /**
  * Country rules dispatcher (plan 44, W2.D). Pure and synchronous: the bundled
- * snapshot is already in memory, so a detail page gets verdicts in < 100 ms.
+ * snapshots are already in memory, so a detail page gets verdicts in < 100 ms.
  * Add a country by importing its evaluator and extending the switch.
  */
 import type { CountryRulesResult, Profile } from '../contracts';
 import { evaluateGermany, type GermanyContext } from './de';
+import { evaluateFrance } from './fr';
+import { evaluateFinland } from './fi';
 import { evaluateIreland, type IrelandContext } from './ie';
 import { evaluateNetherlands, type NetherlandsContext } from './nl';
+import { evaluateSweden } from './se';
 import { evaluateUnitedKingdom, type UnitedKingdomContext } from './uk';
 
 export type { GermanyContext } from './de';
+export type { FinlandContext } from './fi';
+export type { FranceContext } from './fr';
 export type { IrelandContext } from './ie';
 export type { NetherlandsContext } from './nl';
+export type { SwedenContext } from './se';
 export type { UnitedKingdomContext } from './uk';
 export { GERMANY_DATA, evaluateGermany } from './de';
+export { evaluateFinland } from './fi';
+export { evaluateFrance } from './fr';
 export { evaluateIreland } from './ie';
 export { evaluateNetherlands } from './nl';
+export { evaluateSweden } from './se';
 export { evaluateUnitedKingdom } from './uk';
 
 /**
  * Shared context: `region` narrows the UK nation (or "London" for maintenance
- * funds) and the German state; `institution` separates public from private
- * providers; `today` keeps the generated deadlines deterministic in tests.
+ * funds), the German state and the UK nation; `institution` separates public
+ * from private providers; `today` keeps the generated deadlines deterministic
+ * in tests. `quebecResident` is France's differentiated-fee exemption flag.
  */
-export interface CountryRulesContext extends GermanyContext, IrelandContext, UnitedKingdomContext {}
+export interface CountryRulesContext
+  extends GermanyContext,
+    IrelandContext,
+    NetherlandsContext,
+    UnitedKingdomContext {
+  quebecResident?: boolean;
+}
 
 const UK_NATIONS: Record<string, UnitedKingdomContext['region']> = {
   ENGLAND: 'England',
@@ -46,6 +62,15 @@ export function evaluateCountryRules(
 
   if (code === 'DE' || code === 'DEU' || code === 'GERMANY' || code === 'DEUTSCHLAND') {
     return evaluateGermany(profile, ctx);
+  }
+  if (code === 'SE' || code === 'SWE' || code === 'SWEDEN' || code === 'SVERIGE') {
+    return evaluateSweden(profile, ctx);
+  }
+  if (code === 'FI' || code === 'FIN' || code === 'FINLAND' || code === 'SUOMI') {
+    return evaluateFinland(profile, ctx);
+  }
+  if (code === 'FR' || code === 'FRA' || code === 'FRANCE') {
+    return evaluateFrance(profile, ctx);
   }
   if (code === 'NL' || code === 'NLD' || code === 'NETHERLANDS' || code === 'HOLLAND') {
     return evaluateNetherlands(profile, ctx);

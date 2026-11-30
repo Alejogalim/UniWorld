@@ -68,7 +68,12 @@
       "retry": "Try again",
       "saved": "Model saved automatically.",
       "saveFailed": "The model could not be saved: {{error}}"
-    }
+    },
+    "commandcode": {
+      "title": "CommandCode",
+      "hint": "Used for career ideas, notes and other JSON jobs. Not needed for chat."
+    },
+    "removeCommandcodeConfirm": "Remove the CommandCode key from this computer? JSON jobs fall back to OpenRouter."
   },
   "data": {
     "clear": "Delete all data",

@@ -68,7 +68,12 @@
       "retry": "Reintentar",
       "saved": "Modelo guardado automáticamente.",
       "saveFailed": "No se pudo guardar el modelo: {{error}}"
-    }
+    },
+    "commandcode": {
+      "title": "CommandCode",
+      "hint": "Se usa para ideas de carrera, notas y otras tareas en JSON. No hace falta para el chat."
+    },
+    "removeCommandcodeConfirm": "¿Quitar la clave de CommandCode de este ordenador? Las tareas JSON usarán OpenRouter."
   },
   "data": {
     "clear": "Borrar todos los datos",
