@@ -1,12 +1,16 @@
 /**
- * Counselor eval (plan 28): runs scripted student personas through the real counselor and grades every reply.
+ * Counselor eval v2 (plan 43, W0.5): drives the real streaming counselor with
+ * scripted personas, grades every reply with a separate judge model, calls
+ * `careers()`, and writes machine-readable JSON plus a markdown report.
  *
- *   bun run eval:counselor
- *   bun run eval:counselor --persona vague --no-judge
- *   bun run eval:counselor --provider opencode --out eval-reports
+ *   bun run eval:counselor                          # default model, all 12 personas
+ *   bun run eval:counselor --models a,b --compare    # matrix vs committed baselines
+ *   bun run eval:counselor --persona vague --no-judge --turns 4
+ *   bun run eval:counselor --baseline                # commit a new baseline
  *
- * Needs OPENROUTER_API_KEY or OPENCODE_API_KEY (shell or .env, like `bun run counselor`).
- * Without a key it prints a note and exits 0. Writes a markdown report to eval-reports/ (gitignored).
+ * Keys: OPENROUTER_API_KEY / OPENCODE_API_KEY from the shell or .env. When
+ * absent, the app's keychain entry is read through `secret-tool` (never printed).
+ * Without any key it prints a note and exits 0.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,35 +18,84 @@ import type { Provider } from '../src/core/contracts';
 import { DEFAULT_MODEL, OPENCODE_MODEL } from '../src/core/config';
 import { EnvSecretStore, StaticProfile, StaticSettings } from '../src/core/adapters/env';
 import { FetchHttpClient } from '../src/core/adapters/fetchHttp';
-import { InMemoryCounselorStore } from '../src/core/adapters/memory';
-import { counselorProvider, createAiClient } from '../src/core/ai/index';
-import type { AiClient } from '../src/core/ai/types';
-import { Counselor } from '../src/core/counselor/index';
-import { runChecks } from './eval/checks';
-import { afterReply, initialDriverState, intakeQuestion, nextTurn } from './eval/driver';
-import { judgeReply, type JudgeScore } from './eval/judge';
-import { PERSONAS, type Persona } from './eval/personas';
-import { renderReport, type PersonaResult, type ReplyResult } from './eval/report';
+import { counselorProvider } from '../src/core/ai/index';
+import { runPersona, type JudgeRunner } from './eval/harness';
+import { DEFAULT_JUDGE_MODEL, OpenRouterJudge } from './eval/judge';
+import { fetchPricing, SpendTracker } from './eval/budget';
+import { ensureProviderKey } from './eval/keys';
+import { PERSONAS } from './eval/personas';
+import { renderMarkdown, summariseModels, type EvalReport, type RunMeta } from './eval/report';
+import {
+  buildBaselines,
+  compareBaseline,
+  formatDeltas,
+  readBaseline,
+  writeBaseline,
+} from './eval/baseline';
 
 interface Args {
   persona: string | null;
+  models: string[] | null;
   provider: Provider | null;
   judge: boolean;
+  judgeModel: string;
   out: string;
+  baseline: boolean;
+  compare: boolean;
+  maxSpend: number;
+  turns: number;
 }
 
-const USAGE = 'Usage: bun run eval:counselor [--persona <id>] [--provider openrouter|opencode] [--no-judge] [--out <dir>]';
+const USAGE = [
+  'Usage: bun run eval:counselor [options]',
+  '',
+  '  --persona <id>         run one persona (default: all 12)',
+  '  --models a,b,c         model matrix (default: the app default model)',
+  '  --provider <name>      openrouter | opencode (default: whichever key exists)',
+  '  --judge-model <slug>   judge model on OpenRouter (default: anthropic/claude-haiku-5.5)',
+  '  --no-judge             deterministic checks only',
+  '  --turns <n>            student turns per persona (default: 16, max: scripted answers)',
+  '  --max-spend <usd>      stop before a turn when estimated spend reaches this (default: 0.50)',
+  '  --baseline             write eval-baselines/counselor/<model>.json',
+  '  --compare              print deltas vs the committed baseline for each model',
+  '  --out <dir>            report directory (default: eval-reports)',
+].join('\n');
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { persona: null, provider: null, judge: true, out: 'eval-reports' };
+  const args: Args = {
+    persona: null,
+    models: null,
+    provider: null,
+    judge: true,
+    judgeModel: DEFAULT_JUDGE_MODEL,
+    out: 'eval-reports',
+    baseline: false,
+    compare: false,
+    maxSpend: 0.5,
+    turns: 16,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--persona') args.persona = argv[++i] ?? null;
-    else if (arg === '--provider') {
+    else if (arg === '--models') {
+      const value = argv[++i] ?? '';
+      args.models = value
+        .split(',')
+        .map((model) => model.trim())
+        .filter(Boolean);
+    } else if (arg === '--provider') {
       const value = argv[++i];
       if (value !== 'openrouter' && value !== 'opencode') throw new Error('--provider must be "openrouter" or "opencode"');
       args.provider = value;
-    } else if (arg === '--no-judge') args.judge = false;
+    } else if (arg === '--judge-model') args.judgeModel = argv[++i] ?? args.judgeModel;
+    else if (arg === '--no-judge') args.judge = false;
+    else if (arg === '--turns') args.turns = Math.max(1, Number(argv[++i]) || 16);
+    else if (arg === '--max-spend') {
+      const value = Number(argv[++i]);
+      if (!Number.isFinite(value) || value <= 0) throw new Error('--max-spend must be a positive number');
+      args.maxSpend = value;
+    } else if (arg === '--baseline') args.baseline = true;
+    else if (arg === '--compare') args.compare = true;
     else if (arg === '--out') args.out = argv[++i] ?? args.out;
     else if (arg === '--help') {
       console.log(USAGE);
@@ -56,92 +109,158 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function runPersona(persona: Persona, provider: Provider, judge: AiClient | null): Promise<PersonaResult> {
-  const store = new InMemoryCounselorStore();
-  const deps = {
-    http: new FetchHttpClient(),
-    secrets: new EnvSecretStore(),
-    settings: new StaticSettings(process.env.UNIFINDER_MODEL?.trim() || null, provider),
-    profile: new StaticProfile(persona.profile),
-    counselorStore: store,
-  };
-  const counselor = new Counselor(deps, store);
-  const question = (n: number) => intakeQuestion(persona.profile.uiLang, n, persona.profile.name);
-  const replies: ReplyResult[] = [];
-  const visibleReplies: string[] = [];
-  const transcript: string[] = [`Counselor: ${question(1)}`];
-  let state = initialDriverState;
-  let sessionId: number | null = null;
-  try {
-    sessionId = (await counselor.start()).sessionId;
-    for (const [index, answer] of persona.answers.entries()) {
-      const turn = nextTurn(state, answer, question);
-      const raw = await counselor.send(sessionId, turn.encoded);
-      await counselor.updateNotes(sessionId).catch(() => null);
-      const outcome = afterReply(state, turn, raw, question);
-      state = outcome.state;
-      transcript.push(`Student: ${answer}`);
-      const checks = runChecks({
-        reply: outcome.visible,
-        lang: persona.lang,
-        name: persona.profile.name,
-        previousReplies: visibleReplies,
-        expectQuestion: turn.expectQuestion,
-        raw,
-        expectTag: turn.expectTag,
-      });
-      let score: JudgeScore | null = null;
-      let judgeError: string | undefined;
-      if (judge) {
-        try {
-          score = await judgeReply(judge, { langName: persona.langName, transcript: transcript.join('\n'), reply: outcome.visible });
-        } catch (error) {
-          judgeError = message(error);
-        }
-      }
-      replies.push({ turn: index + 1, student: answer, reply: outcome.visible, checks, judge: score, judgeError, tag: outcome.tag });
-      visibleReplies.push(outcome.visible);
-      transcript.push(`Counselor: ${outcome.visible}`);
-      if (outcome.appQuestion) transcript.push(`Counselor: ${outcome.appQuestion}`);
-      process.stdout.write('.');
-    }
-    return { persona, replies, notes: sessionId === null ? null : await store.getNotes(sessionId) };
-  } catch (error) {
-    return { persona, replies, error: message(error), notes: sessionId === null ? null : await store.getNotes(sessionId) };
-  }
-}
-
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  if (!process.env.OPENROUTER_API_KEY?.trim() && !process.env.OPENCODE_API_KEY?.trim()) {
-    console.log('eval:counselor skipped: set OPENROUTER_API_KEY or OPENCODE_API_KEY (shell or .env) to run it.');
+  const http = new FetchHttpClient();
+
+  const hasOpenRouter = ensureProviderKey('openrouter');
+  const hasOpenCode = ensureProviderKey('opencode');
+  if (!hasOpenRouter && !hasOpenCode) {
+    console.log(
+      'eval:counselor skipped: no OPENROUTER_API_KEY or OPENCODE_API_KEY in the environment or the app keychain.',
+    );
     return;
   }
-  const personas = args.persona ? PERSONAS.filter((p) => p.id === args.persona) : PERSONAS;
-  if (personas.length === 0) {
-    throw new Error(`Unknown persona "${args.persona}". Known: ${PERSONAS.map((p) => p.id).join(', ')}`);
+  if (args.provider === 'openrouter' && !hasOpenRouter) {
+    console.error('--provider openrouter needs OPENROUTER_API_KEY (environment or app keychain).');
+    process.exitCode = 1;
+    return;
   }
+  if (args.provider === 'opencode' && !hasOpenCode) {
+    console.error('--provider opencode needs OPENCODE_API_KEY (environment or app keychain).');
+    process.exitCode = 1;
+    return;
+  }
+
   const baseDeps = {
-    http: new FetchHttpClient(),
+    http,
     secrets: new EnvSecretStore(),
     settings: new StaticSettings(process.env.UNIFINDER_MODEL?.trim() || null, args.provider),
-    profile: new StaticProfile(personas[0]!.profile),
+    profile: new StaticProfile(null),
   };
   const provider = await counselorProvider(baseDeps);
-  const judge = args.judge ? await createAiClient(provider, baseDeps, { sessionId: 'eval-judge' }) : null;
-  const model = provider === 'opencode' ? OPENCODE_MODEL : process.env.UNIFINDER_MODEL?.trim() || DEFAULT_MODEL;
-  const startedAt = new Date().toISOString();
+  const models =
+    args.models && args.models.length > 0
+      ? args.models
+      : [process.env.UNIFINDER_MODEL?.trim() || (provider === 'opencode' ? OPENCODE_MODEL : DEFAULT_MODEL)];
 
-  const results: PersonaResult[] = [];
-  for (const persona of personas) {
-    process.stdout.write(`\n${persona.id} `);
-    results.push(await runPersona(persona, provider, judge));
+  const personas = args.persona ? PERSONAS.filter((persona) => persona.id === args.persona) : PERSONAS;
+  if (personas.length === 0) {
+    throw new Error(`Unknown persona "${args.persona}". Known: ${PERSONAS.map((persona) => persona.id).join(', ')}`);
   }
 
+  let judge: JudgeRunner | null = null;
+  if (args.judge) {
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    if (!key) {
+      console.error('Judge off: grading needs OPENROUTER_API_KEY (the app keychain has no OpenRouter key).');
+    } else {
+      if (models.includes(args.judgeModel)) {
+        console.error(
+          `Warning: the judge model (${args.judgeModel}) is also a model under test. A separate judge is expected.`,
+        );
+      }
+      judge = { model: args.judgeModel, transport: new OpenRouterJudge({ apiKey: key, model: args.judgeModel, http }) };
+    }
+  }
+
+  const pricing = await fetchPricing(http, [...models, args.judgeModel]);
+  const spend = new SpendTracker(pricing, args.maxSpend);
+
+  const startedAt = new Date().toISOString();
+  const runs = [];
+  for (const model of models) {
+    for (const persona of personas) {
+      if (spend.exceeded()) {
+        console.error(`\nSpend cap $${args.maxSpend.toFixed(2)} reached; stopping before ${model} / ${persona.id}.`);
+        break;
+      }
+      process.stdout.write(`\n${model} · ${persona.id} `);
+      runs.push(
+        await runPersona(persona, {
+          provider,
+          model,
+          judge,
+          spend,
+          maxTurns: args.turns,
+          http,
+        }),
+      );
+    }
+    if (spend.exceeded()) break;
+  }
+  process.stdout.write('\n');
+
+  const judgeUsage = runs
+    .flatMap((run) => run.replies.map((reply) => reply.judgeUsage))
+    .filter((usage): usage is NonNullable<typeof usage> => usage !== null);
+  const meta: RunMeta = {
+    version: 2,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    provider,
+    models,
+    judgeModel: judge?.model ?? null,
+    judgeEnabled: judge !== null,
+    judgeUsage,
+    turns: args.turns,
+    personaCount: personas.length,
+    spendUsd: spend.totalUsd,
+    spendCapUsd: args.maxSpend,
+    usageNote:
+      'Chat token usage is unavailable through the app client; spend is estimated from characters/4. Judge spend uses OpenRouter-reported usage and cost.',
+  };
+  const report: EvalReport = { meta, runs, summary: summariseModels(runs) };
+
   mkdirSync(args.out, { recursive: true });
-  const file = join(args.out, `counselor-${startedAt.replace(/[:.]/g, '-')}.md`);
-  writeFileSync(file, renderReport({ startedAt, provider, model, judge: args.judge }, results));
-  console.log(`\nReport: ${file}`);
+  const stamp = startedAt.replace(/[:.]/g, '-');
+  const jsonFile = join(args.out, `${stamp}.json`);
+  const markdownFile = join(args.out, `${stamp}.md`);
+  writeFileSync(jsonFile, `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(markdownFile, renderMarkdown(report));
+
+  for (const model of report.summary) {
+    console.log(
+      `${model.model}: quality ${model.quality.toFixed(1)} · ttft p50 ${model.ttft.p50?.toFixed(0) ?? '–'} ms · p95 ${
+        model.ttft.p95?.toFixed(0) ?? '–'
+      } ms · personas ${model.personas}`,
+    );
+  }
+  console.log(`Spend estimate: $${spend.totalUsd.toFixed(4)} (cap $${args.maxSpend.toFixed(2)})`);
+  console.log(`JSON: ${jsonFile}\nMarkdown: ${markdownFile}`);
+
+  const snapshots = buildBaselines(report);
+  // A model that never produced a reply has no baseline: writing its empty
+  // snapshot (quality 0, null timings) would poison later --compare runs.
+  const modelsWithReplies = new Set(runs.filter((run) => run.replies.length > 0).map((run) => run.model));
+  if (args.baseline) {
+    if (modelsWithReplies.size === 0) {
+      console.error('No reply completed, so no baseline was written.');
+      process.exitCode = 1;
+    } else {
+      for (const snapshot of snapshots) {
+        if (!modelsWithReplies.has(snapshot.model)) {
+          console.error(`No reply completed for ${snapshot.model}, so its baseline was not written.`);
+          continue;
+        }
+        console.log(`Baseline: ${writeBaseline(snapshot)}`);
+      }
+    }
+  }
+  if (args.compare) {
+    for (const snapshot of snapshots) {
+      if (!modelsWithReplies.has(snapshot.model)) {
+        console.log(`\nNo replies for ${snapshot.model}; baseline comparison skipped.`);
+        continue;
+      }
+      try {
+        const before = readBaseline(snapshot.model);
+        console.log(`\n${formatDeltas(snapshot.model, compareBaseline(before, snapshot))}`);
+      } catch (error) {
+        console.log(`\nNo committed baseline for ${snapshot.model}: ${message(error)}`);
+      }
+    }
+  }
 }
 
 main().catch((error) => {

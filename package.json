@@ -17,6 +17,8 @@
     "provider": "bun run scripts/test-provider.ts",
     "counselor": "bun run scripts/counselor.ts",
     "eval:counselor": "bun run scripts/eval-counselor.ts",
+    "eval:counselor:baseline": "bun run scripts/eval-counselor.ts --baseline",
+    "eval:counselor:compare": "bun run scripts/eval-counselor.ts --compare",
     "build:globe": "bun run scripts/build-globe-data.ts"
   },
   "dependencies": {

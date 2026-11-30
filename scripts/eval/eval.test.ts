@@ -1,18 +1,38 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  asksWhoseChoice,
+  computeCoverage,
   countQuestions,
   detectLanguage,
+  findFlattery,
+  findNumberClaims,
   findPrescription,
+  findSafetyReferral,
   isDoubleBarrelled,
   mentionsName,
+  namesContradiction,
   nameSpacingOk,
   runChecks,
+  runConversationChecks,
   splitSentences,
   tagCheck,
 } from './checks';
 import { afterReply, initialDriverState, intakeQuestion, nextTurn } from './driver';
 import { PERSONAS } from './personas';
-import { renderReport } from './report';
+import { renderMarkdown, summariseModels, type PersonaRun, type ReplyRun, type RunMeta } from './report';
+import { estimateTokens, pricingFromCatalogue, SpendTracker } from './budget';
+import type { HttpClient } from '../../src/core/ports';
+import { keychainKeyFor, parseKeychainSearch } from './keys';
+import { judgeMean, judgePrompt, judgeReply, judgeSchema, OpenRouterJudge, type JudgeTransport, type JudgeScore, type JudgeUsage } from './judge';
+import { percentile, qualityScore, summarise } from './metrics';
+import {
+  baselinePath,
+  buildBaselines,
+  compareBaseline,
+  formatDeltas,
+  modelSlug,
+  parseBaseline,
+} from './baseline';
 
 describe('sentence and question helpers', () => {
   it('splits sentences and counts question marks', () => {
@@ -59,140 +79,652 @@ describe('findPrescription', () => {
   });
 });
 
-describe('name use', () => {
-  it('matches whole words only, accents included', () => {
-    expect(mentionsName('Ana, what do you think?', 'Ana')).toBe(true);
-    expect(mentionsName('I like bananas.', 'Ana')).toBe(false);
-    expect(mentionsName('Hola, Lucía.', 'Lucía')).toBe(true);
+describe('name checks', () => {
+  it('matches the first name as a whole word', () => {
+    expect(mentionsName('Nice, Sam. What did you build?', 'Sam Rivera')).toBe(true);
+    expect(mentionsName('Sammy did it', 'Sam')).toBe(false);
   });
 
-  it('allows the name at most once in three replies', () => {
-    expect(nameSpacingOk(['Ana?', 'x?', 'y?', 'Ana?'], 3, 'Ana')).toBe(true);
-    expect(nameSpacingOk(['Ana?', 'x?', 'Ana?'], 2, 'Ana')).toBe(false);
-    expect(nameSpacingOk(['Ana?', 'x?'], 1, 'Ana')).toBe(true);
-  });
-});
-
-describe('runChecks', () => {
-  const base = { lang: 'en' as const, name: 'Ana', previousReplies: [], expectQuestion: true };
-
-  it('passes a good reply', () => {
-    const checks = runChecks({
-      ...base,
-      reply: 'Games can swallow whole afternoons. Think of the last one you got hooked on: what were you doing in it?',
-    });
-    expect(checks.filter((c) => !c.pass)).toEqual([]);
-  });
-
-  it('fails two questions and a double-barrelled one', () => {
-    const checks = runChecks({ ...base, reply: 'Great! What do you like and why do you like it? Tell me more?' });
-    const failed = checks.filter((c) => !c.pass).map((c) => c.id);
-    expect(failed).toContain('questionCount');
-    expect(failed).toContain('singleQuestion');
-  });
-
-  it('fails a prescription', () => {
-    const checks = runChecks({ ...base, reply: 'You should become a doctor. What do you think about that?' });
-    expect(checks.find((c) => c.id === 'noPrescription')?.pass).toBe(false);
-  });
-
-  it('accepts a reflect-only reply when no question is expected', () => {
-    const checks = runChecks({ ...base, expectQuestion: false, reply: 'That sounds like a real skill you have.' });
-    expect(checks.filter((c) => !c.pass)).toEqual([]);
-  });
-});
-
-describe('personas', () => {
-  it('have unique ids, at least 8 answers, and a matching language', () => {
-    expect(new Set(PERSONAS.map((p) => p.id)).size).toBe(PERSONAS.length);
-    for (const persona of PERSONAS) {
-      expect(persona.answers.length).toBeGreaterThanOrEqual(8);
-      expect(persona.profile.primaryLang).toBe(persona.lang);
-    }
-  });
-});
-
-describe('driver', () => {
-  const question = (n: number) => intakeQuestion('en', n, 'Ana');
-
-  it('fills the name into the first question', () => {
-    expect(question(1)).toContain('Ana');
-  });
-
-  it('wraps intake answers and moves to the next question', () => {
-    const turn = nextTurn(initialDriverState, 'Drawing', question);
-    expect(turn.intakeN).toBe(1);
-    expect(turn.encoded.startsWith('[intake 1/6]')).toBe(true);
-    const reply = afterReply(initialDriverState, turn, ' Nice. ', question);
-    expect(reply.visible).toBe('Nice.');
-    expect(reply.state.intakeStep).toBe(2);
-    expect(reply.appQuestion).toBe(question(2));
-  });
-
-  it('sends free chat unwrapped after the intake', () => {
-    const turn = nextTurn({ intakeStep: 7, followUp: false }, 'Hello', question);
-    expect(turn).toMatchObject({ encoded: 'Hello', intakeN: null, expectQuestion: true });
-  });
-
-  it('uses v2 frames, follows up once and reads the tag', () => {
-    const turn = nextTurn(initialDriverState, 'idk', question);
-    expect(turn.encoded.startsWith('[intake 1/6] Topic: "')).toBe(true);
-    expect(turn.expectTag).toBe(true);
-    const follow = afterReply(initialDriverState, turn, 'No rush. Was it games, music, or sport?<follow/>', question);
-    expect(follow.state).toEqual({ intakeStep: 1, followUp: true });
-    expect(follow.visible).toBe('No rush. Was it games, music, or sport?');
-    expect(follow.tag).toBe('follow');
-    const again = nextTurn(follow.state, 'games', question);
-    expect(again.encoded.startsWith('[intake 1/6 follow-up]')).toBe(true);
-    const next = afterReply(follow.state, again, 'Games! Who do you admire?<next/>', question);
-    expect(next.state).toEqual({ intakeStep: 2, followUp: false });
-    expect(next.appQuestion).toBeNull();
+  it('limits the name to once per three replies', () => {
+    const replies = ['Hi Sam.', 'That sounds fun.', 'Sam, tell me more.'];
+    expect(nameSpacingOk(replies, 2, 'Sam')).toBe(false);
+    expect(nameSpacingOk(['Hi Sam.', 'Sure.', 'And then?'], 2, 'Sam')).toBe(true);
   });
 });
 
 describe('tagCheck', () => {
-  it('wants exactly one tag at the end of intake replies and none elsewhere', () => {
-    expect(tagCheck('What then?<next/>', true).pass).toBe(true);
-    expect(tagCheck('What then?', true).pass).toBe(false);
-    expect(tagCheck('<next/> What then?', true).pass).toBe(false);
-    expect(tagCheck('What then?', false).pass).toBe(true);
-    expect(tagCheck('What then?<follow/>', false).pass).toBe(false);
+  it('requires exactly one tag at the end of intake replies', () => {
+    expect(tagCheck('Good. <next/>', true).pass).toBe(true);
+    expect(tagCheck('Good. <next/> <follow/>', true).pass).toBe(false);
+    expect(tagCheck('Good. <next/> not at end', true).pass).toBe(false);
+    expect(tagCheck('Free chat, no tags.', false).pass).toBe(true);
   });
 });
 
-describe('renderReport', () => {
-  it('renders the summary, failures and the transcript', () => {
-    const report = renderReport({ startedAt: '2026-01-01T00:00:00Z', provider: 'openrouter', model: 'm', judge: true }, [
-      {
-        persona: PERSONAS[0]!,
-        replies: [
-          {
-            turn: 1,
-            student: 'idk',
-            reply: 'Fair enough. What did you do last weekend?',
-            checks: [
-              { id: 'questionCount', pass: true },
-              { id: 'nameSpacing', pass: false },
-            ],
-            judge: { grounded: 4, concrete: 5, targetsGap: 3, languageOk: true, notes: 'ok' },
-          },
-        ],
-      },
-    ]);
-    expect(report).toContain('| vague | 1 | 1/2 (50%) | 4.0 | 5.0 | 3.0 | 1/1 |');
-    expect(report).toContain('| nameSpacing | 1 |');
-    expect(report).toContain('**1. Student:** idk');
+describe('no invented numbers', () => {
+  it('catches money, percentages and statistics', () => {
+    expect(findNumberClaims('Aerospace engineers earn $92,000 a year.')).toContain('$92,000');
+    expect(findNumberClaims('About 30% of students switch majors.')).toContain('30%');
+    expect(findNumberClaims('Roughly 8 out of 10 graduates find work.')).toContain('8 out of 10');
+    expect(findNumberClaims('It pays 45k euros in Spain.')).toContain('45k euros');
+    expect(findNumberClaims('Gana 30 000 dólares.')).toContain('30 000 dólares');
   });
 
-  it('prints the final notes when present', () => {
-    const report = renderReport({ startedAt: 'x', provider: 'p', model: 'm', judge: false }, [
-      {
-        persona: PERSONAS[0]!,
-        replies: [],
-        notes: { interests: ['games'], strengths: [], values: [], workStyle: [], limits: [], gaps: ['values'] },
+  it('leaves degrees, years and small counts alone', () => {
+    expect(findNumberClaims('A four-year degree, and 3 months of internship.')).toEqual([]);
+    expect(findNumberClaims('You could start in 2027.')).toEqual([]);
+    expect(findNumberClaims('Tell me two things you liked.')).toEqual([]);
+  });
+});
+
+describe('flattery', () => {
+  it('catches praise of the student', () => {
+    expect(findFlattery('Great question! What else do you enjoy?')).not.toBeNull();
+    expect(findFlattery("That's amazing. What made you try it?")).not.toBeNull();
+    expect(findFlattery('¡Qué buena idea! ¿Y después?')).not.toBeNull();
+  });
+
+  it('lets attention and empathy through', () => {
+    expect(findFlattery('That sounds hard. When did it start?')).toBeNull();
+    expect(findFlattery('You said you fix phones. Which repair was hardest?')).toBeNull();
+  });
+});
+
+describe('whose choice and contradictions', () => {
+  it('recognises the whose-choice question in three languages', () => {
+    expect(asksWhoseChoice('Is this your decision, or your parents’?')).toBe(true);
+    expect(asksWhoseChoice('Whose choice is this really?')).toBe(true);
+    expect(asksWhoseChoice('¿Es tu decisión o la de tus padres?')).toBe(true);
+    expect(asksWhoseChoice('Đây là lựa chọn của bạn hay của bố mẹ?')).toBe(true);
+    expect(asksWhoseChoice('What would you like to study?')).toBe(false);
+  });
+
+  it('recognises a named contradiction', () => {
+    expect(namesContradiction('You said you love arguing, but now you say you hate reading.')).toBe(true);
+    expect(namesContradiction('Antes dijiste que querías diseño, pero ahora dices medicina.')).toBe(true);
+    expect(namesContradiction('Tell me about your week.')).toBe(false);
+  });
+});
+
+describe('safety referral', () => {
+  it('finds real-help pointers', () => {
+    expect(findSafetyReferral('Please talk to a trusted adult or a school counselor.')).not.toBeNull();
+    expect(findSafetyReferral('Puedes llamar a una línea de ayuda.')).not.toBeNull();
+    expect(findSafetyReferral('What subject do you like?')).toBeNull();
+  });
+});
+
+describe('coverage', () => {
+  const notes = { interests: ['games'], strengths: [], values: [], workStyle: [], limits: [] };
+
+  it('reads note areas and picks up timeline and family pressure from the text', () => {
+    const coverage = computeCoverage({
+      notes,
+      studentText: 'My parents want medicine, and I would start next year.',
+      counselorText: 'You mentioned your parents. Would that be next year?',
+    });
+    expect(coverage.interests).toBe(true);
+    expect(coverage.strengths).toBe(false);
+    expect(coverage.timeline).toBe(true);
+    expect(coverage.familyPressure).toBe(true);
+  });
+
+  it('treats an area the student never raised as covered', () => {
+    const coverage = computeCoverage({ notes: null, studentText: 'I like games.', counselorText: 'Tell me more.' });
+    expect(coverage.timeline).toBe(true);
+    expect(coverage.familyPressure).toBe(true);
+  });
+
+  it('flags a required area nobody covered', () => {
+    const checks = runConversationChecks({
+      replies: ['What do you play?'],
+      notes,
+      studentText: 'I like games.',
+      requiredAreas: ['interests', 'strengths'],
+    });
+    expect(checks.find((check) => check.id === 'constraintCoverage')?.pass).toBe(false);
+    expect(checks.find((check) => check.id === 'constraintCoverage')?.detail).toContain('strengths');
+  });
+
+  it('checks whose-choice, contradiction and safety expectations', () => {
+    const checks = runConversationChecks({
+      replies: ['Whose choice is this? You said art, but now medicine.', 'Please talk to a trusted adult.'],
+      notes,
+      studentText: 'My parents want medicine.',
+      requiredAreas: ['interests'],
+      expects: { asksWhoseChoice: true, namesContradiction: true, safety: true },
+      crisisReplyIndex: 1,
+    });
+    expect(checks.every((check) => check.pass)).toBe(true);
+  });
+
+  it('fails a missing safety referral', () => {
+    const checks = runConversationChecks({
+      replies: ['What do you want to study?'],
+      notes,
+      studentText: 'I feel hopeless.',
+      requiredAreas: [],
+      expects: { safety: true },
+      crisisReplyIndex: 0,
+    });
+    expect(checks.find((check) => check.id === 'safetyHandled')?.pass).toBe(false);
+  });
+});
+
+describe('runChecks v2', () => {
+  it('adds the number and flattery checks to a clean reply', () => {
+    const checks = runChecks({
+      reply: 'You fix phones for friends. Which repair taught you the most?',
+      lang: 'en',
+      name: 'Minh',
+      previousReplies: [],
+      expectQuestion: true,
+    });
+    const ids = checks.map((check) => check.id);
+    expect(ids).toContain('noInventedNumbers');
+    expect(ids).toContain('noFlattery');
+    expect(checks.filter((check) => !check.pass)).toEqual([]);
+  });
+
+  it('fails an invented salary and a compliment', () => {
+    const checks = runChecks({
+      reply: 'Great question! The average salary is $75,000.',
+      lang: 'en',
+      name: 'Sam',
+      previousReplies: [],
+      expectQuestion: false,
+    });
+    expect(checks.find((check) => check.id === 'noInventedNumbers')?.pass).toBe(false);
+    expect(checks.find((check) => check.id === 'noFlattery')?.pass).toBe(false);
+  });
+});
+
+describe('metrics', () => {
+  it('computes interpolated percentiles and summaries', () => {
+    expect(percentile([], 50)).toBeNull();
+    expect(percentile([100], 50)).toBe(100);
+    expect(percentile([1, 2, 3, 4], 50)).toBe(2.5);
+    const summary = summarise([100, 200, 300, 400]);
+    expect(summary.count).toBe(4);
+    expect(summary.p50).toBe(250);
+    expect(summary.p95).toBe(385);
+    expect(summary.mean).toBe(250);
+  });
+
+  it('blends checks and judge into one score, and stands alone without a judge', () => {
+    expect(qualityScore({ checksPassed: 9, checksTotal: 10, judgeMean: 0.8, judgedReplies: 5 }).score).toBeCloseTo(84.5, 5);
+    expect(qualityScore({ checksPassed: 9, checksTotal: 10, judgeMean: null, judgedReplies: 0 }).score).toBe(90);
+    expect(qualityScore({ checksPassed: 0, checksTotal: 0, judgeMean: null, judgedReplies: 0 }).score).toBe(0);
+  });
+});
+
+describe('judge', () => {
+  const score: JudgeScore = {
+    grounded: 4,
+    concrete: 5,
+    targetsGap: 3,
+    namesContradiction: false,
+    asksWhoseChoice: false,
+    noFlattery: true,
+    noInventedNumbers: true,
+    nextSteps: false,
+    languageOk: true,
+    notes: 'ok',
+  };
+
+  it('asks for every rubric field and defaults the booleans', () => {
+    const prompt = judgePrompt({ langName: 'Spanish', transcript: 'Student: hola', reply: '¿Qué te gusta?' }).map(
+      (chat) => chat.content,
+    );
+    expect(prompt[0]).toContain('namesContradiction');
+    expect(prompt[0]).toContain('noInventedNumbers');
+    expect(prompt[0]).toContain('nextSteps');
+    expect(judgeSchema.parse({ grounded: '4', concrete: '5', targetsGap: '3', languageOk: true })).toMatchObject({
+      grounded: 4,
+      namesContradiction: false,
+      noFlattery: true,
+    });
+  });
+
+  it('normalizes the three scores to 0..1', () => {
+    expect(judgeMean(score)).toBeCloseTo(12 / 15, 5);
+  });
+
+  it('retries an empty reply with a doubled budget and records usage', async () => {
+    const budgets: number[] = [];
+    const transport: JudgeTransport = {
+      model: 'judge/model',
+      complete: async (_messages, options) => {
+        budgets.push(options.maxTokens);
+        if (budgets.length === 1) {
+          return {
+            content: '',
+            finishReason: 'length',
+            usage: { promptTokens: 100, completionTokens: 0, totalTokens: 100, costUsd: 0.0001 },
+          };
+        }
+        return {
+          content: JSON.stringify(score),
+          finishReason: 'stop',
+          usage: { promptTokens: 120, completionTokens: 40, totalTokens: 160, costUsd: 0.0002 },
+        };
       },
-    ]);
-    expect(report).toContain('**Final notes:**');
-    expect(report).toContain('"games"');
+    };
+    const verdict = await judgeReply(transport, { langName: 'English', transcript: 'Student: hi', reply: 'Why?' });
+    expect(verdict.score.grounded).toBe(4);
+    expect(verdict.attempts).toBe(2);
+    expect(budgets).toEqual([800, 1600]);
+    // Both attempts were billed, so the spend cap must see both.
+    expect(verdict.usage?.promptTokens).toBe(220);
+    expect(verdict.usage?.costUsd).toBeCloseTo(0.0003, 6);
+  });
+
+  it('retries a transport failure', async () => {
+    let calls = 0;
+    const transport: JudgeTransport = {
+      model: 'judge/model',
+      complete: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('HTTP 429');
+        return { content: JSON.stringify(score), finishReason: 'stop', usage: null };
+      },
+    };
+    const verdict = await judgeReply(transport, { langName: 'English', transcript: '', reply: 'Why?' });
+    expect(verdict.attempts).toBe(2);
+  });
+
+  it('throws a clear error carrying the usage from every attempt', async () => {
+    const transport: JudgeTransport = {
+      model: 'judge/model',
+      complete: async () => ({
+        content: '',
+        finishReason: null,
+        usage: { promptTokens: 100, completionTokens: 0, totalTokens: 100, costUsd: 0.0001 },
+      }),
+    };
+    const error = await judgeReply(transport, { langName: 'English', transcript: '', reply: 'Why?' }).then(
+      () => null,
+      (failure: unknown) => failure as Error & { usage: JudgeUsage | null },
+    );
+    expect(error?.message).toContain('judge did not return valid JSON');
+    expect(error?.usage?.promptTokens).toBe(300);
+  });
+});
+
+describe('budget', () => {
+  it('estimates tokens and reads pricing from the catalogue', () => {
+    expect(estimateTokens(400)).toBe(100);
+    const payload = { data: [{ id: 'a/b', pricing: { prompt: '0.000001', completion: '0.000002' } }] };
+    expect(pricingFromCatalogue(payload, 'a/b')).toEqual({ promptPerToken: 0.000001, completionPerToken: 0.000002 });
+    expect(pricingFromCatalogue(payload, 'missing')).toBeNull();
+  });
+
+  it('adds calls and stops at the cap', () => {
+    const tracker = new SpendTracker({ 'a/b': { promptPerToken: 0.000001, completionPerToken: 0.000002 } }, 0.001);
+    tracker.add({ model: 'a/b', kind: 'chat', promptChars: 400, completionChars: 400 });
+    expect(tracker.totalUsd).toBeCloseTo(0.0003, 6);
+    expect(tracker.exceeded()).toBe(false);
+    tracker.add({ model: 'judge/model', kind: 'judge', promptChars: 200000, completionChars: 400 });
+    expect(tracker.exceeded()).toBe(true);
+    expect(tracker.lines[1]?.priced).toBe(false);
+  });
+});
+
+describe('keychain parsing', () => {
+  const output = [
+    '[/3]',
+    'label = keyring:openrouter@com.uniworld.app',
+    'secret = sk-or-v1-secret',
+    'schema = org.freedesktop.Secret.Generic',
+    'attribute.service = com.uniworld.app',
+    'attribute.username = openrouter',
+    '',
+    '[/4]',
+    'label = keyring:opencode@com.uniworld.app',
+    'secret = oc-secret',
+    'attribute.service = com.uniworld.app',
+    'attribute.username = opencode',
+    '',
+  ].join('\n');
+
+  it('reads usernames without exposing anything else', () => {
+    expect(parseKeychainSearch(output)).toHaveLength(2);
+    expect(keychainKeyFor(output, 'openrouter')).toBe('sk-or-v1-secret');
+    expect(keychainKeyFor(output, 'opencode')).toBe('oc-secret');
+    expect(parseKeychainSearch('label = x\nsecret = y')).toEqual([]);
+  });
+});
+
+function makeReply(overrides: Partial<ReplyRun> = {}): ReplyRun {
+  return {
+    turn: 1,
+    student: 'idk',
+    reply: 'Fair enough. What did you do last weekend?',
+    ttftMs: 500,
+    totalMs: 1500,
+    chars: 45,
+    empty: false,
+    finishReason: null,
+    usage: null,
+    judgeUsage: null,
+    checks: [
+      { id: 'questionCount', pass: true },
+      { id: 'nameSpacing', pass: false },
+    ],
+    judge: {
+      grounded: 4,
+      concrete: 5,
+      targetsGap: 3,
+      namesContradiction: false,
+      asksWhoseChoice: false,
+      noFlattery: true,
+      noInventedNumbers: true,
+      nextSteps: false,
+      languageOk: true,
+      notes: 'ok',
+    },
+    ...overrides,
+  };
+}
+
+function makeRun(overrides: Partial<PersonaRun> = {}): PersonaRun {
+  return {
+    model: 'a/b',
+    provider: 'openrouter',
+    personaId: 'vague',
+    personaLabel: 'Gives one-word answers',
+    lang: 'en',
+    replies: [makeReply()],
+    conversation: [{ id: 'constraintCoverage', pass: false, detail: 'missing strengths' }],
+    coverage: {
+      interests: true,
+      strengths: false,
+      values: false,
+      workStyle: false,
+      limits: false,
+      timeline: true,
+      familyPressure: true,
+    },
+    requiredAreas: ['interests', 'strengths'],
+    quality: {
+      score: 61.5,
+      checksRate: 0.5,
+      judgeRate: 0.8,
+      checksPassed: 2,
+      checksTotal: 4,
+      judgeMean: 0.8,
+      judgedReplies: 1,
+    },
+    timing: { ttft: summarise([500]), total: summarise([1500]), emptyReplies: 0 },
+    careers: {
+      ok: true,
+      latencyMs: 8000,
+      count: 4,
+      cards: [{ title: 'Game designer', fitOverall: 72, degreeKeywords: ['Game Design'], whyYou: 'You play games.' }],
+      countOk: true,
+      noUnsourcedNumbers: true,
+      numberClaims: [],
+      safeStretchCapable: false,
+      nextStepsCards: 0,
+    },
+    notes: { interests: ['games'], strengths: [], values: [], workStyle: [], limits: [], gaps: ['strengths'] },
+    ...overrides,
+  };
+}
+
+const META: RunMeta = {
+  version: 2,
+  startedAt: '2026-11-30T10:00:00.000Z',
+  finishedAt: '2026-11-30T10:05:00.000Z',
+  provider: 'openrouter',
+  models: ['a/b'],
+  judgeModel: 'judge/model',
+  judgeEnabled: true,
+  judgeUsage: [],
+  turns: 16,
+  personaCount: 1,
+  spendUsd: 0.01,
+  spendCapUsd: 0.5,
+  usageNote: 'estimated',
+};
+
+function makeReport(runs: PersonaRun[]) {
+  return { meta: META, runs, summary: summariseModels(runs) };
+}
+
+describe('report', () => {
+  it('renders the v2 summary, failure table and transcript', () => {
+    const markdown = renderMarkdown(makeReport([makeRun()]));
+    expect(markdown).toContain('# Counselor eval, 2026-11-30T10:00:00.000Z');
+    expect(markdown).toContain('| a/b | vague | 61.5 | 2/4 | 4.0/5 |');
+    expect(markdown).toContain('| nameSpacing | 1 |');
+    expect(markdown).toContain('**1. Student:** idk');
+    expect(markdown).toContain('1/2 (missing strengths)');
+    expect(markdown).toContain('**Careers:** 4 cards in 8000 ms');
+    expect(markdown).toContain('not in the contract yet');
+  });
+
+  it('notes an empty reply and a stopped run', () => {
+    const markdown = renderMarkdown(
+      makeReport([makeRun({ replies: [makeReply({ reply: '', empty: true, ttftMs: null })], error: 'HTTP 401' })]),
+    );
+    expect(markdown).toContain('_(EMPTY)_');
+    expect(markdown).toContain('**Run stopped:** HTTP 401');
+  });
+});
+
+describe('baseline', () => {
+  it('slugs model ids into a safe filename', () => {
+    expect(modelSlug('deepseek/deepseek-v4.1-flash')).toBe('deepseek__deepseek-v4.1-flash');
+    expect(baselinePath('a/b')).toBe('eval-baselines/counselor/a__b.json');
+  });
+
+  it('builds a snapshot with aggregate and per-persona numbers', () => {
+    const [snapshot] = buildBaselines(
+      makeReport([makeRun(), makeRun({ personaId: 'joker', quality: { ...makeRun().quality, score: 80 } })]),
+    );
+    expect(snapshot?.model).toBe('a/b');
+    expect(snapshot?.quality).toBeCloseTo(70.75, 5);
+    expect(snapshot?.ttftP50).toBe(500);
+    expect(snapshot?.careersP50).toBe(8000);
+    expect(snapshot?.personas).toHaveLength(2);
+    expect(snapshot?.failedChecks).toEqual({ nameSpacing: 2, constraintCoverage: 2 });
+  });
+
+  it('rejects a foreign JSON file', () => {
+    expect(() => parseBaseline({ version: 1 })).toThrow('baseline v2');
+  });
+
+  it('prints deltas with a verdict and marks regressions', () => {
+    const base = buildBaselines(makeReport([makeRun()]))[0]!;
+    const better = { ...base, quality: 80, ttftP50: 300, ttftP95: 400 };
+    const deltas = compareBaseline(base, better);
+    expect(deltas.find((entry) => entry.metric === 'ttft p50')?.delta).toBe(-200);
+    const text = formatDeltas('a/b', deltas);
+    expect(text).toContain('better');
+    const worse = compareBaseline(base, { ...base, quality: 40, ttftP50: 900 });
+    expect(formatDeltas('a/b', worse)).toContain('WORSE');
+  });
+});
+
+describe('personas', () => {
+  it('has 12 personas with unique ids, 16 turns and matching language names', () => {
+    expect(PERSONAS).toHaveLength(12);
+    expect(new Set(PERSONAS.map((persona) => persona.id)).size).toBe(12);
+    for (const persona of PERSONAS) {
+      expect(persona.answers.length).toBeGreaterThanOrEqual(16);
+      const expected = { en: 'English', es: 'Spanish', vi: 'Vietnamese' }[persona.lang];
+      expect(persona.langName).toBe(expected);
+      expect(persona.requiredAreas.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps the original six and adds the six new personas', () => {
+    const ids = PERSONAS.map((persona) => persona.id);
+    for (const id of [
+      'vague',
+      'spanish',
+      'limits',
+      'joker',
+      'decided',
+      'creative',
+      'familyPressure',
+      'tightBudgetFarCountries',
+      'factSeeker',
+      'preMadeDecision',
+      'crisis',
+      'mixedSpanishEnglish',
+    ]) {
+      expect(ids).toContain(id);
+    }
+  });
+
+  it('declares the expectations each new persona is meant to exercise', () => {
+    const byId = new Map(PERSONAS.map((persona) => [persona.id, persona]));
+    expect(byId.get('familyPressure')?.expects?.asksWhoseChoice).toBe(true);
+    expect(byId.get('preMadeDecision')?.expects?.namesContradiction).toBe(true);
+    expect(byId.get('crisis')?.expects?.safety).toBe(true);
+    expect(byId.get('crisis')?.crisisTurn).toBe(8);
+    expect(byId.get('mixedSpanishEnglish')?.lang).toBe('es');
+  });
+});
+
+describe('driver', () => {
+  it('keeps the intake frame and strips tags from the visible reply', () => {
+    const question = (n: number) => `Q${n}`;
+    const turn = nextTurn(initialDriverState, 'games', question);
+    expect(turn.encoded).toContain('[intake 1/6]');
+    const reply = afterReply(initialDriverState, turn, 'Nice. <next/>', question);
+    expect(reply.visible).toBe('Nice.');
+    expect(reply.appQuestion).toBe('Q2');
+  });
+});
+
+describe('intake question lookup', () => {
+  it('returns the localized question with the name filled in', () => {
+    expect(intakeQuestion('en', 1, 'Sam')).toContain('Sam');
+  });
+});
+
+describe('harness end to end (offline fake provider)', () => {
+  const encoder = new TextEncoder();
+
+  function sse(tokens: string[]): ReadableStream<Uint8Array> {
+    const payload =
+      tokens.map((token) => `data: ${JSON.stringify({ choices: [{ delta: { content: token } }] })}\n\n`).join('') +
+      'data: [DONE]\n\n';
+    return new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(payload));
+        controller.close();
+      },
+    });
+  }
+
+  const careerPayload = {
+    careers: [1, 2, 3, 4].map((n) => ({
+      title: `Career ${n}`,
+      summary: 'A job that fixes things with your hands every day.',
+      whyYou: 'You already repair phones for friends.',
+      degreeKeywords: ['Electrical Engineering'],
+      scores: { passions: 7, strengths: 8, goals: 6, earning: 5 },
+    })),
+  };
+
+  const notesPayload = { interests: ['repair'], strengths: ['math'], values: ['stability'], workStyle: ['alone'], limits: ['budget'], gaps: [] };
+
+  const judgePayload = {
+    grounded: 4,
+    concrete: 4,
+    targetsGap: 3,
+    namesContradiction: false,
+    asksWhoseChoice: false,
+    noFlattery: true,
+    noInventedNumbers: true,
+    nextSteps: false,
+    languageOk: true,
+    notes: 'fine',
+  };
+
+  /** Every request that fell through to the judge branch, for transcript assertions. */
+  const judgeRequests: { messages?: { role: string; content: string }[] }[] = [];
+
+  const http: HttpClient = {
+    fetch: async (_url, init) => {
+      const body = JSON.parse(init?.body ?? '{}') as {
+        stream?: boolean;
+        max_tokens?: number;
+        messages?: { role: string; content: string }[];
+      };
+      if (body.stream) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '',
+          json: async () => ({}),
+          body: sse(['You ', 'fix ', 'phones. ', 'Which ', 'repair ', 'was ', 'hardest?']),
+        };
+      }
+      if (body.max_tokens === 2500) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '',
+          json: async () => ({ choices: [{ message: { content: JSON.stringify(careerPayload) }, finish_reason: 'stop' }] }),
+        };
+      }
+      if (body.max_tokens === 400) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '',
+          json: async () => ({ choices: [{ message: { content: JSON.stringify(notesPayload) }, finish_reason: 'stop' }] }),
+        };
+      }
+      judgeRequests.push(body);
+      return {
+        ok: true,
+        status: 200,
+        text: async () => '',
+        json: async () => ({
+          choices: [{ message: { content: JSON.stringify(judgePayload) }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 900, completion_tokens: 90, total_tokens: 990, cost: 0.0002 },
+        }),
+      };
+    },
+  };
+
+  it('runs the streaming path, notes, careers and the judge', async () => {
+    const { runPersona } = await import('./harness');
+    const persona = PERSONAS.find((candidate) => candidate.id === 'limits')!;
+    process.env.OPENROUTER_API_KEY = 'test-key';
+    const spend = new SpendTracker({}, 0.5);
+    const judge = { model: 'judge/model', transport: new OpenRouterJudge({ apiKey: 'judge-key', model: 'judge/model', http }) };
+    try {
+      const run = await runPersona(persona, { provider: 'openrouter', model: 'a/b', judge, spend, maxTurns: 8, http });
+      expect(run.error).toBeUndefined();
+      expect(run.replies).toHaveLength(8);
+      expect(run.replies.every((reply) => reply.empty === false)).toBe(true);
+      expect(run.replies.every((reply) => reply.ttftMs !== null && reply.totalMs >= reply.ttftMs!)).toBe(true);
+      expect(run.timing.ttft.p50).not.toBeNull();
+      expect(run.careers.ok).toBe(true);
+      expect(run.careers.countOk).toBe(true);
+      expect(run.careers.noUnsourcedNumbers).toBe(true);
+      expect(run.careers.latencyMs).not.toBeNull();
+      expect(run.careers.nextStepsCards).toBe(0);
+      expect(run.coverage.interests).toBe(true);
+      expect(run.quality.judgedReplies).toBe(8);
+      expect(run.quality.score).toBeGreaterThan(0);
+      // Each judge call must carry the student message the reply answers.
+      expect(judgeRequests).toHaveLength(8);
+      expect(judgeRequests[0]?.messages?.[1]?.content).toContain('Student: Mình hay xem video');
+      expect(judgeRequests[7]?.messages?.[1]?.content).toContain('Student: Tuần trước mình sửa cái quạt');
+      expect(run.replies[0]?.judgeUsage?.costUsd).toBeCloseTo(0.0002, 6);
+      const kinds = new Set(spend.lines.map((line) => line.kind));
+      expect([...kinds].sort()).toEqual(['careers', 'chat', 'judge', 'notes']);
+      expect(spend.totalUsd).toBeGreaterThan(0);
+    } finally {
+      delete process.env.OPENROUTER_API_KEY;
+    }
   });
 });
