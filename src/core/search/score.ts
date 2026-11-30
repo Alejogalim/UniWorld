@@ -6,7 +6,7 @@ import type { Lang, Level, Money, Profile, ProgrammeRow } from '../contracts';
 import { levelScore, studentLevel, speaksAtB2 } from '../grounding/languages';
 import { normalizeText } from '../normalize';
 
-export interface FitScores {
+interface FitScores {
   career: number;
   language: number;
   cost: number | null;
@@ -212,7 +212,11 @@ export function templateWhyFits(
   return parts.join(' · ');
 }
 
-/** Numbers in the AI line must already exist in the row or the profile. */
+/**
+ * Numbers in the AI line must already exist in the row or the profile, or be derived from them:
+ * a duration in years from `durationMonths`, a yearly tuition from a semester/month figure, and
+ * the rounded form a person actually writes ("about 39,000" for 38,931.82).
+ */
 function allowedNumbers(profile: Profile | null, row: ProgrammeRow): Set<string> {
   const text = [
     JSON.stringify(row),
@@ -225,6 +229,26 @@ function allowedNumbers(profile: Profile | null, row: ProgrammeRow): Set<string>
     numbers.add(match[0].replace(',', '.'));
     numbers.add(match[0].replace(/[.,]/g, ''));
   }
+
+  const add = (value: number) => {
+    if (!Number.isFinite(value) || value <= 0) return;
+    numbers.add(String(Math.round(value)));
+    numbers.add(String(Math.round(value * 10) / 10));
+  };
+  if (row.durationMonths) {
+    add(row.durationMonths);
+    add(row.durationMonths / 12);
+  }
+  if (row.tuition) {
+    add(row.tuition.amount);
+    // Same money at another period, so "about 3,000 a year" is accepted for 1,500 a semester.
+    if (row.tuition.period === 'semester') add(row.tuition.amount * 2);
+    if (row.tuition.period === 'month') add(row.tuition.amount * 12);
+    // Rounded speech around a large amount ("about 39,000").
+    add(Math.round(row.tuition.amount / 100) * 100);
+    add(Math.round(row.tuition.amount / 1000) * 1000);
+  }
+
   const year = new Date().getUTCFullYear();
   for (let y = year - 2; y <= year + 6; y += 1) numbers.add(String(y));
   return numbers;

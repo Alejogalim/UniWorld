@@ -169,6 +169,7 @@ const QUERIES: Query[] = [
 interface Result {
   name: string;
   firstRowsMs: number | null;
+  firstRankedMs: number | null;
   rankedMs: number | null;
   rows: number;
   sources: string[];
@@ -181,6 +182,7 @@ interface Result {
 async function runQuery(query: Query): Promise<Result> {
   const started = performance.now();
   let firstRowsMs: number | null = null;
+  let firstRankedMs: number | null = null;
   let rankedMs: number | null = null;
   let sources: string[] = [];
   let ranked: RankedProgramme[] = [];
@@ -211,6 +213,7 @@ async function runQuery(query: Query): Promise<Result> {
     } else if (event.type === 'source') {
       sources = [...sources.filter((source) => source !== event.source), event.source];
     } else if (event.type === 'ranked') {
+      firstRankedMs ??= performance.now() - started;
       ranked = event.rows;
       rankedMs = performance.now() - started;
     } else if (event.type === 'done') {
@@ -224,6 +227,7 @@ async function runQuery(query: Query): Promise<Result> {
   return {
     name: query.name,
     firstRowsMs: firstRowsMs === null ? null : Math.round(firstRowsMs),
+    firstRankedMs: firstRankedMs === null ? null : Math.round(firstRankedMs),
     rankedMs: rankedMs === null ? null : Math.round(rankedMs),
     rows: usage?.rows ?? ranked.length,
     sources: sources.length > 0 ? sources : [],
@@ -248,7 +252,8 @@ async function main(): Promise<void> {
     const ok = result.error === null && result.rows > 0;
     const withinCap = result.costUsd <= COST_CAP_USD;
     console.error(
-      `  first rows ${result.firstRowsMs ?? '—'} ms · ranked ${result.rankedMs ?? '—'} ms · ` +
+      `  first rows ${result.firstRowsMs ?? '—'} ms · first ranked ${result.firstRankedMs ?? '—'} ms · ` +
+        `final ranked ${result.rankedMs ?? '—'} ms · ` +
         `${result.rows} rows · ${result.sources.length} sources · ${result.aiCalls} AI calls · ` +
         `$${result.costUsd.toFixed(4)}${withinCap ? '' : ' OVER CAP'}${ok ? '' : ' NO ROWS'}`,
     );
@@ -260,6 +265,9 @@ async function main(): Promise<void> {
     results,
     firstRowsP95: Math.round(
       results.map((r) => r.firstRowsMs ?? Infinity).sort((a, b) => a - b)[Math.max(0, results.length - 2)] ?? 0,
+    ),
+    firstRankedP95: Math.round(
+      results.map((r) => r.firstRankedMs ?? Infinity).sort((a, b) => a - b)[Math.max(0, results.length - 2)] ?? 0,
     ),
     rankedP95: Math.round(
       results.map((r) => r.rankedMs ?? Infinity).sort((a, b) => a - b)[Math.max(0, results.length - 2)] ?? 0,
