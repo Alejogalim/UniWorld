@@ -21,6 +21,7 @@ const row: ProgrammeRow = {
   city: 'Berlin',
   fields: ['Computer Science'],
   languages: ['en'],
+  durationMonths: 36,
   tuition: { amount: 1500, currency: 'EUR', period: 'semester', asShown: '1.500 EUR' },
   fetchedAt: '2026-11-30T00:00:00.000Z',
 };
@@ -57,6 +58,11 @@ describe('templateWhyFits', () => {
 describe('sanitizeWhyFits', () => {
   it('keeps a line whose numbers exist in the row', () => {
     expect(sanitizeWhyFits('Taught in English, tuition 1500 EUR a semester', profile, row, false)).not.toBeNull();
+  });
+
+  it('accepts numbers derived from the row (years from months, a year from a semester)', () => {
+    const line = 'A 3-year programme at about 3,000 EUR a year, taught in English';
+    expect(sanitizeWhyFits(line, profile, row, false)).toBe(line);
   });
 
   it('rejects an invented number', () => {

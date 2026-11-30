@@ -6,7 +6,7 @@
 import type { CountryRulesResult, FeeStatus, Profile, ProgrammeRow } from '../contracts';
 import { evaluateCountryRules } from '../rules/index';
 
-export interface FeeInfo {
+interface FeeInfo {
   feeStatus: FeeStatus | null;
   /** true = known zero for this student; false = known non-zero; null = not published. */
   free: boolean | null;

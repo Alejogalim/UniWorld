@@ -1,17 +1,23 @@
 /**
  * The one `rank` AI call (plan W3.A). The deterministic order is already on screen; the model may
- * only move rows and write the one-line explanation, never add a row or a fact. A failed or
- * missing key leaves the deterministic order in place with templated explanations — no error.
+ * only move rows and write the one-line explanation, never add a row or a fact.
+ *
+ * The reply is streamed: every `{id, career, whyFits}` item that closes is applied and emitted at
+ * once, so the list reorders while the model is still writing. A cut-off reply keeps the items
+ * that fully arrived; a failed or missing key leaves the deterministic order in place with
+ * templated explanations — no error.
  */
+import type { AiClient } from '../ai/types';
 import type { Profile, ProgrammeRow, RankedProgramme } from '../contracts';
 import { createJobClient } from '../ai/index';
-import { callJson } from '../ai/json';
+import { jsonSchemaFor } from '../ai/json';
+import { JsonArrayStream } from '../ai/jsonStream';
 import { programmeRankPrompt } from '../ai/prompts';
 import { RANK_MAX_TOKENS } from '../config';
 import type { TokenUsage } from '../ai/types';
 import type { CoreDeps, Logger } from '../ports';
-import { jsonSchemaFor } from '../ai/json';
-import { programmeRankSchema, programmeRankWireSchema } from '../schemas';
+import { programmeKey } from '../sources/routing';
+import { programmeRankItemSchema, programmeRankWireSchema } from '../schemas';
 import { overallOf, sanitizeWhyFits, templateWhyFits } from './score';
 
 export interface RankOptions {
@@ -22,11 +28,32 @@ export interface RankOptions {
   signal?: AbortSignal;
   logger?: Logger;
   onUsage?: (usage: TokenUsage) => void;
+  /** Fires after every item that lands, with the whole list in its current order. */
+  onUpdate?: (rows: RankedProgramme[]) => void;
+  /** Test seam: the resolved job client, so no provider is created. */
+  client?: AiClient;
+  /**
+   * The list on screen right now. Sources may still be streaming while the ranking runs, so
+   * progressive updates read from here instead of the snapshot the call started with.
+   */
+  liveRows?: () => RankedProgramme[];
 }
 
-export const RANK_TOP_ROWS = 60;
+export interface RankAdjustment {
+  career: number;
+  whyFits: string;
+}
 
-export function rowId(row: ProgrammeRow): string {
+export interface RankResult {
+  rows: RankedProgramme[];
+  aiCalls: number;
+  /** Keyed by programme key, so a national row that replaced the portal row keeps its rank. */
+  adjustments: Map<string, RankAdjustment>;
+}
+
+export const RANK_TOP_ROWS = 30;
+
+function rowId(row: ProgrammeRow): string {
   return `${row.source}:${row.sourceKey}`;
 }
 
@@ -51,10 +78,9 @@ function payload(rows: RankedProgramme[]) {
 
 function applyItem(
   entry: RankedProgramme,
-  item: { career: number; whyFits: string } | undefined,
+  item: { career: number; whyFits: string },
   profile: Profile,
 ): RankedProgramme {
-  if (!item) return entry;
   const career = Math.max(0, Math.min(1, item.career));
   const fit = { ...entry.fit, career };
   fit.overall = overallOf(fit, entry.free);
@@ -66,7 +92,7 @@ function applyItem(
   };
 }
 
-export function sortRanked(rows: RankedProgramme[]): RankedProgramme[] {
+function sortRanked(rows: RankedProgramme[]): RankedProgramme[] {
   return [...rows].sort((a, b) => {
     if (b.fit.overall !== a.fit.overall) return b.fit.overall - a.fit.overall;
     if (a.free !== b.free) {
@@ -77,64 +103,92 @@ export function sortRanked(rows: RankedProgramme[]): RankedProgramme[] {
   });
 }
 
-/**
- * Ranks the deterministic top rows with the model. Returns the same rows in a possibly different
- * order; `aiCalls` is 1 only when a model call was actually made.
- */
-export async function aiRank(
+function uiLanguage(profile: Profile): string {
+  return profile.uiLang === 'es' ? 'Spanish' : profile.uiLang === 'vi' ? 'Vietnamese' : 'English';
+}
+
+function withAdjustment(
+  entry: RankedProgramme,
+  adjustment: RankAdjustment | undefined,
+  profile: Profile,
+): RankedProgramme {
+  if (!adjustment) return entry;
+  return applyItem(entry, adjustment, profile);
+}
+
+/** Applies streamed adjustments to any row set (the final list may have grown while ranking ran). */
+export function applyAdjustments(
   rows: RankedProgramme[],
-  options: RankOptions,
-): Promise<{ rows: RankedProgramme[]; aiCalls: number }> {
-  if (rows.length === 0) return { rows, aiCalls: 0 };
+  adjustments: Map<string, RankAdjustment>,
+  profile: Profile,
+): RankedProgramme[] {
+  return sortRanked(rows.map((entry) => withAdjustment(entry, adjustments.get(programmeKey(entry.row)), profile)));
+}
+
+/**
+ * Ranks the deterministic top rows with the model, streaming each explanation as it closes.
+ * Returns the same rows in a possibly different order; `aiCalls` is 1 only when a model call was
+ * actually made. `adjustments` are keyed by programme, so they survive a source merge.
+ */
+export async function aiRank(rows: RankedProgramme[], options: RankOptions): Promise<RankResult> {
+  if (rows.length === 0) return { rows, aiCalls: 0, adjustments: new Map() };
 
   const top = sortRanked(rows).slice(0, RANK_TOP_ROWS);
-  // One explanation line per row plus the JSON scaffolding runs past RANK_MAX_TOKENS at 60 rows,
-  // and a cut reply loses every explanation (there is exactly one call, so no retry can fix it).
-  const replyBudget = Math.min(8000, RANK_MAX_TOKENS + top.length * 80);
-  let aiCalls = 0;
-  let items: Array<{ id: string; career: number; whyFits: string }> = [];
-  try {
-    const { client } = await createJobClient(options.deps, 'rank', null, undefined, options.signal);
-    aiCalls = 1;
-    const language = options.profile.uiLang === 'es' ? 'Spanish' : options.profile.uiLang === 'vi' ? 'Vietnamese' : 'English';
-    const parsed = await callJson({
-      schema: programmeRankSchema,
-      messages: programmeRankPrompt(options.profile, payload(top), language),
-      // Exactly one provider call per search: a format failure keeps the deterministic order
-      // instead of paying for a retry the student never asked for.
-      retries: 0,
-      complete: (messages, attempt) =>
-        client.chat(messages, {
-          json: true,
-          jsonSchema: jsonSchemaFor(programmeRankWireSchema, 'programme_rank') ?? undefined,
-          temperature: 0.2,
-          maxTokens: replyBudget * 2 ** attempt,
-          reasoning: 'off',
-          signal: options.signal,
-          onUsage: options.onUsage,
-        }),
-      logger: options.logger,
-    });
-    items = parsed.items;
-  } catch (error) {
-    options.logger?.warn?.(
-      `Ranking call failed, keeping the deterministic order: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-    return { rows: sortRanked(rows), aiCalls };
-  }
-
   const byId = new Map(top.map((entry) => [rowId(entry.row), entry]));
-  const given = new Set<string>();
-  const adjusted = new Map<string, RankedProgramme>();
-  for (const item of items) {
-    const entry = byId.get(item.id);
-    if (!entry || given.has(item.id)) continue; // ids the model was not given are ignored
-    given.add(item.id);
-    adjusted.set(item.id, applyItem(entry, item, options.profile));
+  const adjustments = new Map<string, RankAdjustment>();
+  const ordered = (list: RankedProgramme[]) =>
+    sortRanked(list.map((entry) => withAdjustment(entry, adjustments.get(programmeKey(entry.row)), options.profile)));
+  const onScreen = () => ordered(options.liveRows?.() ?? rows);
+  const accept = (raw: unknown) => {
+    const parsed = programmeRankItemSchema.safeParse(raw);
+    if (!parsed.success) return;
+    const entry = byId.get(parsed.data.id);
+    if (!entry) return; // ids the model was not given are ignored
+    const key = programmeKey(entry.row);
+    if (adjustments.has(key)) return;
+    adjustments.set(key, { career: parsed.data.career, whyFits: parsed.data.whyFits });
+    options.onUpdate?.(onScreen());
+  };
+
+  // 30 explanation lines plus JSON scaffolding; headroom so a verbose line cannot truncate the
+  // reply (there is exactly one call, so a retry cannot recover it).
+  const replyBudget = Math.min(8000, RANK_MAX_TOKENS + top.length * 100);
+  let aiCalls = 0;
+  try {
+    const client =
+      options.client ??
+      (await createJobClient(options.deps, 'rank', null, undefined, options.signal)).client;
+    aiCalls = 1;
+    const stream = new JsonArrayStream('items');
+    let tokens = 0;
+    const reply = await client.stream(programmeRankPrompt(options.profile, payload(top), uiLanguage(options.profile)), {
+      json: true,
+      jsonSchema: jsonSchemaFor(programmeRankWireSchema, 'programme_rank') ?? undefined,
+      temperature: 0.2,
+      maxTokens: replyBudget,
+      reasoning: 'off',
+      signal: options.signal,
+      onUsage: options.onUsage,
+      onToken: (token) => {
+        tokens += 1;
+        for (const object of stream.push(token)) accept(object);
+      },
+    });
+    for (const object of stream.finish()) accept(object);
+    // A provider that ignores onToken streams nothing: scan the complete reply once.
+    if (tokens === 0) {
+      const whole = new JsonArrayStream('items');
+      for (const object of whole.push(reply)) accept(object);
+    }
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    options.logger?.warn?.(
+      `Ranking call failed, keeping what arrived: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    // A cut-off reply keeps the items that already landed; nothing landed → deterministic order.
+    return { rows: onScreen(), aiCalls, adjustments };
   }
 
-  const merged = rows.map((entry) => adjusted.get(rowId(entry.row)) ?? entry);
-  return { rows: sortRanked(merged), aiCalls };
+  // Sources may have added rows since the call: the caller applies these to its final list too.
+  return { rows: onScreen(), aiCalls, adjustments };
 }
