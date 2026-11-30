@@ -526,7 +526,7 @@ export function FinderScreen() {
                 onClick={() => setOpen(true)}
                 aria-label={t('common:nav.finder')}
                 aria-controls="finder-dock"
-                className="pointer-events-auto absolute right-0 bottom-0 inline-flex origin-bottom-right items-center gap-2 rounded-full border border-hairline bg-panel/90 px-4 py-3 text-sm font-medium text-foreground shadow-float outline-none backdrop-blur-md transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+                className="pointer-events-auto absolute right-0 bottom-0 inline-flex origin-bottom-right items-center gap-2 rounded-full border border-hairline bg-panel/95 px-4 py-3 text-sm font-medium text-foreground shadow-float outline-none transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
               >
                 <Globe2 className="size-4 text-signal" strokeWidth={1.75} aria-hidden="true" />
                 {t('common:nav.finder')}

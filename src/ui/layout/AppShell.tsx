@@ -161,18 +161,28 @@ export function AppShell() {
         )}
 
         <main className="relative min-h-0 overflow-auto">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={location.pathname}
-              className="h-full"
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 8 }}
-              animate={reduceMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
-              transition={{ duration: 0.18 }}
-            >
+          {/* The Finder paints the globe on a fixed full-window canvas. A transform on this wrapper would turn
+              that canvas into part of the animated layer (fixed descendants follow a transformed ancestor), so a
+              route fade would repaint the whole window every frame. The Finder gets the dock's own entrance
+              instead and keeps its content region still. */}
+          {onFinder ? (
+            <div className="h-full">
               <ErrorBoundary>{outlet}</ErrorBoundary>
-            </motion.div>
-          </AnimatePresence>
+            </div>
+          ) : (
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={location.pathname}
+                className="h-full"
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 8 }}
+                animate={reduceMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
+                transition={{ duration: 0.18 }}
+              >
+                <ErrorBoundary>{outlet}</ErrorBoundary>
+              </motion.div>
+            </AnimatePresence>
+          )}
         </main>
       </div>
     </div>

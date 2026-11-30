@@ -15,7 +15,7 @@ export interface GlobeViewProps {
   onToggleCountry: (iso: string) => void;
   /** Changes identity to request a camera move. */
   flyTo: GeoView | null;
-  /** Country to focus from the list; null restores auto-rotation. */
+  /** Country to focus from the list; null clears the label. */
   focusCountry: string | null;
   /** Raw list hover, applied immediately so the globe stops turning before the camera tween starts. */
   listHover: boolean;
@@ -25,6 +25,17 @@ export interface GlobeViewProps {
   centerOn?: RefObject<HTMLElement | null>;
   theme: 'light' | 'dark';
 }
+
+/** Curvature of the country caps in degrees: 4 is smooth at this camera distance with a third of the triangles of 2. */
+const POLYGON_CURVATURE = 4;
+/** Pixel-ratio cap: the sphere is flat fill, so above 1.5 the extra samples cost fill rate and buy nothing. */
+const PIXEL_RATIO_CAP = 1.5;
+/** Frames keep flowing this long after the last input, so hover, presses and tweens finish. */
+const IDLE_MS = 500;
+/** One slow arrival turn (DESIGN: the globe rotates at 0.35 deg/s), then the scene rests. */
+const SPIN_MS = 1800;
+/** three-globe's build-in: the scene scales 0 → 1 over 600 ms after the globe layer is ready. */
+const BUILD_IN_MS = 700;
 
 interface Palette {
   ocean: string;
@@ -92,6 +103,10 @@ function escapeHtml(text: string): string {
 /**
  * The one expressive object in the Finder (DESIGN.md "The Globe"). Built once per mount;
  * accessors are re-applied from refs so hover, selection and theme never recreate the scene.
+ *
+ * The scene renders on demand: a short arrival turn, then the animation loop is paused and only
+ * wakes for input, camera tweens and hover changes. Idle costs no frames, which is what keeps the
+ * Finder usable on software-rendered WebKitGTK.
  */
 export default function GlobeView({
   selected,
@@ -136,8 +151,12 @@ export default function GlobeView({
     /** Set once the scene exists: re-applies styles now, and schedules them for the next frame. */
     applyNow: (() => {}) as () => void,
     schedule: (() => {}) as () => void,
-    /** Pauses/resumes auto-rotation from the latest pointer and hover state. */
-    syncRotation: (() => {}) as () => void,
+    /** Runs the render loop for `ms` (default: a short window) and pauses again when it goes quiet. */
+    wake: (_ms?: number) => {},
+    /** Ends the arrival turn; every pointer press or sphere hover calls it. */
+    stopSpin: () => {},
+    /** Starts the arrival turn once the geometry is on screen. */
+    startSpin: () => {},
   });
   state.current.selected = selected;
   state.current.highlightContinent = highlightContinent;
@@ -174,10 +193,12 @@ export default function GlobeView({
       if (!p) return 'transparent';
       return supported.has(iso) ? p.land : mix(p.land, p.ocean, 0.65);
     };
+    // Sides are only worth drawing where the cap is raised: flat land shows a 1% wall that is under a pixel.
+    // An empty colour drops the side material, which halves the draw calls per country.
     const sideColor = (d: object) => {
       const iso = isoOf(d);
       const p = s.palette;
-      if (!p) return 'transparent';
+      if (!p || !(isOn(iso) || iso === highlighted())) return '';
       if (isOn(iso)) return shade(p.signal, 0.82);
       return supported.has(iso) ? p.landSide : mix(p.landSide, p.ocean, 0.65);
     };
@@ -200,11 +221,11 @@ export default function GlobeView({
       ].join('|');
       if (key === s.appliedKey) return;
       s.appliedKey = key;
-      globe
-        .polygonAltitude(altitude)
-        .polygonCapColor(capColor)
-        .polygonSideColor(sideColor)
-        .polygonStrokeColor(strokeColor);
+      // One setter is enough: the polygons layer re-reads every accessor on any change. Four setters would
+      // digest all countries four times, which is the most expensive thing a hover can do.
+      globe.polygonSideColor((d: object) => sideColor(d));
+      // The raised country eases over polygonsTransitionDuration; keep frames coming for that.
+      s.wake(400);
     };
     // Hover and selection changes land on the next frame, so a burst of pointer moves costs one update.
     const schedule = () => {
@@ -214,12 +235,16 @@ export default function GlobeView({
     s.applyNow = applyNow;
     s.schedule = schedule;
 
-    const globe = new Globe(el)
+    // Antialiasing is off: MSAA cost ~3x the frame on software WebKitGTK for little gain on flat fills.
+    // The pixel-ratio cap and the atmosphere rim keep the silhouette clean instead.
+    const globe = new Globe(el, {
+      rendererConfig: { antialias: false, alpha: true, powerPreference: 'high-performance' },
+    })
       .backgroundColor('rgba(0,0,0,0)')
       .showGraticules(true)
       .atmosphereAltitude(0.12)
       .polygonsTransitionDuration(state.current.reduceMotion ? 0 : 180)
-      .polygonCapCurvatureResolution(2)
+      .polygonCapCurvatureResolution(POLYGON_CURVATURE)
       .polygonAltitude(altitude)
       .polygonCapColor(capColor)
       .polygonSideColor(sideColor)
@@ -246,7 +271,7 @@ export default function GlobeView({
       .onPolygonHover((polygon: object | null) => {
         const iso = polygon ? (polygon as CountryFeature).properties.iso : null;
         state.current.globeHover = iso;
-        syncRotation();
+        if (iso) stopSpin();
         schedule();
         el.style.cursor = iso ? 'pointer' : '';
       })
@@ -254,38 +279,97 @@ export default function GlobeView({
         state.current.onToggleCountry((polygon as CountryFeature).properties.iso);
       });
 
-    globe.controls().autoRotateSpeed = 0.35;
-    // The software-composited WebView gains nothing from a sharper globe; 1 keeps the WebGL fill cost down.
-    globe.renderer().setPixelRatio(1);
+    const controls = globe.controls();
+    const renderer = globe.renderer();
+    // The software-composited WebView gains nothing from a sharper globe; cap the fill cost.
+    const applyPixelRatio = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO_CAP));
+    applyPixelRatio();
+    // The loop starts paused: the first wake (geometry ready, resize, pointer) paints the scene.
+    globe.pauseAnimation();
 
-    // No rendering while the window is hidden; the scene resumes on return.
+    // --- On-demand rendering -------------------------------------------------------
+    // globe.gl runs its own rAF loop that renders every frame. It is stopped whenever nothing is
+    // moving, and `wake` restarts it for as long as the interaction needs.
+    //
+    // A pause freezes whatever the last frame drew, and two things outlive a wall-clock window on a
+    // software renderer: one frame can take longer than the window, and three-globe builds the scene in
+    // with a 600 ms scale tween (a pause inside it leaves the sphere small or invisible until the next
+    // interaction). So the loop sleeps only once the build-in is behind it and a frame has drawn past the
+    // window. `lastFrameAt` is the timestamp of the last frame the compositor ran while awake.
+    let idleTimer = 0;
+    let spinTimer = 0;
+    let frameWatch = 0;
+    let lastFrameAt = 0;
+    /** First frame after the scene exists, plus the build-in: no pause before a frame has drawn past it. */
+    let builtInAt = 0;
+    const watchFrame = () => {
+      lastFrameAt = performance.now();
+      if (!builtInAt) builtInAt = lastFrameAt + BUILD_IN_MS;
+      frameWatch = requestAnimationFrame(watchFrame);
+    };
+    const pause = () => {
+      if (frameWatch) cancelAnimationFrame(frameWatch);
+      frameWatch = 0;
+      globe.pauseAnimation();
+    };
+    const wake = (ms = IDLE_MS) => {
+      if (document.hidden) return;
+      globe.resumeAnimation();
+      if (!frameWatch) frameWatch = requestAnimationFrame(watchFrame);
+      window.clearTimeout(idleTimer);
+      const deadline = Math.max(performance.now() + ms, builtInAt);
+      let attempts = 0;
+      const check = () => {
+        // 50 retries bound the wait at ~5 s: a lost context or a stalled renderer must not keep a timer alive.
+        if ((performance.now() < deadline || lastFrameAt < deadline) && attempts < 50) {
+          attempts += 1;
+          idleTimer = window.setTimeout(check, 100);
+          return;
+        }
+        idleTimer = 0;
+        pause();
+      };
+      idleTimer = window.setTimeout(check, Math.max(0, deadline - performance.now()));
+    };
+    const stopSpin = () => {
+      window.clearTimeout(spinTimer);
+      spinTimer = 0;
+      controls.autoRotate = false;
+    };
+    const startSpin = () => {
+      if (s.reduceMotion || document.hidden) return;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 0.35;
+      wake(SPIN_MS + IDLE_MS);
+      spinTimer = window.setTimeout(stopSpin, SPIN_MS);
+    };
+    s.wake = wake;
+    s.stopSpin = stopSpin;
+    s.startSpin = startSpin;
+
+    // No rendering while the window is hidden; the scene wakes when the student comes back.
     const onVisibility = () => {
-      if (document.hidden) globe.pauseAnimation();
-      else globe.resumeAnimation();
+      if (document.hidden) {
+        window.clearTimeout(idleTimer);
+        idleTimer = 0;
+        pause();
+      } else {
+        wake(IDLE_MS);
+      }
     };
     if (document.hidden) globe.pauseAnimation();
     document.addEventListener('visibilitychange', onVisibility);
 
-    // Rotation pauses while the pointer is over the globe or a country is hovered.
-    const syncRotation = () => {
-      const s = state.current;
-      globe.controls().autoRotate =
-        !s.reduceMotion && !s.pointerOverGlobe && s.globeHover === null && s.focusCountry === null;
+    // Presses, drags and wheel zoom drive the camera inside the loop, so they wake it.
+    const onPointerDown = () => {
+      stopSpin();
+      wake(1200);
     };
-    state.current.syncRotation = syncRotation;
-    const onEnter = () => {
-      state.current.pointerInside = true;
-      syncRotation();
-    };
-    const onLeave = () => {
-      state.current.pointerInside = false;
-      state.current.pointerOverGlobe = false;
-      state.current.globeHover = null;
-      syncRotation();
-      schedule();
-    };
-    // Whether the pointer is actually over the sphere, not the empty canvas around it.
+    const onPointerUp = () => wake(600);
+    const onWheel = () => wake(800);
+    // Hover detection (tooltip, country highlight) runs inside the loop; moving the pointer wakes it.
     const onPointerMove = (event: PointerEvent) => {
+      wake();
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
       const camera = globe.camera() as unknown as {
@@ -301,18 +385,26 @@ export default function GlobeView({
       const over = dx * dx + dy * dy <= projectedRadius * projectedRadius;
       if (over === state.current.pointerOverGlobe) return;
       state.current.pointerOverGlobe = over;
-      syncRotation();
+      state.current.pointerInside = true;
+      if (over) stopSpin();
     };
-    syncRotation();
-    el.addEventListener('pointerenter', onEnter);
-    el.addEventListener('pointerleave', onLeave);
+    const onPointerLeave = () => {
+      state.current.pointerInside = false;
+      state.current.pointerOverGlobe = false;
+      state.current.globeHover = null;
+      schedule();
+    };
+    el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointerup', onPointerUp);
+    el.addEventListener('wheel', onWheel, { passive: true });
     el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerleave', onPointerLeave);
 
     let lastAltitude: number | null = null;
     const resize = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       globe.width(Math.floor(width)).height(Math.floor(height));
-      globe.renderer().setPixelRatio(1);
+      applyPixelRatio();
       // Fill mode frames the background globe; otherwise keep the sphere a little further away in a narrow column.
       const altitude = state.current.fill ? 1.85 : width < 480 ? 2.4 : 2.1;
       if (altitude !== lastAltitude) {
@@ -321,6 +413,7 @@ export default function GlobeView({
           globe.pointOfView({ altitude }, 0);
         }
       }
+      wake(400);
     });
     resize.observe(el);
 
@@ -341,6 +434,7 @@ export default function GlobeView({
       if (next[0] === x && next[1] === y) return;
       state.current.offset = next;
       globe.globeOffset(next);
+      wake(300);
     };
     const offsetResize = new ResizeObserver(syncOffset);
     offsetResize.observe(el);
@@ -352,15 +446,21 @@ export default function GlobeView({
       resize.disconnect();
       offsetResize.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
+      window.clearTimeout(idleTimer);
+      window.clearTimeout(spinTimer);
+      if (frameWatch) cancelAnimationFrame(frameWatch);
+      frameWatch = 0;
       cancelAnimationFrame(s.frame);
       s.frame = 0;
       s.appliedKey = '';
-      el.removeEventListener('pointerenter', onEnter);
-      el.removeEventListener('pointerleave', onLeave);
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('wheel', onWheel);
       el.removeEventListener('pointermove', onPointerMove);
-      globe.controls().autoRotate = false;
+      el.removeEventListener('pointerleave', onPointerLeave);
+      controls.autoRotate = false;
       // Browsers cap live WebGL contexts; the globe remounts often, so release the context explicitly.
-      globe.renderer().forceContextLoss();
+      renderer.forceContextLoss();
       const destroy = (globe as unknown as { _destructor?: () => void })._destructor;
       destroy?.call(globe);
       el.replaceChildren();
@@ -410,6 +510,8 @@ export default function GlobeView({
     globe.polygonsData(countries);
     state.current.appliedKey = '';
     state.current.applyNow();
+    // The scene is complete: one slow turn while it settles, then it rests until touched.
+    state.current.startSpin();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countries, theme]);
 
@@ -422,7 +524,9 @@ export default function GlobeView({
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe || !flyTo) return;
-    globe.pointOfView(flyTo, state.current.reduceMotion ? 0 : 900);
+    const duration = state.current.reduceMotion ? 0 : 900;
+    globe.pointOfView(flyTo, duration);
+    state.current.wake(duration + 300);
   }, [flyTo]);
 
   // Reduced motion turns off the polygon rise transition.
@@ -432,10 +536,9 @@ export default function GlobeView({
 
   // Stop turning the moment the pointer enters the list, before the debounced camera tween.
   useEffect(() => {
-    const globe = globeRef.current;
-    if (!globe) return;
-    if (listHover) globe.controls().autoRotate = false;
-    else state.current.syncRotation();
+    if (!globeRef.current) return;
+    if (listHover) state.current.stopSpin();
+    state.current.wake(listHover ? 900 : 300);
   }, [listHover]);
 
   // List hover focus: fly the camera and keep the country raised until the pointer leaves the list.
@@ -445,8 +548,8 @@ export default function GlobeView({
     const s = state.current;
     if (!focusCountry) {
       globe.labelsData([]);
-      s.syncRotation();
       s.schedule();
+      s.wake(300);
       return;
     }
     if (!countries) return;
@@ -459,8 +562,10 @@ export default function GlobeView({
         ? []
         : [{ lat: view.lat, lng: view.lng, text: countryName(focusCountry, s.uiLang) }],
     );
-    globe.controls().autoRotate = false;
-    globe.pointOfView(view, s.reduceMotion ? 0 : 700);
+    s.stopSpin();
+    const duration = s.reduceMotion ? 0 : 700;
+    globe.pointOfView(view, duration);
+    s.wake(duration + 300);
     s.schedule();
   }, [focusCountry, countries]);
 
