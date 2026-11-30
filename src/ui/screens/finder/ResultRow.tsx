@@ -145,6 +145,7 @@ export function ResultRow({ entry, rank, index, saved, onSave }: ResultRowProps)
               event.stopPropagation();
               if (!saved) onSave(row);
             }}
+            onKeyDown={(event) => event.stopPropagation()}
             aria-pressed={saved}
             aria-label={saved ? t('row.saved') : t('row.save')}
             title={saved ? t('row.saved') : t('row.save')}
