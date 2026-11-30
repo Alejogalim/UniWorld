@@ -21,7 +21,8 @@
     "checkedStale": "Checked {{date}} — over a month ago",
     "recheck": "Re-check",
     "recheckFor": "Re-check the deadline for {{name}}",
-    "rechecking": "Re-checking…"
+    "rechecking": "Re-checking…",
+    "legacyNoRow": "Saved before programme rows existed: open it from Atlas to refresh it."
   },
   "page": {
     "recheckList": "Re-check list",

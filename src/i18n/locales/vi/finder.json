@@ -10,20 +10,20 @@
   },
   "sections": {
     "careers": "Nghề nghiệp",
-    "scope": "Nơi muốn học",
+    "scope": "Học ở đâu",
     "countries": "Quốc gia",
     "filters": "Bộ lọc",
     "results": "Kết quả"
   },
   "tabs": {
-    "label": "Các mục của Bản đồ",
+    "label": "Các mục của Atlas",
     "careers": "Nghề nghiệp",
     "countries": "Quốc gia",
     "search": "Tìm kiếm"
   },
   "careers": {
-    "none": "Chưa có nghề nghiệp nào được lưu. Hãy lưu một nghề trong La bàn hoặc nhập bên dưới.",
-    "placeholder": "Nhập tên nghề rồi nhấn Enter"
+    "none": "Chưa có nghề nào được lưu. Hãy lưu một nghề trong La Bàn hoặc nhập bên dưới.",
+    "placeholder": "Nhập một nghề rồi nhấn Enter"
   },
   "scope": {
     "world": "Toàn thế giới",
@@ -53,93 +53,62 @@
   },
   "search": {
     "button": "Tìm trường đại học",
-    "noCareer": "Chọn ít nhất một nghề nghiệp để tìm.",
+    "noCareer": "Chọn ít nhất một nghề để tìm kiếm.",
     "newSearch": "Tìm kiếm mới",
-    "edit": "Chỉnh sửa tìm kiếm",
+    "edit": "Sửa tìm kiếm",
     "tryAgain": "Thử lại",
-    "switchProvider": "Tìm bằng {{provider}} thay thế",
-    "reverify": "Kiểm tra lại kết quả",
+    "again": "Tìm lại",
     "stop": "Dừng"
   },
-  "key": {
-    "message": "Tìm trường đại học cần một khóa AI. Hãy thêm khóa OpenRouter (tốt nhất, có tìm kiếm web đã xác minh) hoặc khóa OpenCode Go trong Cài đặt.",
-    "openSettings": "Mở cài đặt",
-    "noOpencode": "Còn thiếu khóa OpenCode Go. Hãy thêm trong Cài đặt, hoặc tìm bằng OpenRouter."
-  },
   "progress": {
-    "searching": "Đang tìm trên web…",
-    "cached": "Đã tải kết quả đã lưu.",
-    "checking": "Đang kiểm tra {{count}} ứng viên trong danh sách trường đại học…",
-    "verified": "{{verified}} đã xác minh, {{removed}} đã loại.",
-    "tooFew": "Không xác minh đủ kết quả. Hãy thử phạm vi hẹp hơn.",
-    "suggesting": "Đang gợi ý các trường đại học…",
-    "readingPages": "Đang đọc trang chính thức ({{done}}/{{total}})…",
-    "readingFacts": "Đang đọc các trang để lấy thông tin…",
-    "usage": "ai {{calls}} lượt gọi trên {{model}}",
-    "candidatePages": "Đang kiểm tra {{count}} trang ứng viên…"
+    "sources": "Đang tìm chương trình trong dữ liệu thật…",
+    "ranking": "Đang xếp hạng cho bạn…"
   },
-  "warning": {
-    "tooFew": "Không xác minh đủ kết quả. Hãy thử phạm vi hẹp hơn."
-  },
-  "admission": {
-    "Reach": "Thử thách",
-    "Match": "Phù hợp",
-    "Safety": "An toàn",
-    "Unknown": "Chưa rõ"
+  "results": {
+    "usage": "{{rows}} chương trình · {{sources}} nguồn · {{calls}} lần gọi AI · {{ms}} ms",
+    "widened": "Tìm kiếm hẹp không có kết quả nên đã được mở rộng.",
+    "truncated": "{{source}} có nhiều kết quả hơn số đã trả về (tổng {{total}}): hãy thu hẹp tìm kiếm để xem phần còn lại."
   },
   "row": {
     "rank": "{{rank}}",
+    "free": "Miễn phí cho bạn",
+    "notFreeUnknown": "Không miễn phí; chưa công bố mức phí",
     "tuitionUnknown": "Chưa rõ học phí",
-    "overviewMissing": "Không tìm thấy — hãy xem trang chính thức",
-    "costDepends": "Phụ thuộc quốc tịch",
-    "needToLearn": "Bạn sẽ cần học {{language}}",
-    "usualLevel": "Trình độ thường gặp {{level}}",
-    "sources": "Nguồn: {{count}}",
-    "why": "Vì sao phù hợp với bạn"
+    "why": "Vì sao phù hợp",
+    "alsoOn": "Cũng có trên {{sources}}",
+    "save": "Lưu vào trường của tôi",
+    "saved": "Đã lưu vào trường của tôi",
+    "oneYear": "1 năm",
+    "years": "{{count}} năm",
+    "months": "{{count}} tháng"
+  },
+  "fee": {
+    "home": "Mức phí trong nước",
+    "eu": "Mức phí EU/EEA",
+    "statutory": "Mức phí luật định",
+    "international": "Mức phí quốc tế",
+    "exempt": "Được miễn mức phí cao"
   },
   "fit": {
+    "career": "Phù hợp nghề",
     "language": "Ngôn ngữ",
-    "cost": "Chi phí",
-    "admission": "Tuyển sinh",
-    "career": "Độ phù hợp nghề nghiệp"
-  },
-  "empty": {
-    "title": "Không có trường đại học đã xác minh nào khớp với tìm kiếm này",
-    "description": "Hãy thử phạm vi rộng hơn hoặc nghề nghiệp khác."
-  },
-  "detail": {
-    "loading": "Đang đọc các trang chính thức của trường…",
-    "refresh": "Làm mới",
-    "back": "Quay lại",
-    "addToList": "Thêm vào danh sách",
-    "inList": "Đã có trong danh sách",
-    "openList": "Mở danh sách của tôi",
-    "lastChecked": "Kiểm tra lần cuối",
-    "noProgram": "Hãy mở trường này từ Bản đồ hoặc Danh sách chọn. Liên kết thiếu tên chương trình.",
-    "addError": "Không thể thêm trường. Hãy thử lại.",
-    "errorTitle": "Không thể tải trang này",
-    "tryAgain": "Thử lại",
-    "missingKey": "Hãy thêm khóa AI trong Cài đặt.",
-    "openSettings": "Mở cài đặt",
-    "sections": {
-      "overview": "Tổng quan",
-      "language": "Ngôn ngữ giảng dạy",
-      "tuition": "Học phí",
-      "scholarships": "Học bổng",
-      "deadlines": "Hạn nộp hồ sơ",
-      "nextDeadline": "Hạn nộp gần nhất",
-      "exams": "Kỳ thi yêu cầu",
-      "requirements": "Yêu cầu đầu vào",
-      "apply": "Cách nộp hồ sơ"
-    },
-    "untitled": "Thông tin trường",
-    "addNeedsName": "Hãy mở trường này từ Bản đồ để thêm vào danh sách."
+    "cost": "Chi phí"
   },
   "source": {
-    "ownPages": "Tìm thấy từ trang của chính các trường đại học. Số kết quả có thể ít hơn so với tìm kiếm web."
+    "bachelorsportal": "Bachelorsportal",
+    "daad": "DAAD",
+    "cricos": "CRICOS",
+    "parcoursup": "Parcoursup",
+    "studyinfo": "Studyinfo",
+    "discoveruni": "Discover Uni",
+    "scorecard": "College Scorecard"
+  },
+  "empty": {
+    "title": "Không có chương trình nào khớp",
+    "description": "Hãy thử ngành khác hoặc phạm vi rộng hơn."
   },
   "errors": {
-    "onboardFirst": "Hãy hoàn tất hồ sơ trước khi tìm kiếm."
+    "sourcesFailed": "Không nguồn chương trình nào phản hồi. Kiểm tra kết nối rồi thử lại."
   },
   "perf": {
     "message": "Hiệu ứng chuyển động nặng trên thiết bị này. Chuyển sang 2D để mượt hơn.",

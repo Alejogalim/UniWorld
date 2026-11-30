@@ -57,89 +57,58 @@
     "newSearch": "New search",
     "edit": "Edit search",
     "tryAgain": "Try again",
-    "switchProvider": "Search with {{provider}} instead",
-    "reverify": "Re-verify results",
+    "again": "Search again",
     "stop": "Stop"
   },
-  "key": {
-    "message": "University search needs an AI key. Add an OpenRouter key (best, verified web search) or an OpenCode Go key in Settings.",
-    "openSettings": "Open settings",
-    "noOpencode": "The OpenCode Go key is missing. Add it in Settings, or search with OpenRouter."
-  },
   "progress": {
-    "searching": "Searching the web…",
-    "cached": "Loaded cached results.",
-    "checking": "Checking {{count}} candidates against the university registry…",
-    "verified": "{{verified}} verified, {{removed}} removed.",
-    "tooFew": "Couldn't verify enough results. Try a narrower scope.",
-    "suggesting": "Suggesting universities…",
-    "readingPages": "Reading official pages ({{done}} of {{total}})…",
-    "readingFacts": "Reading the pages for facts…",
-    "usage": "ai {{calls}} calls on {{model}}",
-    "candidatePages": "Checking {{count}} candidate pages…"
+    "sources": "Finding programmes in real listings…",
+    "ranking": "Ranking them for you…"
   },
-  "warning": {
-    "tooFew": "Couldn't verify enough results. Try a narrower scope."
-  },
-  "admission": {
-    "Reach": "Reach",
-    "Match": "Match",
-    "Safety": "Safety",
-    "Unknown": "Unknown"
+  "results": {
+    "usage": "{{rows}} programmes · {{sources}} sources · {{calls}} AI calls · {{ms}} ms",
+    "widened": "Nothing in that narrow search, so the search was widened.",
+    "truncated": "{{source}} matched more than it returned ({{total}} in total): narrow the search for the rest."
   },
   "row": {
     "rank": "{{rank}}",
+    "free": "Free for you",
+    "notFreeUnknown": "Not free, amount not published",
     "tuitionUnknown": "Tuition unknown",
-    "overviewMissing": "Not found — check official site",
-    "costDepends": "Depends on citizenship",
-    "needToLearn": "You'd need to learn {{language}}",
-    "usualLevel": "Usual level {{level}}",
-    "sources": "Sources: {{count}}",
-    "why": "Why this fits you"
+    "why": "Why it fits",
+    "alsoOn": "Also on {{sources}}",
+    "save": "Save to my universities",
+    "saved": "Saved to my universities",
+    "oneYear": "1 year",
+    "years": "{{count}} years",
+    "months": "{{count}} months"
+  },
+  "fee": {
+    "home": "Home fee",
+    "eu": "EU/EEA fee",
+    "statutory": "Statutory fee",
+    "international": "International fee",
+    "exempt": "Exempt from the higher rate"
   },
   "fit": {
     "career": "Career fit",
     "language": "Language",
-    "cost": "Cost",
-    "admission": "Admission"
-  },
-  "empty": {
-    "title": "No verified universities matched this search",
-    "description": "Try a wider scope, or different careers."
-  },
-  "detail": {
-    "loading": "Reading the university's own pages…",
-    "refresh": "Refresh",
-    "back": "Back",
-    "addToList": "Add to my list",
-    "inList": "In your list",
-    "openList": "Open my list",
-    "lastChecked": "Last checked",
-    "noProgram": "Open this university from Atlas or Shortlist. The program is missing from the link.",
-    "addError": "Could not add this university. Try again.",
-    "errorTitle": "This page could not load",
-    "tryAgain": "Try again",
-    "missingKey": "Add an AI key in Settings.",
-    "openSettings": "Open settings",
-    "sections": {
-      "overview": "Overview",
-      "language": "Language of instruction",
-      "tuition": "Tuition",
-      "scholarships": "Scholarships",
-      "deadlines": "Application deadlines",
-      "nextDeadline": "Next deadline",
-      "exams": "Required exams",
-      "requirements": "Entry requirements",
-      "apply": "How to apply"
-    },
-    "untitled": "University details",
-    "addNeedsName": "Open this university from Atlas to add it to your list."
+    "cost": "Cost"
   },
   "source": {
-    "ownPages": "Found from universities' own pages. Results can be fewer than with web search."
+    "bachelorsportal": "Bachelorsportal",
+    "daad": "DAAD",
+    "cricos": "CRICOS",
+    "parcoursup": "Parcoursup",
+    "studyinfo": "Studyinfo",
+    "discoveruni": "Discover Uni",
+    "scorecard": "College Scorecard"
+  },
+  "empty": {
+    "title": "No programmes matched this search",
+    "description": "Try another field of study, or a wider place."
   },
   "errors": {
-    "onboardFirst": "Complete onboarding before searching."
+    "sourcesFailed": "No programme source answered. Check your connection and try again."
   },
   "perf": {
     "message": "Animation is heavy on this device. Switch to 2D for smoother performance.",

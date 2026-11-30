@@ -99,6 +99,26 @@
     "naturalEarthName": "Natural Earth",
     "ror": "ROR, the university registry. CC0.",
     "domains": "Hipo university-domains-list. MIT.",
-    "naturalEarth": "Natural Earth, for the globe. Public domain."
+    "naturalEarth": "Natural Earth, for the globe. Public domain.",
+    "bpName": "Bachelorsportal",
+    "bp": "Programme data from Bachelorsportal. Every row links to its page.",
+    "parcoursupName": "Parcoursup",
+    "parcoursup": "Parcoursup, Ministère de l’Enseignement supérieur, Licence Ouverte 2.0.",
+    "cricosName": "CRICOS",
+    "cricos": "CRICOS register, Australian Government, CC BY 2.5 AU.",
+    "studyinfoName": "Studyinfo",
+    "studyinfo": "Studyinfo, Finnish National Agency for Education.",
+    "daadName": "DAAD",
+    "daad": "DAAD International Programmes, © DAAD.",
+    "discoveruniName": "Discover Uni",
+    "discoveruni": "Discover Uni, Office for Students, Open Government Licence v3.0.",
+    "anabinName": "anabin",
+    "anabin": "anabin (KMK), for diploma recognition.",
+    "careerData": "Career facts",
+    "onetName": "O*NET",
+    "escoName": "ESCO",
+    "blsName": "BLS",
+    "thanksLabel": "Thank you",
+    "thanks": "To Bachelorsportal, Parcoursup, CRICOS, Studyinfo, DAAD, Discover Uni, ROR, Natural Earth, O*NET, ESCO, BLS and the KMK, whose public data makes this possible."
   }
 }

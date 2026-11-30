@@ -1,0 +1,234 @@
+/**
+ * Live smoke test for the source-first Finder (plan W3.A). NOT part of `bun test`.
+ *
+ *   bun scripts/search-smoke.ts
+ *   bun scripts/search-smoke.ts --json
+ *
+ * Six real queries with a test profile (Colombian, IB, English C1). For each it reports the time
+ * to the first preview rows, the time to the ranked order, the row count, the sources used, the AI
+ * calls and the estimated cost (monthly cap for a search: $0.03).
+ */
+import type {
+  FetchPort,
+  FetchResult,
+  Profile,
+  ProgrammeSearchEvent,
+  Provider,
+  RankedProgramme,
+  SearchInput,
+  SourceAdapter,
+  SourceId,
+} from '../src/core/contracts';
+import { FetchHttpClient } from '../src/core/adapters/fetchHttp';
+import type { CoreDeps, SecretStore } from '../src/core/ports';
+import { COUNTRY_ROUTES } from '../src/core/sources/routing';
+import { createBachelorsportalAdapter } from '../src/core/sources/bachelorsportal';
+import { createCricosAdapter } from '../src/core/sources/cricos';
+import { createDaadAdapter } from '../src/core/sources/daad';
+import { createDiscoverUniAdapter } from '../src/core/sources/discoveruni';
+import { createParcoursupAdapter } from '../src/core/sources/parcoursup';
+import { createStudyinfoAdapter } from '../src/core/sources/studyinfo';
+import { MemorySourceCache } from '../src/core/sources/cache';
+import { createSearchEngine } from '../src/core/search/index';
+import type { TokenUsage } from '../src/core/ai/types';
+
+const COST_CAP_USD = 0.03;
+
+const liveFetch: FetchPort = {
+  async http(url: string, init?: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal?: AbortSignal }): Promise<FetchResult> {
+    const response = await fetch(url, {
+      method: init?.method ?? 'GET',
+      headers: init?.headers,
+      body: init?.body,
+      signal: init?.signal ?? AbortSignal.timeout(60_000),
+    });
+    return { status: response.status, url: response.url || url, text: await response.text() };
+  },
+  async webview(): Promise<string> {
+    throw new Error('The listing sources do not use the webview.');
+  },
+};
+
+/** Reads the real keys from the environment, including CommandCode. */
+const secrets: SecretStore = {
+  async get(provider: Provider): Promise<string | null> {
+    const name =
+      provider === 'openrouter'
+        ? process.env.OPENROUTER_API_KEY
+        : provider === 'commandcode'
+          ? process.env.COMMANDCODE_API_KEY
+          : process.env.OPENCODE_API_KEY;
+    return name?.trim() || null;
+  },
+};
+
+function adapters(): Record<SourceId, SourceAdapter | undefined> {
+  const cache = new MemorySourceCache();
+  return {
+    bachelorsportal: createBachelorsportalAdapter({ cache }),
+    parcoursup: createParcoursupAdapter({ cache }),
+    cricos: createCricosAdapter({ cache }),
+    studyinfo: createStudyinfoAdapter({ cache }),
+    daad: createDaadAdapter({ cache }),
+    discoveruni: createDiscoverUniAdapter({ cache }),
+    scorecard: undefined,
+  };
+}
+
+const profile: Profile = {
+  name: 'Smoke student',
+  primaryLang: 'es',
+  uiLang: 'en',
+  languages: [{ lang: 'en', level: 'C1' }],
+  program: 'IB',
+  nationalities: ['CO'],
+  residence: 'CO',
+  residenceYears: 18,
+  diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+  grades: { ib: { predictedTotal: 36 } },
+  intakeYear: 2027,
+};
+
+interface Query {
+  name: string;
+  input: SearchInput;
+}
+
+const baseFilters = { tuitionFreeOnly: false, spokenLanguagesOnly: true, includeNeedToLearn: false };
+
+const QUERIES: Query[] = [
+  {
+    name: 'Computer Science / Germany',
+    input: { careers: ['Computer Science'], scope: { kind: 'countries', codes: ['DE'] }, filters: baseFilters },
+  },
+  {
+    name: 'Medicine / France',
+    input: { careers: ['Medicine'], scope: { kind: 'countries', codes: ['FR'] }, filters: baseFilters },
+  },
+  {
+    name: 'Law / UK',
+    input: { careers: ['Law'], scope: { kind: 'countries', codes: ['GB'] }, filters: baseFilters },
+  },
+  {
+    name: 'Nursing / Australia',
+    input: { careers: ['Nursing'], scope: { kind: 'countries', codes: ['AU'] }, filters: baseFilters },
+  },
+  {
+    name: 'Business / Europe',
+    input: { careers: ['Business'], scope: { kind: 'continent', continent: 'Europe' }, filters: baseFilters },
+  },
+  {
+    name: 'Psychology / US, free only',
+    input: {
+      careers: ['Psychology'],
+      scope: { kind: 'countries', codes: ['US'] },
+      filters: { ...baseFilters, tuitionFreeOnly: true },
+    },
+  },
+];
+
+interface Result {
+  name: string;
+  firstRowsMs: number | null;
+  rankedMs: number | null;
+  rows: number;
+  sources: string[];
+  aiCalls: number;
+  costUsd: number;
+  examples: string[];
+  error: string | null;
+}
+
+async function runQuery(query: Query): Promise<Result> {
+  const started = performance.now();
+  let firstRowsMs: number | null = null;
+  let rankedMs: number | null = null;
+  let sources: string[] = [];
+  let ranked: RankedProgramme[] = [];
+  let usage: { sources: number; rows: number; aiCalls: number; ms: number } | undefined;
+  let error: string | null = null;
+  let costUsd = 0;
+  const table = adapters();
+
+  const deps: CoreDeps = {
+    http: new FetchHttpClient(),
+    secrets,
+    settings: { getModel: async () => null, getDefaultProvider: async () => null },
+    profile: { get: async () => profile },
+    logger: { warn: (message) => console.error(`  [warn] ${message}`) },
+  };
+  const engine = createSearchEngine({
+    deps,
+    fetch: liveFetch,
+    route: (code) => (COUNTRY_ROUTES[code] ?? ['bachelorsportal']).map((id) => table[id]).filter((a): a is SourceAdapter => Boolean(a)),
+    onAiUsage: (value: TokenUsage) => {
+      costUsd += value.costUsd ?? 0;
+    },
+  });
+
+  const onEvent = (event: ProgrammeSearchEvent) => {
+    if (event.type === 'rows' && firstRowsMs === null && event.rows.length > 0) {
+      firstRowsMs = performance.now() - started;
+    } else if (event.type === 'source') {
+      sources = [...sources.filter((source) => source !== event.source), event.source];
+    } else if (event.type === 'ranked') {
+      ranked = event.rows;
+      rankedMs = performance.now() - started;
+    } else if (event.type === 'done') {
+      usage = event.usage;
+    } else if (event.type === 'error') {
+      error = event.message;
+    }
+  };
+
+  await engine.search(query.input, onEvent, {});
+  return {
+    name: query.name,
+    firstRowsMs: firstRowsMs === null ? null : Math.round(firstRowsMs),
+    rankedMs: rankedMs === null ? null : Math.round(rankedMs),
+    rows: usage?.rows ?? ranked.length,
+    sources: sources.length > 0 ? sources : [],
+    aiCalls: usage?.aiCalls ?? 0,
+    costUsd,
+    examples: ranked.slice(0, 3).map((entry) => `${entry.row.university.name} — ${entry.row.title}`),
+    error,
+  };
+}
+
+async function main(): Promise<void> {
+  const json = process.argv.includes('--json');
+  const results: Result[] = [];
+  for (const query of QUERIES) {
+    console.error(`\n${query.name}`);
+    const result = await runQuery(query);
+    results.push(result);
+    const ok = result.error === null && result.rows > 0;
+    const withinCap = result.costUsd <= COST_CAP_USD;
+    console.error(
+      `  first rows ${result.firstRowsMs ?? '—'} ms · ranked ${result.rankedMs ?? '—'} ms · ` +
+        `${result.rows} rows · ${result.sources.length} sources · ${result.aiCalls} AI calls · ` +
+        `$${result.costUsd.toFixed(4)}${withinCap ? '' : ' OVER CAP'}${ok ? '' : ' NO ROWS'}`,
+    );
+    if (result.error) console.error(`  error: ${result.error}`);
+    for (const example of result.examples) console.error(`  · ${example}`);
+  }
+
+  const summary = {
+    results,
+    firstRowsP95: Math.round(
+      results.map((r) => r.firstRowsMs ?? Infinity).sort((a, b) => a - b)[Math.max(0, results.length - 2)] ?? 0,
+    ),
+    rankedP95: Math.round(
+      results.map((r) => r.rankedMs ?? Infinity).sort((a, b) => a - b)[Math.max(0, results.length - 2)] ?? 0,
+    ),
+    totalCostUsd: Number(results.reduce((sum, r) => sum + r.costUsd, 0).toFixed(4)),
+    allHaveRows: results.every((r) => r.rows > 0),
+  };
+  if (json) console.log(JSON.stringify(summary, null, 2));
+  console.error(
+    `\nfirst rows p95 ${summary.firstRowsP95} ms (target ≤ 1500) · ranked p95 ${summary.rankedP95} ms ` +
+      `(target ≤ 4000) · total $${summary.totalCostUsd} · every query has rows: ${summary.allHaveRows ? 'yes' : 'NO'}`,
+  );
+}
+
+if (import.meta.main) await main();

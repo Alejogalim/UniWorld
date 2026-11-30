@@ -28,7 +28,7 @@ export interface DerivedFields {
 const LABEL_FIELDS: Array<[RegExp, string]> = [
   [/\b(nurs\w*|midwif\w*)\b/i, 'Nursing'],
   [/\b(physician\w*|surgeon\w*|dentist\w*|pharmac\w*|veterinar\w*|medical|health\w*|therap\w*|paramedic|radiolog\w*|optometr\w*)\b/i, 'Medicine'],
-  [/\b(lawyer\w*|judge\w*|legal|attorney\w*|solicitor\w*|barrister\w*|paralegal)\b/i, 'Law'],
+  [/\b(law|lawyer\w*|judge\w*|legal|attorney\w*|solicitor\w*|barrister\w*|paralegal)\b/i, 'Law'],
   [/\bpsycholog\w*/i, 'Psychology'],
   [/\b(computer\w*|software\w*|data scien\w*|information technology|network\w*|cyber\w*|web\w*|database\w*|machine learning|artificial intelligence)\b/i, 'Computer Science'],
   [/\b(engineer\w*|architect\w*|surveyor\w*)\b/i, 'Engineering'],

@@ -99,6 +99,26 @@
     "naturalEarthName": "Natural Earth",
     "ror": "ROR, cơ sở dữ liệu trường đại học. CC0.",
     "domains": "Hipo university-domains-list. MIT.",
-    "naturalEarth": "Natural Earth, cho quả địa cầu. Thuộc phạm vi công cộng."
+    "naturalEarth": "Natural Earth, cho quả địa cầu. Thuộc phạm vi công cộng.",
+    "bpName": "Bachelorsportal",
+    "bp": "Dữ liệu chương trình từ Bachelorsportal. Mỗi dòng đều liên kết tới trang của nó.",
+    "parcoursupName": "Parcoursup",
+    "parcoursup": "Parcoursup, Ministère de l’Enseignement supérieur, Licence Ouverte 2.0.",
+    "cricosName": "CRICOS",
+    "cricos": "Sổ đăng ký CRICOS, Chính phủ Úc, CC BY 2.5 AU.",
+    "studyinfoName": "Studyinfo",
+    "studyinfo": "Studyinfo, Cơ quan Giáo dục Quốc gia Phần Lan.",
+    "daadName": "DAAD",
+    "daad": "DAAD International Programmes, © DAAD.",
+    "discoveruniName": "Discover Uni",
+    "discoveruni": "Discover Uni, Office for Students, Open Government Licence v3.0.",
+    "anabinName": "anabin",
+    "anabin": "anabin (KMK), dùng cho việc công nhận bằng cấp.",
+    "careerData": "Dữ liệu nghề nghiệp",
+    "onetName": "O*NET",
+    "escoName": "ESCO",
+    "blsName": "BLS",
+    "thanksLabel": "Cảm ơn",
+    "thanks": "Cảm ơn Bachelorsportal, Parcoursup, CRICOS, Studyinfo, DAAD, Discover Uni, ROR, Natural Earth, O*NET, ESCO, BLS và KMK, nhờ dữ liệu công khai của họ mà ứng dụng này hoạt động được."
   }
 }
