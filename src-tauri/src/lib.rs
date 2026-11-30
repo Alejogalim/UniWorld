@@ -2,6 +2,7 @@ use keyring::Entry;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 mod net;
+mod registry;
 mod webview_fetch;
 
 const KEYCHAIN_SERVICE: &str = "com.uniworld.app";
@@ -106,6 +107,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(webview_fetch::HiddenBrowser::default())
         .manage(net::NetState::default())
+        .manage(registry::RegistryState::default())
         .setup(move |app| {
             if spike {
                 webview_fetch::maybe_spawn_spike(app.handle());
@@ -133,6 +135,12 @@ pub fn run() {
             net::net_cancel,
             webview_fetch::webview_fetch,
             webview_fetch::webview_cancel,
+            registry::registry_size,
+            registry::registry_by_ror_id,
+            registry::registry_name_entries,
+            registry::registry_domain_records,
+            registry::registry_token_records,
+            registry::registry_country_records,
         ])
         .run(context)
         .expect("error while running tauri application");

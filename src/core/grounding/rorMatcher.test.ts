@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'bun:test';
+import { createRegistryFromRecords } from '../adapters/bunRegistry';
 import { FIXTURE_RECORDS } from './fixtures';
 import { RorStore } from './rorStore';
 
-const store = new RorStore(FIXTURE_RECORDS);
+const store = new RorStore(createRegistryFromRecords(FIXTURE_RECORDS));
 
-function nameOf(identity: Parameters<RorStore['match']>[0]): string | null {
-  return store.match(identity)?.record.name ?? null;
+async function nameOf(identity: Parameters<RorStore['match']>[0]): Promise<string | null> {
+  return (await store.match(identity))?.record.name ?? null;
 }
 
 describe('RorStore name matching', () => {
@@ -41,45 +42,47 @@ describe('RorStore name matching', () => {
   ];
 
   for (const [input, expected, country] of cases) {
-    it(`matches "${input}"${country ? ` in ${country}` : ''}`, () => {
-      expect(nameOf({ name: input, country })).toBe(expected);
+    it(`matches "${input}"${country ? ` in ${country}` : ''}`, async () => {
+      expect(await nameOf({ name: input, country })).toBe(expected);
     });
   }
 
-  it('is case and punctuation insensitive', () => {
-    expect(nameOf({ name: '  university   of   BARCELONA! ' })).toBe('University of Barcelona');
+  it('is case and punctuation insensitive', async () => {
+    expect(await nameOf({ name: '  university   of   BARCELONA! ' })).toBe('University of Barcelona');
   });
 
-  it('matches a nice typo by fuzzy tokens', () => {
-    expect(nameOf({ name: 'Univeristy of Bologna', country: 'IT' })).toBe('University of Bologna');
+  it('matches a nice typo by fuzzy tokens', async () => {
+    expect(await nameOf({ name: 'Univeristy of Bologna', country: 'IT' })).toBe(
+      'University of Bologna',
+    );
   });
 
-  it('does not match a school that does not exist', () => {
-    expect(nameOf({ name: 'University of Nowhere' })).toBeNull();
+  it('does not match a school that does not exist', async () => {
+    expect(await nameOf({ name: 'University of Nowhere' })).toBeNull();
   });
 
-  it('does not match a real university in the wrong country', () => {
-    expect(nameOf({ name: 'University of Barcelona', country: 'DE' })).toBeNull();
+  it('does not match a real university in the wrong country', async () => {
+    expect(await nameOf({ name: 'University of Barcelona', country: 'DE' })).toBeNull();
   });
 
-  it('does not guess when two universities share a name', () => {
-    expect(nameOf({ name: "St. John's University", country: 'US' })).toBeNull();
+  it('does not guess when two universities share a name', async () => {
+    expect(await nameOf({ name: "St. John's University", country: 'US' })).toBeNull();
   });
 
-  it('does not confuse Boston College with Boston University', () => {
-    expect(nameOf({ name: 'Boston University', country: 'US' })).toBe('Boston University');
-    expect(nameOf({ name: 'Boston College', country: 'US' })).toBe('Boston College');
+  it('does not confuse Boston College with Boston University', async () => {
+    expect(await nameOf({ name: 'Boston University', country: 'US' })).toBe('Boston University');
+    expect(await nameOf({ name: 'Boston College', country: 'US' })).toBe('Boston College');
   });
 
-  it('distinguishes Ghana from Guyana', () => {
-    expect(nameOf({ name: 'University of Ghana' })).toBe('University of Ghana');
-    expect(nameOf({ name: 'University of Guyana' })).toBe('University of Guyana');
+  it('distinguishes Ghana from Guyana', async () => {
+    expect(await nameOf({ name: 'University of Ghana' })).toBe('University of Ghana');
+    expect(await nameOf({ name: 'University of Guyana' })).toBe('University of Guyana');
   });
 });
 
 describe('RorStore domain matching', () => {
-  it('matches an exact domain', () => {
-    const match = store.match({
+  it('matches an exact domain', async () => {
+    const match = await store.match({
       name: 'Totally different name',
       sourceUrls: ['https://www.tum.de/en/studies'],
     });
@@ -87,46 +90,50 @@ describe('RorStore domain matching', () => {
     expect(match?.reason).toBe('domain');
   });
 
-  it('matches a registrable domain behind a subdomain', () => {
+  it('matches a registrable domain behind a subdomain', async () => {
     expect(
-      store.match({ name: 'X', sourceUrls: ['https://cs.ox.ac.uk/admissions'] })?.record.name,
+      (await store.match({ name: 'X', sourceUrls: ['https://cs.ox.ac.uk/admissions'] }))?.record.name,
     ).toBe('University of Oxford');
   });
 
-  it('matches the website host', () => {
+  it('matches the website host', async () => {
     expect(
-      store.match({ name: 'X', sourceUrls: ['https://www.ub.edu/study'] })?.record.name,
+      (await store.match({ name: 'X', sourceUrls: ['https://www.ub.edu/study'] }))?.record.name,
     ).toBe('University of Barcelona');
   });
 
-  it('prefers the main university when a domain is shared', () => {
-    expect(store.match({ name: 'X', sourceUrls: ['https://ethz.ch/'] })?.record.name).toBe(
+  it('prefers the main university when a domain is shared', async () => {
+    expect((await store.match({ name: 'X', sourceUrls: ['https://ethz.ch/'] }))?.record.name).toBe(
       'ETH Zurich',
     );
-    expect(store.match({ name: 'X', sourceUrls: ['https://cs.ox.ac.uk/'] })?.record.name).toBe(
-      'University of Oxford',
-    );
-    expect(store.match({ name: 'X', sourceUrls: ['https://www.monash.edu/'] })?.record.name).toBe(
-      'Monash University',
-    );
-    expect(store.match({ name: 'X', sourceUrls: ['https://www.unsw.edu.au/'] })?.record.name).toBe(
-      'University of New South Wales',
-    );
-    expect(store.match({ name: 'X', sourceUrls: ['https://www.uva.nl/'] })?.record.name).toBe(
-      'University of Amsterdam',
-    );
+    expect(
+      (await store.match({ name: 'X', sourceUrls: ['https://cs.ox.ac.uk/'] }))?.record.name,
+    ).toBe('University of Oxford');
+    expect(
+      (await store.match({ name: 'X', sourceUrls: ['https://www.monash.edu/'] }))?.record.name,
+    ).toBe('Monash University');
+    expect(
+      (await store.match({ name: 'X', sourceUrls: ['https://www.unsw.edu.au/'] }))?.record.name,
+    ).toBe('University of New South Wales');
+    expect(
+      (await store.match({ name: 'X', sourceUrls: ['https://www.uva.nl/'] }))?.record.name,
+    ).toBe('University of Amsterdam');
   });
 
-  it('falls back to the name when the domain is unknown', () => {
+  it('falls back to the name when the domain is unknown', async () => {
     expect(
-      store.match({
-        name: 'Sorbonne University',
-        sourceUrls: ['https://example.com/sorbonne'],
-      })?.record.name,
+      (
+        await store.match({
+          name: 'Sorbonne University',
+          sourceUrls: ['https://example.com/sorbonne'],
+        })
+      )?.record.name,
     ).toBe('Sorbonne University');
   });
 
-  it('drops candidates with no ROR match', () => {
-    expect(store.match({ name: 'Fake Online University', sourceUrls: ['https://example.com'] })).toBeNull();
+  it('drops candidates with no ROR match', async () => {
+    expect(
+      await store.match({ name: 'Fake Online University', sourceUrls: ['https://example.com'] }),
+    ).toBeNull();
   });
 });

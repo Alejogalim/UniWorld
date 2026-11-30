@@ -102,11 +102,11 @@ export interface GroundedSuggestions {
 }
 
 /** Step 2: keep only suggestions that match a ROR record in scope, deduped. */
-export function groundSuggestions(
+export async function groundSuggestions(
   suggestions: SuggestedUniversity[],
   ror: RorStore,
   input: SearchInput,
-): GroundedSuggestions {
+): Promise<GroundedSuggestions> {
   const seen = new Set<string>();
   const records: UniversityRecord[] = [];
   const reasons: RemovalReasons = {};
@@ -117,7 +117,7 @@ export function groundSuggestions(
   };
 
   for (const suggestion of suggestions) {
-    const match = ror.match({ name: suggestion.name, country: suggestion.country });
+    const match = await ror.match({ name: suggestion.name, country: suggestion.country });
     if (!match) {
       drop('not_in_registry');
       continue;
@@ -209,7 +209,7 @@ export async function pageCandidates(
   ror: RorStore,
   logger: Logger | undefined,
   onProgress: (message: string) => void,
-  onGroup: (group: CandidateGroup) => void,
+  onGroup: (group: CandidateGroup) => void | Promise<void>,
   options: PageCandidatesOptions = {},
   signal?: AbortSignal,
 ): Promise<PageCandidatesResult> {
@@ -218,7 +218,7 @@ export async function pageCandidates(
 
   onProgress('Suggesting universities…');
   const suggestions = await suggestUniversities(client, profile, input, logger, signal);
-  const grounded = groundSuggestions(suggestions, ror, input);
+  const grounded = await groundSuggestions(suggestions, ror, input);
   removed += grounded.removed;
   mergeCounts(reasons, grounded.reasons);
   if (grounded.records.length === 0) {
@@ -321,7 +321,7 @@ export async function pageCandidates(
       }
 
       produced++;
-      onGroup({ record, hits, candidates: withEvidence });
+      await onGroup({ record, hits, candidates: withEvidence });
     } finally {
       active--;
     }

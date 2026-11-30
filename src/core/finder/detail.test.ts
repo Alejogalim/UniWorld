@@ -4,6 +4,7 @@ import { StaticProfile, StaticSettings, silentLogger } from '../adapters/env';
 import { InMemoryDetailCache } from '../adapters/memory';
 import { FIXTURE_RECORDS } from '../grounding/fixtures';
 import { RorStore } from '../grounding/rorStore';
+import { createRegistryFromRecords } from '../adapters/bunRegistry';
 import type { HttpClient, HttpResponseLike } from '../ports';
 import { loadDetail, officialDomains } from './detail';
 
@@ -16,7 +17,7 @@ const profile: Profile = {
 };
 
 const ROR_ID = 'https://ror.org/000000001'; // University of Barcelona fixture
-const ror = new RorStore(FIXTURE_RECORDS);
+const ror = new RorStore(createRegistryFromRecords(FIXTURE_RECORDS));
 
 function response(payload: unknown): HttpResponseLike {
   const text = JSON.stringify(payload);

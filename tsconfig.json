@@ -29,6 +29,7 @@
   "exclude": [
     "src/**/*.test.ts",
     "src/core/adapters/bunSql.ts",
+    "src/core/adapters/bunRegistry.ts",
     "src/core/adapters/env.ts",
     "src/core/adapters/fileCache.ts"
   ],

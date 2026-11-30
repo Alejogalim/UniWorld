@@ -5,6 +5,7 @@ import { chooseFinderProvider } from '../ai/index';
 import type { HttpClient, HttpRequestInit, HttpResponseLike } from '../ports';
 import { FIXTURE_RECORDS } from '../grounding/fixtures';
 import { RorStore } from '../grounding/rorStore';
+import { createRegistryFromRecords } from '../adapters/bunRegistry';
 import { finderSearch } from './index';
 import { looksNonBachelor } from './level';
 import { groundSuggestions } from './suggest';
@@ -22,7 +23,7 @@ const profile: Profile = {
   citizenship: 'ES',
 };
 
-const ror = new RorStore(FIXTURE_RECORDS);
+const ror = new RorStore(createRegistryFromRecords(FIXTURE_RECORDS));
 
 const input: SearchInput = {
   careers: ['Computer Science'],
@@ -238,8 +239,8 @@ describe('looksNonBachelor', () => {
 });
 
 describe('groundSuggestions', () => {
-  it('drops unmatched and out-of-scope names and dedupes by ROR id', () => {
-    const grounded = groundSuggestions(
+  it('drops unmatched and out-of-scope names and dedupes by ROR id', async () => {
+    const grounded = await groundSuggestions(
       [
         { name: 'University of Barcelona', country: 'Spain' },
         { name: 'University of Barcelona', country: 'Spain' },
