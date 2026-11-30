@@ -155,24 +155,34 @@ W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-groundi
 ### W1 — three parallel tracks
 
 - [x] W1.A Globe performance. Idle Finder 0 frames (was 288 in 5 s), main thread 3% idle (was 37%), drag p95 4.4 ms (4× CPU throttle p95 14.8 ms), first frame ~560 ms, visual parity checked. Report `.plans/w1-a-perf-report.md`.
-- [ ] W1.B Fetch layer + Bachelorsportal source. Rust: one shared keep-alive HTTP client (also for AI streaming), per-host pacing, hidden-webview fetcher from the spike made production-ready (cancellation, no env knobs). BP via its search API, rules agreed 2026-11-30: only on a student's search, never background indexing; all the student's filters sent to the API; first 20 rows shown at once (~1 s), the rest loaded at 1 request/s up to 100 rows, ranked by us (ignore BP's "featured" order); > 100 matches → say so and suggest narrowing; listings cached 7 days; tuition normalized to EUR with BP's rate table (original kept). Programme pages through the webview at 1 per 2 s, JSON-LD first. Credit: one "Programme data from Bachelorsportal" line per results page, one "View on Bachelorsportal" link on the programme page, full thanks in Settings → About / Data sources.
+- [x] W1.B Fetch layer + Bachelorsportal source (rules agreed 2026-11-30: search-only, ≤ 5 pages, 1 req/s, 7-day cache, EUR normalization, credit once per page).
 - [x] W1.B done: BP Germany + Computer Science → 98 rows, first 20 in ~0.3 s, all in ~4.2 s, cached repeat 0 ms. Rust net layer blocks private/loopback hosts.
 - [x] W1.C AI plumbing + counselor speed: chat on Haiku 5.5 → TTFT p50 577 ms / p95 729 ms, 0 empty replies, quality 83.8 (3 personas), careers 4.4–5.7 s.
 - [ ] W1.C2 follow-ups (needs the user's CommandCode key): AI transport onto the Rust shared client (`net_stream`, with a body cap), CommandCode reasoning really off/low (verify live), finder plan/rank/extract on `JOB_MODELS`, `jobClients` cleared on reset.
 
 ### W2 — three parallel tracks
 
-- [ ] W2.A 2D Equal Earth map (Canvas2D) + 3D/2D toggle (start 3D) + auto-suggest 2D when measured frame time is high (WebKitGTK GPU name is unreliable, so measure).
+- [x] W2.A 2D Equal Earth map + 3D/2D toggle (starts 3D, remembered) + one-time performance suggestion. 2D idle 0 frames, pan/zoom p95 ≤ 0.9 ms even at 4× CPU / SwiftShader.
 - [x] W2.B1 Registry in Rust SQLite: startup registry work 2.0–2.2 s → ~2–9 ms, query p95 ~1.2 ms, 0 parity mismatches over 31,392 records; `data/registry.sqlite` 19.4 MB.
-- [ ] W2.B2 National sources (FR, AU, FI, UK Discover Uni, DAAD) + country → source routing. O*NET + ESCO career facts table (data track).
-- [ ] W2.D `CountryRules` + profile additions. See `44-programme-detail.md`. Done and fact-checked: DE, NL, UK, IE, SE, FI, FR. Next: US, CA, AU, ES, IT, then the rest of the BP countries (route + visa basics).
-- [ ] W2.C Counselor quality rebuild: C1–C4 and everything in `43-counselor.md` (no stepper, coverage gate, anti-sycophancy rules, one call per turn, editable profile, careers v2, career → finder).
+- [x] W2.B2 National sources (FR Parcoursup, AU CRICOS, FI Studyinfo, DE DAAD, GB Discover Uni) + routing + merge; first rows 0.2–1 s. Licence note: Discover Uni terms forbid commercial gain without permission.
+- [x] Career facts table (O*NET 31.0 + ESCO 1.2.1 + BLS 2025–35): 1,405 occupations, EN/ES, 2.6 MB, lookup < 1 ms, LatAm Spanish synonyms.
+- [x] W2.D CountryRules done and fact-checked: DE, NL, UK, IE, SE, FI, FR, ES, IT, US, CA, AU. Next: the rest of the BP countries (route + visa basics first).
+- [x] W2.C Counselor rebuild: no stepper, 5-core-area gate, one call per turn with hidden facts block, editable profile chips, careers v2 streamed (safe/fit/stretch, next steps), career → finder hand-off. Same-judge comparison vs baseline: +0.016 judge score, 0 empty replies (was 50/192), TTFT p50 ~0.55 s.
 
 ### W3 — finder and detail on real data
 
-- [ ] W3.A Finder: source-first candidates (registry → national feed or BP rows → local filtering on country, field, tuition, language, duration) → AI ranking. Always returns rows; "programme unconfirmed" instead of `TOO_FEW` (F5, F6, F10).
-- [ ] W3.B Programme detail page rebuild per `44-programme-detail.md`: instant personal layer from rules, BP page parse, official pages with one streamed extraction, personal verdicts in code, shared per-programme cache, click-only.
-- [ ] W3.C UI weight: P5 (flag sprite or lazy flags), P7, lazy screens, i18n split, StrictMode dev double-mount.
+- [x] W3.A Source-first finder: always real rows, free-only per student from CountryRules, streamed top-30 AI ranking (first rows p95 0.87 s, first ranked update p95 2.8 s, final 5.0 s), old AI-first finder deleted, Shortlist on programme rows, Settings → About / Data sources.
+- [x] W3.B Programme detail page: rules instantly, BP portal layer, official pages, streamed extraction, localized personal verdicts; 6/6 live programmes with Verified facts, first facts p50 4.6 s / p95 10.9 s, ≈ $0.0085 per open (paid search fallback still common).
+- [x] W3.C UI weight: startup JS 1,235 → 681 kB, lazy screens, flag assets, lazy i18n, no English flash for Spanish users.
+
+### Leftovers found during W1–W3
+
+- [ ] W1.C2 (needs CommandCode key): AI transport on the Rust shared client, CommandCode reasoning off verified live, `jobClients` cleanup.
+- [ ] Career facts into career cards: map each `CareerIdea` to an occupation (`findOccupations` candidates → model picks id) and fill `facts`; today `facts` is null.
+- [ ] Careers dataset (2.6 MB) is in a JS chunk every screen loads via the `@/core` barrel: load it lazily (JSON asset or Rust/SQLite).
+- [ ] Globe scene construction (~390 ms) after first paint so Finder first frame ≤ 400 ms reliably.
+- [ ] Detail cost: fewer paid searches (better official programme discovery) to reach ≤ $0.003 per open; measure the BP outbound-link path in the app.
+- [ ] 2D map: pan clamp at fit, DPR change on monitor switch, labelled markers.
 
 ### W4 — quality and shipping
 
