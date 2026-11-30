@@ -28,12 +28,20 @@ function adapter(cache = new MemorySourceCache()) {
 describe('DAAD query', () => {
   it('asks for bachelor degrees, the mapped subject group and the student\'s languages', () => {
     const url = new URL(daadUrl({ ...query, languages: ['en'] }));
-    expect(url.searchParams.get('q')).toBe('Computer Science');
+    // `q` ANDs with the group and can zero it, so it is only sent when no group maps.
+    expect(url.searchParams.get('q')).toBeNull();
     expect(url.searchParams.get('limit')).toBe('20');
     expect(url.searchParams.get('offset')).toBe('0');
     expect(url.searchParams.getAll('degree[]')).toEqual(['1']);
     expect(url.searchParams.getAll('subjectGroup[]')).toEqual(['193']);
     expect(url.searchParams.getAll('lang[]')).toEqual(['2']);
+  });
+
+  it('falls back to the free-text query only when no subject group maps', () => {
+    const url = new URL(daadUrl({ ...query, fieldOfStudy: ['Quantum Basket Weaving'] }));
+    expect(url.searchParams.get('q')).toBe('Quantum Basket Weaving');
+    expect(url.searchParams.getAll('subjectGroup[]')).toEqual([]);
+    expect(url.searchParams.getAll('degree[]')).toEqual(['1']);
   });
 
   it('pages by offset', () => {

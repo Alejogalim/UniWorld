@@ -13,8 +13,11 @@
  *   portal — so one query returns a page of courses with city and provider website already joined.
  * - Resources used: courses `48cacf69-2082-415e-9595-f17d0c3a4af0`, course locations
  *   `4cd2de02-8ba3-4eb2-bac2-fe272cae3f5f`, institutions `7f6941f3-5327-4db7-b556-5f16d77f63c1`.
- * - `Course Level` values: "Bachelor Degree" (3,809) and "Bachelor Honours Degree" (1,461) are the
- *   bachelor-level AQF levels; Masters/Doctoral/Diploma/Certificate rows are excluded.
+ * - `Course Level` values: "Bachelor Degree" (3,809, AQF 7) and "Bachelor Honours Degree" (1,461,
+ *   AQF 8) are both kept on purpose — the honours year is the standard four-year Australian
+ *   bachelor's (an AQF 8 qualification entered from a bachelor's, not a postgraduate degree), and
+ *   filtering it out would hide most 4-year courses. Masters, Doctoral, Graduate Diploma/Certificate,
+ *   Diploma, Advanced Diploma and Certificate rows are excluded.
  * - `Expired` is "No" or "Yes" (no nulls); only current courses are listed.
  *
  * Tuition: CRICOS publishes the *total course* tuition fee in AUD ("$138,458.00" for a 156-week
@@ -51,7 +54,7 @@ export const CRICOS_INSTITUTIONS_RESOURCE = '7f6941f3-5327-4db7-b556-5f16d77f63c
 export const CRICOS_PAGE_SIZE = 100;
 export const CRICOS_MAX_ROWS = 100;
 
-/** AQF levels that are bachelor degrees. */
+/** Bachelor-level AQF 7 plus AQF 8 honours, deliberately: honours is the 4-year Australian bachelor. */
 export const CRICOS_BACHELOR_LEVELS = ['Bachelor Degree', 'Bachelor Honours Degree'] as const;
 
 const DEGREE_LABEL: Record<string, string> = {

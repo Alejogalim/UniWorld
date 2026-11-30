@@ -16,11 +16,12 @@
  * 1 agriculture/forestry/nutrition · 17 social sciences · 56 engineering · 146 art/music/design ·
  * 193 mathematics/natural sciences (ICT lives here too — DAAD has no separate ICT group) ·
  * 255 medicine/health · 273 language and cultural studies · 380 economics/law · 381 teaching degree.
- * `q` is a free-text search over names and subjects, ANDed with the group: it narrows the group to
- * programmes whose text mentions the phrase ("computer science" alone = 254 bachelor rows, 81
- * inside group 193). Because it can only narrow, a headline phrase whose English word never appears
- * in a German programme's name or subject yields zero ("medicine" inside group 255 = 0, while group
- * 255 alone = 6); Bachelorsportal is the second source for DE and covers that gap.
+ * `q` is a free-text search over names and subjects that ANDs with the group, so it only ever
+ * narrows ("computer science" alone = 254 bachelor rows, 81 inside group 193) — and a headline
+ * phrase whose English word never appears in a German programme's name can zero a mapped group
+ * ("medicine" inside group 255 = 0, while group 255 alone = 6). It is therefore sent only when no
+ * `subjectGroup` maps; with a group, the group alone defines the field and our ranking orders the
+ * rows. Bachelorsportal is the second source for DE and covers the remaining recall.
  *
  * Tuition: `tuitionFees` is a display string. "No tuition fees" → 0 EUR; a figure is only stored
  * when the string names a currency (EUR/USD/GBP); the many bare numbers ("19,125") have no
@@ -96,14 +97,17 @@ export function daadLanguages(query: ProgrammeQuery): string[] {
 }
 
 export function daadUrl(query: ProgrammeQuery, offset = 0): string {
+  const groups = daadSubjectGroups(matchIscedf(query.fieldOfStudy));
   const params = new URLSearchParams({
-    q: query.fieldOfStudy.join(' ').trim(),
     limit: String(DAAD_PAGE_SIZE),
     offset: String(offset),
     // URLSearchParams cannot repeat a key, so the `degree[]` / `subjectGroup[]` arrays are appended
     // by hand below.
   });
-  const groups = daadSubjectGroups(matchIscedf(query.fieldOfStudy));
+  // `q` ANDs with `subjectGroup[]` and can zero a mapped group, so it is only used as the field
+  // filter when no group maps (see the header).
+  const text = query.fieldOfStudy.join(' ').trim();
+  if (groups.length === 0 && text) params.set('q', text);
   const languages = daadLanguages(query);
   const extra: string[] = [`degree%5B%5D=${DAAD_BACHELOR_DEGREE}`];
   for (const group of groups) extra.push(`subjectGroup%5B%5D=${encodeURIComponent(group)}`);
@@ -122,7 +126,10 @@ export function daadCacheHash(query: ProgrammeQuery): string {
             ? { kind: 'continent', continent: query.scope.continent }
             : { kind: 'global' },
       fields: matchIscedf(query.fieldOfStudy),
-      q: query.fieldOfStudy.join(' ').trim(),
+      // Only what the request actually carries: with a group, `q` is not sent.
+      q: daadSubjectGroups(matchIscedf(query.fieldOfStudy)).length === 0
+        ? query.fieldOfStudy.join(' ').trim()
+        : '',
       languages: daadLanguages(query),
     }),
   );
