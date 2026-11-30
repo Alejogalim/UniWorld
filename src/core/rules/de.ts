@@ -432,10 +432,11 @@ function colombiaRecognition(
     : 'Saber 11 score not recorded (post-2014 threshold: 200)';
   const caseGroup = certificate.g.find((kase) => kase.id === 'COL-BV01') ?? certificate.g[0];
 
-  if (profile.priorDegree) {
+  const years = profile.universityYearsCompleted;
+  if (years !== undefined && years >= 1 && score !== undefined && score >= threshold) {
     return {
       value: 'subject_restricted',
-      reason: `anabin COL-BV01: ${examNote}; with one completed year of university study the Bachiller gives subject-restricted direct access (FZG, previous subject area). Confirm the transcript shows a full year.`,
+      reason: `anabin COL-BV01: ${examNote} and ${years} completed year(s) of university study, so the Bachiller gives subject-restricted direct access (FZG, previous subject area).`,
       citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
     };
   }
@@ -452,6 +453,7 @@ function colombiaRecognition(
     value: 'foundation_year',
     reason: `anabin COL-BV01: ${examNote}. As a school leaver the route is the Feststellungsprüfung/Studienkolleg; with Saber 11 ≥200 and one completed year of university the same case gives subject-restricted direct access.`,
     citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
+    ...(years === undefined ? { needs: ['universityYearsCompleted' as ProfileField] } : {}),
   };
 }
 
@@ -500,23 +502,32 @@ const CASE_RANK: Record<RecognitionClass, number> = {
 const DEGREE_CERTIFICATE =
   /associate degree|bachelor|licenciado|título profesional|maestr[ií]a|master|doctorado|diplomado|ingeniero|t[eé]cnico superior|postgrado|studienabschluss|degree/i;
 
-/** Best case anabin offers for this certificate, given whether a degree is already held. */
-function bestCase(certificate: DeCertificate, hasDegree: boolean): CaseOutcome | null {
+/**
+ * Best case anabin offers for this certificate, given how much university study
+ * the student already has (some rules need one or two completed years).
+ */
+function bestCase(
+  certificate: DeCertificate,
+  hasDegree: boolean,
+  yearsCompleted: number,
+): CaseOutcome | null {
   let best: CaseOutcome | null = null;
   for (const kase of certificate.g) {
     if (!hasDegree && kase.i.some((involved) => DEGREE_CERTIFICATE.test(involved.n))) continue;
     const directNow = kase.rules.some((rule) => rule.c === 'direct' && rule.y === 0);
     const subjectNow = kase.rules.some((rule) => rule.c === 'subject_restricted' && rule.y === 0);
-    const subjectWithStudy = kase.rules.some((rule) => rule.c === 'subject_restricted' && rule.y > 0);
-    const directWithStudy = kase.rules.some((rule) => rule.c === 'direct' && rule.y > 0);
+    const studyRules = kase.rules.filter(
+      (rule) => (rule.c === 'subject_restricted' || rule.c === 'direct') && rule.y > 0,
+    );
+    const studyDone = studyRules.some((rule) => yearsCompleted >= rule.y);
     const foundation = kase.rules.some((rule) => rule.c === 'foundation_year');
 
     let cls: RecognitionClass;
     if (directNow) cls = 'direct';
     else if (subjectNow) cls = 'subject_restricted';
-    else if (hasDegree && (subjectWithStudy || directWithStudy)) cls = 'subject_restricted';
+    else if (studyDone) cls = 'subject_restricted';
     else if (foundation) cls = 'foundation_year';
-    else if (subjectWithStudy || directWithStudy) cls = 'one_year_study';
+    else if (studyRules.length) cls = 'one_year_study';
     else cls = 'unknown';
 
     if (!best || CASE_RANK[cls] < CASE_RANK[best.cls]) best = { cls, kase };
@@ -562,7 +573,11 @@ function genericRecognition(
     );
   }
 
-  const outcome = bestCase(certificate, profile.priorDegree === true);
+  const outcome = bestCase(
+    certificate,
+    profile.priorDegree === true,
+    profile.universityYearsCompleted ?? 0,
+  );
   if (!outcome) {
     return unknownRecognition(`anabin ${certificate.n} has no case groups.`, ['diploma']);
   }
@@ -655,11 +670,11 @@ function routes(profile: Profile, ctx: GermanyContext): CountryRulesResult['rout
 
 // ---------- visa and language ----------
 
-function visaVerdict(profile: Profile): RuleVerdict<{ required: boolean; fundsProof?: Money }> {
+function visaVerdict(profile: Profile): RuleVerdict<{ required: boolean | null; fundsProof?: Money }> {
   const nats = nationalities(profile);
   if (!nats.length) {
     return {
-      value: { required: false },
+      value: { required: null },
       reason:
         'Nationality is needed: EU/EEA/Swiss citizens need no student visa; everyone else needs a residence permit under §16b AufenthG.',
       citation: citation('visa'),

@@ -81,6 +81,7 @@ describe('German fees', () => {
     expect(result.feeStatus.needs).toContain('nationalities');
     expect(result.defaultFee.value).toBeNull();
     expect(result.defaultFee.needs).toContain('nationalities');
+    expect(result.visa.value.required).toBeNull();
     expect(result.visa.needs).toContain('nationalities');
   });
 
@@ -112,13 +113,14 @@ describe('German recognition', () => {
     );
     expect(result.recognition.value).toBe('foundation_year');
     expect(result.recognition.reason).toContain('312');
+    expect(result.recognition.needs).toContain('universityYearsCompleted');
   });
 
-  it('gives a Colombian with a prior degree subject-restricted access', () => {
+  it('gives a Colombian after one completed university year subject-restricted access', () => {
     const result = evaluateGermany(
       student({
         nationalities: ['CO'],
-        priorDegree: true,
+        universityYearsCompleted: 1,
         diploma: {
           ...COLOMBIAN_DIPLOMA,
           nationalExam: { name: 'Saber 11', value: 312 },
