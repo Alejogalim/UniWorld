@@ -106,7 +106,7 @@ export function insertResult(list: UniResult[], uni: UniResult): UniResult[] {
 /** In-memory Finder state. It survives navigation, so a finished search is still there when the student returns. */
 export const useFinder = create<FinderState>((set, get) => ({
   ...INITIAL,
-  setCareers: (careers) => set({ careers }),
+  setCareers: (careers) => set({ careers, degreeKeywords: [] }),
   setCareerHandoff: (career) => {
     const profile = useProfile.getState().profile;
     const facts = factsFromProfile(profile?.counselorFacts);
@@ -129,9 +129,12 @@ export const useFinder = create<FinderState>((set, get) => ({
   addCareer: (career) => {
     const value = career.trim();
     if (!value || get().careers.includes(value)) return;
-    set({ careers: [...get().careers, value] });
+    // The student changed the careers, so the counselor's English keywords for
+    // the old ones no longer apply: let the finder derive fresh ones.
+    set({ careers: [...get().careers, value], degreeKeywords: [] });
   },
-  removeCareer: (career) => set({ careers: get().careers.filter((c) => c !== career) }),
+  removeCareer: (career) =>
+    set({ careers: get().careers.filter((c) => c !== career), degreeKeywords: [] }),
   setScope: (scope) => set({ scope }),
   toggleCountry: (iso) => {
     const scope = get().scope;

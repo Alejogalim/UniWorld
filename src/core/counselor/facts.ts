@@ -148,7 +148,6 @@ export function factsToText(facts: AreaFacts): string {
 const FACTS_OPEN = /<\s*facts\s*>/i;
 const FACTS_CLOSE = /<\s*\/\s*facts\s*>/i;
 const FACTS_CLOSE_ALL = /<\s*\/\s*facts\s*>/gi;
-const FACTS_BLOCK = /<\s*facts\s*>([\s\S]*?)<\s*\/\s*facts\s*>/gi;
 
 export interface ParsedFacts {
   facts: AreaFacts;
