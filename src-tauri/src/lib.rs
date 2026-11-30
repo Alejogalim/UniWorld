@@ -1,6 +1,8 @@
 use keyring::Entry;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
+mod webview_fetch;
+
 const KEYCHAIN_SERVICE: &str = "com.uniworld.app";
 
 /// The only keychain entries the app may touch. Anything else is refused, so a script in the
@@ -84,7 +86,25 @@ pub fn run() {
         kind: MigrationKind::Up,
     }];
 
+    // The context is mutable so the dev-only W0.2 spike can run without the config windows
+    // (which would try to load the dev server and flash on screen).
+    let mut context = tauri::generate_context!();
+    // Debug builds only: `maybe_spawn_spike` is a no-op in release, so a stray env var there
+    // would otherwise clear every window and leave an invisible, unusable app.
+    let spike = cfg!(debug_assertions)
+        && std::env::var("UNIWORLD_SPIKE").map(|v| !v.is_empty() && v != "0").unwrap_or(false);
+    if spike {
+        context.config_mut().app.windows.clear();
+    }
+
     tauri::Builder::default()
+        .manage(webview_fetch::HiddenBrowser::default())
+        .setup(move |app| {
+            if spike {
+                webview_fetch::maybe_spawn_spike(app.handle());
+            }
+            Ok(())
+        })
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
@@ -98,7 +118,7 @@ pub fn run() {
         // capabilities/default.json because every store calls the plugin directly. Trimming
         // them requires migrating those calls into Rust commands (like the secret_ ones) first.
         .invoke_handler(tauri::generate_handler![secret_get, secret_set, secret_delete])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }
 

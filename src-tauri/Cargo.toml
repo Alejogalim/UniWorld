@@ -28,6 +28,9 @@ keyring = "4.2.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"
+# Used by `webview_fetch`: request pacing and the per-eval callback timeout. Tauri already
+# pulls tokio in, so this adds no new compile unit.
+tokio = { version = "1", features = ["time", "sync"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
