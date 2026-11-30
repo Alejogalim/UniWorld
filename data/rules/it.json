@@ -1,0 +1,62 @@
+{
+  "v": 1,
+  "country": "IT",
+  "effectiveYear": 2026,
+  "retrievedAt": "2026-11-30",
+  "sources": {
+    "circolare": {
+      "url": "https://universitaly-private.cineca.it/uploads/universitaly-pubblico/Circolare_2026-2027_studenti_internazionali.pdf",
+      "effectiveYear": 2026,
+      "note": "MUR circolare on entry, residence, enrolment and recognition of international students, valid for 2026/27 and 2027/28: visa applications by 30 November 2026 (2026/27) and 31 October 2027 (2027/28); universities may set earlier course deadlines and their own pre-enrolment windows; only validated Universitaly pre-enrolments can request a visa; Italian B2 test at enrolment for all Laurea, Laurea magistrale and single-cycle courses; means of subsistence EUR 10,179.85 per year"
+    },
+    "annex1": {
+      "url": "https://universitaly-private.cineca.it/uploads/universitaly-pubblico/Allegato_1-Circolare_2026_2027.pdf",
+      "effectiveYear": 2026,
+      "note": "Annex 1 to the 2026/27 circolare: foreign secondary titles valid for access. Point 1: titles after at least 12 years of schooling that give access to a similar course at home and show no substantial difference (Lisbon Convention). Point 2.1: shorter systems must add 1 year (11-year systems) or 2 years (10-year systems) of university, a post-secondary title or a foundation course. Point 4: US High School Diploma needs at least three APs scored 3-5 in three different subjects relevant to the course, or one full year of university. Point 5: three A-levels (or 3 Advanced Highers, or 2 Advanced Highers plus 4 Highers). Point 6: IB diploma needs at least 24 points in six subjects with 12 at Higher Level, TOK/CAS/EE passed, an IBO-recognised school, and promotion to the penultimate class in the home system. Point 7: European Baccalaureate gives access"
+    },
+    "annex2": {
+      "url": "https://universitaly-private.cineca.it/uploads/universitaly-pubblico/Allegato_2-Circolare_2026-2027.pdf",
+      "effectiveYear": 2026,
+      "note": "Annex 2 to the 2026/27 circolare: Italian secondary diplomas and the qualifications exempt from the Italian language test at enrolment (Italian schools abroad, listed foreign schools in Italy, European Schools, IB schools on the ministerial list, San Marino, International School of Trieste)"
+    },
+    "recognition": {
+      "url": "https://www.universitaly.it/studenti-stranieri",
+      "effectiveYear": 2026,
+      "note": "Universitaly (MUR): the higher education institution alone evaluates the foreign qualification (art. 2, Law 148/2002); consular documents are not binding; CIMEA comparability and authenticity statements or the ARDI database can support the evaluation"
+    },
+    "fees": {
+      "url": "https://www.uniba.it/it/studenti/segreterie-studenti/studenti-stranieri/studenti-internazionali-tasse-contributi-ed-esoneri",
+      "effectiveYear": 2026,
+      "note": "Universita di Bari: EU students are treated like Italians (DPCM 30.4.1997); students with family income or assets abroad must file an ISEE parificato at a partner CAF by the deadline, and requests after 30 September 2026 are placed in the maximum contribution band; students from the countries in DM 464/2019 with certified hardship pay a fixed EUR 200 contribution; refugees and subsidiary protection are exempt"
+    },
+    "feesNational": {
+      "url": "https://ustat.mur.gov.it/media/1353/focus-la-contribuzione-studentesca-negli-atenei-e-negli-istituti-afam-nellanno-accademico-2024-2025.pdf",
+      "effectiveYear": 2024,
+      "note": "MUR/USTAT focus on student contributions 2024/25: the no-tax area introduced by Law 232/2016, ISEE-based bands set by each university within national limits, and the absence of a national tuition amount"
+    },
+    "language": {
+      "url": "https://universitaly-private.cineca.it/uploads/universitaly-pubblico/Circolare_2026-2027_studenti_internazionali.pdf",
+      "effectiveYear": 2026,
+      "note": "Circolare 2026/27 section 6: every institution runs an Italian language test at least at B2 for all Laurea, Laurea magistrale and single-cycle courses, before the visa request; exemptions: Italian secondary diploma abroad, Annex 2 titles, Argentine complementary certificates, the Italian language and culture diplomas of the Universities for Foreigners of Perugia and Siena, and CLIQ C1/C2 certificates; for courses taught in another language the candidate certifies at least B2 in that language"
+    },
+    "visa": {
+      "url": "https://universitaly-private.cineca.it/uploads/universitaly-pubblico/Circolare_2026-2027_studenti_internazionali.pdf",
+      "effectiveYear": 2026,
+      "note": "Circolare 2026/27 Part II: type D study visa for university enrolment, 365 days, multiple entries, only after a validated Universitaly pre-enrolment; funds of EUR 10,179.85 per year from lawful and traceable sources, suitable accommodation, health insurance; residence permit requested within eight working days of arrival; EU/EEA/Swiss citizens, San Marino and the Holy See are outside the visa and permit procedures"
+    }
+  },
+  "curated": {
+    "visaFundsYear": 10179.85,
+    "languageLevel": "B2",
+    "recognition": {
+      "schoolYears": 12,
+      "shortSystemYears": { "11": 1, "10": 2 },
+      "ibPoints": 24,
+      "ibSubjects": 6,
+      "ibHlPoints": 12,
+      "usAps": 3,
+      "usApMin": 3
+    },
+    "visaDeadlines": { "2026": "11-30", "2027": "10-31" }
+  }
+}
