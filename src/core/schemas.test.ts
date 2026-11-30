@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import {
   careerIdeasSchema,
   fieldDerivationSchema,
-  programmeRankSchema,
   programmeRankWireSchema,
 } from './schemas';
 
@@ -64,20 +63,20 @@ describe('fieldDerivationSchema', () => {
   });
 });
 
-describe('programmeRankSchema', () => {
+describe('programmeRankWireSchema', () => {
   it('accepts rows with an id, a career score and a line', () => {
-    const parsed = programmeRankSchema.safeParse({
-      items: [{ id: 'bachelorsportal:123', career: 0.8, whyFits: 'Taught in English (your C1)' }],
-    });
-    expect(parsed.success).toBe(true);
-    expect(programmeRankWireSchema.safeParse({ items: [{ id: 'x', career: 0.2, whyFits: 'why not' }] }).success).toBe(true);
+    expect(
+      programmeRankWireSchema.safeParse({
+        items: [{ id: 'bachelorsportal:123', career: 0.8, whyFits: 'Taught in English (your C1)' }],
+      }).success,
+    ).toBe(true);
   });
 
-  it('rejects a score above 1 and more than 60 items', () => {
+  it('rejects a score above 1 and more than 30 items', () => {
     expect(
-      programmeRankSchema.safeParse({ items: [{ id: 'x', career: 1.5, whyFits: 'why' }] }).success,
+      programmeRankWireSchema.safeParse({ items: [{ id: 'x', career: 1.5, whyFits: 'why' }] }).success,
     ).toBe(false);
-    const items = Array.from({ length: 61 }, (_, i) => ({ id: `x${i}`, career: 0.5, whyFits: 'why' }));
-    expect(programmeRankSchema.safeParse({ items }).success).toBe(false);
+    const items = Array.from({ length: 31 }, (_, i) => ({ id: `x${i}`, career: 0.5, whyFits: 'why' }));
+    expect(programmeRankWireSchema.safeParse({ items }).success).toBe(false);
   });
 });

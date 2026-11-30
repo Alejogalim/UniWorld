@@ -124,8 +124,6 @@ export const fieldDerivationSchema = z.object({
   ),
 });
 
-export type FieldDerivationAI = z.infer<typeof fieldDerivationSchema>;
-
 /** Ranking may only reorder and explain rows it was given: ids, one career score and one line. */
 export const programmeRankItemSchema = z.object({
   id: z.string().min(1),
@@ -133,14 +131,7 @@ export const programmeRankItemSchema = z.object({
   whyFits: z.string().min(3).max(240),
 });
 
-export const programmeRankSchema = z.object({
-  items: z.preprocess((value) => value ?? [], z.array(programmeRankItemSchema).max(60)),
-});
-
 /** Wire shape for structured output: no transforms, so it converts to JSON Schema. */
 export const programmeRankWireSchema = z.object({
-  items: z.array(programmeRankItemSchema),
+  items: z.array(programmeRankItemSchema).max(30),
 });
-
-export type ProgrammeRankAI = z.infer<typeof programmeRankSchema>;
-export type ProgrammeRankItemAI = z.infer<typeof programmeRankItemSchema>;

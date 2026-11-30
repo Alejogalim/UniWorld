@@ -34,7 +34,7 @@ import {
 import type { TokenUsage } from '../ai/types';
 import { deriveFields } from './fields';
 import { feeInfoFor, type RulesCache } from './fees';
-import { aiRank } from './rank';
+import { aiRank, applyAdjustments, RANK_TOP_ROWS, type RankResult } from './rank';
 import { careerFit, costFit, languageFitScore, overallOf, templateWhyFits } from './score';
 
 export interface SearchEngineOptions {
@@ -173,12 +173,35 @@ export function createSearchEngine(options: SearchEngineOptions): SearchEngine {
         // Preview state survives one pass at a time; each pass replaces it.
         let preview = new Map<string, MergedRow>();
         let lastPreviewAt = 0;
+        // What is on screen right now: the ranked order reads this as sources keep streaming.
+        let liveRanked: RankedProgramme[] = [];
+        const rankRun: { promise: Promise<RankResult> | null } = { promise: null };
+        const startRankIfReady = () => {
+          if (rankRun.promise || !profile || liveRanked.length < RANK_TOP_ROWS) return;
+          rankRun.promise = aiRank(liveRanked, {
+            deps: options.deps,
+            profile,
+            careers: input.careers,
+            fieldOfStudy: derived.fieldOfStudy,
+            signal,
+            logger: options.logger,
+            onUsage: options.onAiUsage,
+            liveRows: () => liveRanked,
+            onUpdate: (rows) => {
+              liveRanked = rows;
+              emit({ type: 'ranked', rows });
+            },
+          });
+        };
         const flushPreview = (force = false) => {
           const now = Date.now();
           if (!force && now - lastPreviewAt < PREVIEW_MIN_MS) return;
           lastPreviewAt = now;
-          const rows = rankedOf([...preview.values()]).slice(0, PREVIEW_LIMIT);
-          emit({ type: 'rows', rows });
+          liveRanked = rankedOf([...preview.values()]);
+          // Once the ranking stream owns the list, its updates reorder it; a preview snapshot
+          // would flash the deterministic order between two AI items.
+          if (!rankRun.promise) emit({ type: 'rows', rows: liveRanked.slice(0, PREVIEW_LIMIT) });
+          startRankIfReady();
         };
         const addPreview = (row: ProgrammeRow) => {
           const key = programmeKey(row);
@@ -268,8 +291,22 @@ export function createSearchEngine(options: SearchEngineOptions): SearchEngine {
         const allLists = [...pass.lists];
         let ranked = rankedOf(pass.merged);
 
+        // A free-only search whose sources returned priced rows is already answered: widening
+        // finds more paid rows, never free ones, so the empty state comes straight away.
+        const feeOnlyBlocked = (() => {
+          if (!input.filters.tuitionFreeOnly) return false;
+          let passing = 0;
+          let priced = 0;
+          for (const entry of pass.merged) {
+            if (!languageAllowed(entry.row, profile, input.filters)) return false; // another filter narrowed too
+            passing += 1;
+            if (feeInfoFor(entry.row, profile, feeCache).free === false) priced += 1;
+          }
+          return passing > 0 && priced > 0;
+        })();
+
         // Widen once when the narrow query found nothing the student can use.
-        if (ranked.length === 0) {
+        if (ranked.length === 0 && !feeOnlyBlocked) {
           emit({ type: 'stage', stage: 'sources' });
           if (baseQuery.degreeKeywords.length > 0) {
             pass = await runPass({ ...baseQuery, degreeKeywords: [] });
@@ -289,7 +326,13 @@ export function createSearchEngine(options: SearchEngineOptions): SearchEngine {
         }
 
         emit({ type: 'stage', stage: 'ranking' });
-        if (ranked.length > 0 && profile) {
+        // The final list may have grown while the early ranking streamed; keep its adjustments.
+        liveRanked = ranked;
+        if (rankRun.promise && profile) {
+          const result = await rankRun.promise;
+          aiCalls += result.aiCalls;
+          ranked = applyAdjustments(ranked, result.adjustments, profile);
+        } else if (ranked.length > 0 && profile) {
           const result = await aiRank(ranked, {
             deps: options.deps,
             profile,
@@ -298,6 +341,8 @@ export function createSearchEngine(options: SearchEngineOptions): SearchEngine {
             signal,
             logger: options.logger,
             onUsage: options.onAiUsage,
+            // Every explanation that closes reorders the list on screen, while the rest streams.
+            onUpdate: (rows) => emit({ type: 'ranked', rows }),
           });
           ranked = result.rows;
           aiCalls += result.aiCalls;

@@ -15,7 +15,7 @@ import type { TokenUsage } from '../ai/types';
 import type { CoreDeps, Logger } from '../ports';
 import { fieldDerivationSchema } from '../schemas';
 
-export interface DerivedFields {
+interface DerivedFields {
   fieldOfStudy: string[];
   degreeKeywords: string[];
   aiCalls: number;
