@@ -1,0 +1,172 @@
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebPage",
+   "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#webpage",
+   "name": "Criminology B.A. at University of Essex | Bachelorsportal",
+   "description": "How do we understand crime? How can it be prevented? Why should crime be punished, and how should we go about it? Criminologists engage with some of the most pressing issues, decisions and dilemmas facing societies today. On the Criminology programme from University of Essex you explore the nature of crime, criminal justice and punishment within wider social contexts.",
+   "url": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+   "mainEntity": {
+    "@type": "Course",
+    "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#course",
+    "name": "Criminology",
+    "description": "How do we understand crime? How can it be prevented? Why should crime be punished, and how should we go about it? Criminologists engage with some of the most pressing issues, decisions and dilemmas facing societies today. On the Criminology programme from University of Essex you explore the nature of crime, criminal justice and punishment within wider social contexts.",
+    "url": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+    "provider": {
+     "@type": [
+      "CollegeOrUniversity",
+      "Organization"
+     ],
+     "@id": "https://www.bachelorsportal.com/universities/620/university-of-essex.html#organization",
+     "name": "University of Essex",
+     "url": "https://www.bachelorsportal.com/universities/620/university-of-essex.html",
+     "location": {
+      "@type": "PostalAddress",
+      "addressLocality": "Colchester",
+      "addressCountry": "GB"
+     },
+     "aggregateRating": {
+      "@type": "AggregateRating",
+      "ratingValue": 4.2,
+      "worstRating": 1,
+      "bestRating": 5,
+      "reviewCount": 86
+     }
+    },
+    "offers": {
+     "@type": "Offer",
+     "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#tuition-offer",
+     "name": "Annual tuition fee",
+     "description": "GBP 21,500 per year for international students",
+     "url": "https://www.bachelorsportal.com/studies/12950/criminology.html",
+     "price": 21500,
+     "priceCurrency": "GBP",
+     "category": "tuition",
+     "availability": "https://schema.org/InStock",
+     "itemOffered": {
+      "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#course"
+     }
+    },
+    "hasCourseInstance": [
+     {
+      "@type": "CourseInstance",
+      "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#course-instance-2027-10-08-onsite",
+      "name": "October 2027 intake",
+      "courseMode": "onsite",
+      "courseWorkload": "PT40H",
+      "startDate": "2027-10-08",
+      "location": {
+       "@type": "Place",
+       "name": "Colchester, GB"
+      }
+     }
+    ],
+    "timeRequired": "P3Y",
+    "educationalCredentialAwarded": "B.A."
+   },
+   "breadcrumb": {
+    "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#breadcrumb"
+   },
+   "isAccessibleForFree": false,
+   "hasPart": [
+    {
+     "@type": "WebPageElement",
+     "isAccessibleForFree": false,
+     "cssSelector": ".js-StructureMarkupData"
+    }
+   ]
+  },
+  {
+   "@type": "ItemList",
+   "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#scholarships",
+   "name": "Scholarships applicable to Criminology",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "item": {
+      "@type": "MonetaryGrant",
+      "@id": "https://www.bachelorsportal.com/scholarships/16795/access-essex-scholarship.html#monetary-grant",
+      "name": "Access Essex Scholarship",
+      "description": "100% tuition fee waiver",
+      "url": "https://www.bachelorsportal.com/scholarships/16795/access-essex-scholarship.html",
+      "funder": {
+       "@type": "Organization",
+       "name": "University of Essex"
+      }
+     }
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "item": {
+      "@type": "MonetaryGrant",
+      "@id": "https://www.bachelorsportal.com/scholarships/16797/essex-futures-bursary.html#monetary-grant",
+      "name": "Essex Futures Bursary",
+      "description": "Up to £3,000",
+      "url": "https://www.bachelorsportal.com/scholarships/16797/essex-futures-bursary.html",
+      "funder": {
+       "@type": "Organization",
+       "name": "University of Essex"
+      },
+      "amount": {
+       "@type": "MonetaryAmount",
+       "value": 3000,
+       "currency": "GBP"
+      }
+     }
+    }
+   ],
+   "numberOfItems": 2
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://www.bachelorsportal.com/studies/12950/criminology.html#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "name": "All studies",
+     "position": 1,
+     "item": "https://www.bachelorsportal.com/search/bachelor"
+    },
+    {
+     "@type": "ListItem",
+     "name": "Criminology",
+     "position": 2,
+     "item": "https://www.bachelorsportal.com/search/bachelor/criminology"
+    },
+    {
+     "@type": "ListItem",
+     "name": "Europe",
+     "position": 3,
+     "item": "https://www.bachelorsportal.com/search/bachelor/criminology/europe"
+    },
+    {
+     "@type": "ListItem",
+     "name": "United Kingdom",
+     "position": 4,
+     "item": "https://www.bachelorsportal.com/search/bachelor/criminology/united-kingdom"
+    },
+    {
+     "@type": "ListItem",
+     "name": "England",
+     "position": 5,
+     "item": "https://www.bachelorsportal.com/search/bachelor/criminology/united-kingdom/england"
+    },
+    {
+     "@type": "ListItem",
+     "name": "University of Essex",
+     "position": 6,
+     "item": "https://www.bachelorsportal.com/universities/620/university-of-essex.html"
+    },
+    {
+     "@type": "ListItem",
+     "name": "Criminology",
+     "position": 7,
+     "item": "https://www.bachelorsportal.com/studies/12950/criminology.html"
+    }
+   ]
+  }
+ ]
+}
