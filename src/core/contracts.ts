@@ -1,11 +1,10 @@
 /**
- * Shared contract between the UI (Person A) and the core (Person B).
- * Types only, no runtime code and no dependencies. FROZEN after the first sync:
- * change it only after agreeing with the other person.
- * Agreed change 2026-11: `finder.search` gained an optional `opts` ({ refresh, signal })
- * and the `done` event gained an optional `usage` field.
- * Zod schemas for AI responses live in `src/core/schemas.ts` (B) and must match these types.
- * See Design.md §6 and §7 for the meaning of each field.
+ * Shared contract between the UI and the core. Types only, no runtime code and no dependencies.
+ * Owned by the planner (see .plans/41-master-plan.md "How we execute" and .plans/42-contracts.md):
+ * builders never edit this file; ask the planner for changes.
+ * Zod schemas for AI responses live in `src/core/schemas.ts` and must match these types.
+ * Sections marked "plan 4x" are new types that later waves wire in; the older types they replace
+ * are removed in the wave that migrates their consumers.
  */
 
 // ---------- Basics ----------
@@ -56,11 +55,52 @@ export interface Profile {
   primaryLang: Lang;
   uiLang: UiLang;
   languages: { lang: Lang; level: Level }[]; // additional languages
+  /** Replaced by `nationalities` in W2.D (migration moves the value over). */
   citizenship?: string; // ISO 3166-1 alpha-2
   residence?: string; // ISO 3166-1 alpha-2
   program: Program;
   grades?: Grades;
+  // ----- plan 44: asked once, or inline when a verdict needs them -----
+  nationalities?: string[]; // ISO 3166-1 alpha-2, more than one allowed
+  /** Full years lived in `residence` (UK/IE fee status depends on it). */
+  residenceYears?: number;
+  diploma?: Diploma;
+  languageTests?: LanguageTest[];
+  intakeYear?: number; // first academic year the student wants to start
+  /** Already holds or is studying for a degree at the same level (NL/IE fees). */
+  priorDegree?: boolean;
+  budget?: { maxPerYear: Money } | { freeOnly: true };
+  // ----- plan 43: what the counselor learned, visible and editable -----
+  counselorFacts?: CounselorFacts;
+  weights?: CounselorWeights;
 }
+
+export type DiplomaKind = 'IB' | 'AP' | 'US_HSD' | 'A_LEVELS' | 'EUROPEAN_BAC' | 'NATIONAL';
+
+export interface Diploma {
+  kind: DiplomaKind;
+  /** Country that issues it, ISO 3166-1 alpha-2 (for IB: country of the school). */
+  country: string;
+  /** Local name for NATIONAL diplomas, e.g. "Bachiller", "Abitur", "Baccalauréat". */
+  name?: string;
+  examYear?: number;
+  /** National exit exam when it matters, e.g. { name: "Saber 11", value: 312 }. */
+  nationalExam?: { name: string; value: number };
+}
+
+export type LanguageTestKind = 'IELTS' | 'TOEFL' | 'DUOLINGO' | 'PTE' | 'CAMBRIDGE' | 'OTHER';
+
+export interface LanguageTest {
+  kind: LanguageTestKind;
+  lang: Lang; // language the test certifies
+  score: number; // overall score on the test's own scale
+  name?: string; // for OTHER, e.g. "DELE B2", "TestDaF 4"
+  date?: string; // ISO date
+}
+
+export type ProfileField =
+  | 'nationalities' | 'residence' | 'residenceYears' | 'diploma' | 'subjects' | 'grades'
+  | 'languageTests' | 'intakeYear' | 'priorDegree' | 'budget';
 
 // ---------- Counselor ----------
 /** Importance sliders, 1–10 (Design §7.2). */
@@ -94,6 +134,229 @@ export interface CareerPath {
   fitBreakdown: Record<string, number>; // weighted by the sliders
   saved: boolean;
 }
+
+// ---------- Counselor v2 (plan 43; wired in W2.C) ----------
+export type CounselorArea =
+  | 'interests' | 'strengths' | 'values' | 'workStyle' | 'limits'
+  | 'timeline' | 'familyPressure' | 'afterSchool';
+
+/** What the counselor learned, stored on the profile so it survives new conversations. */
+export interface CounselorFacts {
+  facts: Record<CounselorArea, string[]>;
+  /** Areas with something concrete; career ideas unlock when every area is covered. */
+  covered: CounselorArea[];
+  updatedAt: string; // ISO date-time
+}
+
+/** Facts about an occupation, from the bundled O*NET + ESCO table only. */
+export interface CareerFacts {
+  occupation: { onet?: string; esco?: string; label: string };
+  tasks: string[];
+  entryEducation: string | null;
+  outlook: string | null;
+  sourceUrl: string;
+}
+
+export interface CareerIdea {
+  id: string;
+  title: string;
+  summary: string;
+  whyYou: string; // quotes or paraphrases the student
+  kind: 'safe' | 'fit' | 'stretch';
+  facts: CareerFacts | null;
+  nextSteps: string[]; // small real-world experiments
+  fieldOfStudy: string; // English, used by the finder
+  degreeKeywords: string[]; // English
+  fitBreakdown: Record<string, number>; // 0–100 per slider dimension
+  overall: number; // 0–100, weighted by the sliders; cards are ordered by it
+  saved: boolean;
+}
+
+export interface CareerReaction {
+  careerId: string;
+  reaction: 'more_like_this' | 'not_for_me';
+  why?: string;
+}
+
+// ---------- AI jobs (plan 41 W1.C) ----------
+export type AiJob = 'chat' | 'careers' | 'notes' | 'plan' | 'rank' | 'extract' | 'judge';
+
+export interface ModelChoice {
+  provider: Provider;
+  model: string;
+  reasoning: 'off' | 'low' | 'medium' | 'high';
+  /** Tried in order when the primary fails (OpenRouter `models` fallback). */
+  fallbacks?: string[];
+}
+
+// ---------- Checked facts and money (plan 44) ----------
+export type FactStatus = 'verified' | 'not_published' | 'conflicting';
+export type SourceKind = 'official' | 'portal' | 'national_register' | 'rules';
+
+export interface Money {
+  amount: number;
+  currency: string; // ISO 4217, as published; never converted silently
+  period: 'year' | 'semester' | 'month' | 'credit' | 'total';
+}
+
+export interface FactSource {
+  url: string;
+  /** Exact excerpt from the fetched page text (never model output). */
+  quote: string;
+  kind: SourceKind;
+  checkedAt: string; // ISO date
+}
+
+/**
+ * verified: `value` + `source`. not_published: `value` null, `officialUrl` to send the student to.
+ * conflicting: `value` is the official one when there is one, `candidates` holds every value seen.
+ */
+export interface CheckedFact<T> {
+  status: FactStatus;
+  value: T | null;
+  source: FactSource | null;
+  officialUrl: string | null;
+  candidates?: { value: T; source: FactSource }[];
+}
+
+// ---------- Sources (plan 41 W1.B, W2.B) ----------
+export type SourceId =
+  | 'bachelorsportal' | 'daad' | 'cricos' | 'parcoursup' | 'studyinfo' | 'discoveruni' | 'scorecard';
+
+/** One programme as a listing source shows it. Facts here are "Data from <source>", never Verified. */
+export interface ProgrammeRow {
+  source: SourceId;
+  sourceKey: string; // stable id inside the source, e.g. BP study id
+  sourceUrl: string;
+  title: string;
+  degree?: string; // e.g. "B.Sc."
+  university: { name: string; rorId?: string; sourceUrl?: string; website?: string };
+  countryCode: string;
+  city?: string;
+  fields: string[]; // the source's own discipline labels
+  tuition?: Money & { asShown: string };
+  durationMonths?: number;
+  languages?: Lang[];
+  attendance?: 'on_campus' | 'online' | 'blended';
+  pace?: 'full_time' | 'part_time';
+  startDates?: string[]; // as shown
+  applyDeadlineText?: string; // as shown
+  fetchedAt: string; // ISO date-time
+}
+
+export interface ProgrammeQuery {
+  scope: Scope;
+  fieldOfStudy: string[]; // English
+  degreeKeywords: string[]; // English
+  /** Computed per student from CountryRules, not from a source's label. */
+  freeOnly: boolean;
+  languages?: Lang[];
+}
+
+export interface FetchResult {
+  status: number;
+  url: string; // after redirects
+  text: string;
+}
+
+/** Network access for adapters. `http` is plain Rust HTTP; `webview` runs `script` in a hidden page. */
+export interface FetchPort {
+  http(
+    url: string,
+    init?: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal?: AbortSignal },
+  ): Promise<FetchResult>;
+  /** Resolves to the JSON string the script returns. */
+  webview(url: string, script: string, opts?: { signal?: AbortSignal; timeoutMs?: number }): Promise<string>;
+}
+
+export interface SourceAdapter {
+  id: SourceId;
+  countries: string[] | 'all';
+  /** Credit line shown next to its data. */
+  credit: string;
+  list(
+    query: ProgrammeQuery,
+    fetch: FetchPort,
+    opts?: { signal?: AbortSignal; onRow?: (row: ProgrammeRow) => void },
+  ): Promise<ProgrammeRow[]>;
+}
+
+// ---------- Country rules (plan 44, W2.D) ----------
+export type FeeStatus = 'home' | 'eu' | 'statutory' | 'international' | 'exempt' | 'unknown';
+export type RecognitionClass =
+  | 'direct' | 'subject_restricted' | 'foundation_year' | 'one_year_study' | 'unknown';
+
+export interface RuleCitation {
+  url: string;
+  effectiveYear: number;
+  note?: string;
+}
+
+/** A rule outcome for one student. `needs` lists profile answers that would settle an `unknown`. */
+export interface RuleVerdict<T> {
+  value: T;
+  reason: string;
+  citation: RuleCitation | null;
+  needs?: ProfileField[];
+}
+
+export interface RouteDeadline {
+  intake: string; // e.g. "2027-autumn"
+  label: string; // e.g. "Studielink: numerus fixus"
+  date: string; // ISO date
+}
+
+export interface CountryRulesResult {
+  country: string;
+  effectiveYear: number;
+  feeStatus: RuleVerdict<FeeStatus>;
+  /** National default fee for that status, when the country sets one (NL statutory, FR, DE states). */
+  defaultFee: RuleVerdict<Money | null>;
+  recognition: RuleVerdict<RecognitionClass>;
+  routes: { name: string; url: string; deadlines: RouteDeadline[] }[];
+  visa: RuleVerdict<{ required: boolean; fundsProof?: Money }>;
+  languageFloor: RuleVerdict<string | null>;
+}
+
+// ---------- Programme detail v2 (plan 44, W3.B) ----------
+export interface ProgrammeDetail {
+  key: string; // canonical: official programme URL, else `${source}:${sourceKey}`
+  title: string;
+  university: { name: string; rorId?: string; website?: string };
+  countryCode: string;
+  officialUrl: string | null;
+  overview: CheckedFact<string>;
+  durationMonths: CheckedFact<number>;
+  languages: CheckedFact<Lang[]>;
+  startDates: CheckedFact<string[]>;
+  fees: { status: FeeStatus; fee: CheckedFact<Money> }[];
+  deadlines: { intake: string; label: string; date: CheckedFact<string> }[];
+  route: CheckedFact<{ name: string; url: string }>;
+  requirements: { diploma: DiplomaKind | string; text: CheckedFact<string> }[];
+  languageTests: { kind: LanguageTestKind | string; lang: Lang; min: CheckedFact<number> }[];
+  scholarships: CheckedFact<string>;
+  applyUrl: CheckedFact<string>;
+  checkedAt: string;
+}
+
+export type Verdict = 'meets' | 'not_yet' | 'needs_answer' | 'unknown';
+
+export interface PersonalVerdict {
+  item: 'recognition' | 'subjects' | 'grades' | 'language' | 'fees' | 'visa' | 'deadline';
+  verdict: Verdict;
+  text: string;
+  needs?: ProfileField[];
+}
+
+/** Detail page layers, streamed in the order they become ready. */
+export type DetailEvent =
+  | { type: 'rules'; rules: CountryRulesResult }
+  | { type: 'portal'; row: ProgrammeRow }
+  | { type: 'stage'; stage: 'finding_pages' | 'reading' | 'extracting' }
+  | { type: 'facts'; detail: Partial<ProgrammeDetail> }
+  | { type: 'verdicts'; verdicts: PersonalVerdict[] }
+  | { type: 'done'; detail: ProgrammeDetail; usage?: { pages: number; searches: number; aiCalls: number; ms: number } }
+  | { type: 'error'; message: string };
 
 // ---------- Finder ----------
 export type Scope =
@@ -203,6 +466,7 @@ export interface CoreApi {
       sessionId: number,
       text: string,
       onToken?: (token: string) => void,
+      opts?: { signal?: AbortSignal },
     ): Promise<string>;
     /** Generates 3–5 career ideas from the session so far. */
     careers(sessionId: number, weights: CounselorWeights): Promise<CareerPath[]>;
@@ -219,7 +483,7 @@ export interface CoreApi {
     detail(
       rorId: string,
       program: string,
-      opts?: { refresh?: boolean },
+      opts?: { refresh?: boolean; signal?: AbortSignal },
     ): Promise<UniDetail>;
   };
 }
