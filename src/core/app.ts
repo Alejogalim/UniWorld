@@ -67,6 +67,8 @@ export function createAppCore(): CoreApi {
       search: async (input, onEvent, opts) => (await getReady()).finder.search(input, onEvent, opts),
       detail: async (rorId, program, options) =>
         (await getReady()).finder.detail(rorId, program, options),
+      programme: async (row, onEvent, options) =>
+        (await getReady()).finder.programme(row, onEvent, options),
     },
   };
 }

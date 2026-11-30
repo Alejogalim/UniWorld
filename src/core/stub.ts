@@ -124,6 +124,9 @@ export function createStubCoreApi(): CoreApi {
         onEvent({ type: 'done', verified: 2, removed: 0, usage: { model: 'stub', aiCalls: 0 } });
       },
       detail: async () => stubDetail,
+      programme: async (row) => {
+        throw new Error(`Stub core has no programme detail for ${row.title}.`);
+      },
     },
   };
 }

@@ -145,5 +145,107 @@
     "message": "Animation is heavy on this device. Switch to 2D for smoother performance.",
     "switch": "Switch to 2D",
     "dismiss": "Dismiss suggestion"
+  },
+  "programme": {
+    "back": "Back",
+    "missingRowTitle": "Open a programme from the results",
+    "missingRow": "Programme pages open from the finder, so the listing row can be shown first.",
+    "checked": "Checked",
+    "viewPortal": "View on Bachelorsportal",
+    "refresh": "Refresh",
+    "usage": "{{pages}} pages · {{searches}} searches · {{calls}} AI calls · {{ms}} ms",
+    "dataFrom": "Data from {{source}}",
+    "months": "{{count}} months",
+    "stage": {
+      "label": "Detail progress",
+      "finding_pages": "Finding the official pages",
+      "reading": "Reading them",
+      "extracting": "Extracting the facts",
+      "done": "Done"
+    },
+    "sections": {
+      "apply": "Can I apply?",
+      "pay": "What will I pay?",
+      "when": "When and how?",
+      "visa": "Visa",
+      "programme": "The programme"
+    },
+    "recognition": "Recognition",
+    "languageFloor": "Language floor",
+    "notSet": "Not published",
+    "noRules": "No country rules for this country yet.",
+    "notPublishedAny": "No official requirement text was published on the pages found.",
+    "feeStatusLabel": "Your fee status",
+    "defaultFee": "National default fee",
+    "feeStatus": {
+      "home": "Home fee",
+      "eu": "EU fee",
+      "statutory": "Statutory fee",
+      "international": "International fee",
+      "exempt": "No tuition fee",
+      "unknown": "Fee status"
+    },
+    "scholarships": "Scholarships and waivers",
+    "applyLink": "Application link",
+    "route": "Application route",
+    "nationalRoute": "National route",
+    "visaLabel": "Visa",
+    "fundsProof": "Proof of funds: {{money}}.",
+    "overview": "Overview",
+    "duration": "Duration",
+    "languages": "Language",
+    "startDates": "Start dates",
+    "verdict": {
+      "meets": "You meet this",
+      "not_yet": "Not yet",
+      "needs_answer": "One more answer",
+      "unknown": "Cannot tell yet"
+    },
+    "status": {
+      "verified": "Verified",
+      "not_published": "Not published",
+      "conflicting": "Conflicting",
+      "notPublishedLink": "Not published — check the official page",
+      "notPublished": "Not published — no official link yet"
+    },
+    "conflict": {
+      "other": "Also published"
+    },
+    "evidence": {
+      "open": "Show the evidence",
+      "marker": "src",
+      "checked": "Checked {{date}}"
+    },
+    "answer": {
+      "nationalities": "Which nationalities do you hold?",
+      "nationalitiesPlaceholder": "CO, US",
+      "residence": "Where do you live?",
+      "residenceYears": "How many full years have you lived there?",
+      "diploma": "Which diploma will you finish?",
+      "subjects": "Which IB subjects (HL/SL) and scores?",
+      "subjectsPlaceholder": "Mathematics HL 6, Physics SL 5",
+      "grades": "Your IB predicted total (out of 45)",
+      "languageTests": "English test and score",
+      "intakeYear": "Which year do you want to start?",
+      "priorDegree": "Do you already hold a degree?",
+      "universityYearsCompleted": "How many years of university have you completed?",
+      "choose": "Choose",
+      "yes": "Yes",
+      "no": "No",
+      "diplomaKind": "Diploma",
+      "diplomaCountry": "Country",
+      "testKind": "Test",
+      "testScore": "Score",
+      "save": "Save",
+      "saved": "Saved"
+    },
+    "diploma": {
+      "IB": "International Baccalaureate",
+      "AP": "Advanced Placement",
+      "US_HSD": "US high school diploma",
+      "A_LEVELS": "A-Levels",
+      "EUROPEAN_BAC": "European Baccalaureate",
+      "NATIONAL": "National diploma"
+    }
   }
 }

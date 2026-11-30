@@ -1,0 +1,568 @@
+/**
+ * Programme detail engine (plan 44, W3.B), four layers + cache:
+ *
+ * 0. Country rules for this student, instantly, no network.
+ * 1. The listing row the student clicked (the page already renders it).
+ * 2. The Bachelorsportal programme page, DOM-parsed through the webview.
+ * 3. Official university pages: registry domains, crawler, at most one paid
+ *    search, one extract-job call, every value quote-checked against the text.
+ * 4. Personal verdicts in code, recomputed on device.
+ *
+ * Work is click-only, everything is abortable, and nothing is written to the
+ * cache after an abort. Personal data never enters the shared detail.
+ */
+import type {
+  CheckedFact,
+  CountryRulesResult,
+  DetailEvent,
+  Lang,
+  LanguageTestKind,
+  Money,
+  PersonalVerdict,
+  Profile,
+  ProgrammeDetail,
+  ProgrammeRow,
+  FetchPort,
+  FactSource,
+} from '../contracts';
+import { createAiClient } from '../ai/index';
+import type { SearchHit } from '../ai/types';
+import { CitationIndex } from '../grounding/citationValidator';
+import type { RorStore } from '../grounding/rorStore';
+import type { CoreDeps } from '../ports';
+import { evaluateCountryRules, type CountryRulesContext } from '../rules/index';
+import { fetchBpProgramme, languageCode } from '../sources/bachelorsportal';
+import {
+  cacheIsFresh,
+  fingerprintsOf,
+  programmeKey,
+  programmeRowKey,
+  sameFingerprints,
+  type CachedProgrammeDetail,
+  type ProgrammeDetailCache,
+} from './cache';
+import {
+  isOfficialUrl,
+  moneyConflicts,
+  notPublished,
+  portalSource,
+  validateRawFact,
+  withCandidates,
+  type FactKind,
+  type RawFact,
+  type ValidateOptions,
+} from './checked';
+import {
+  callDetailExtraction,
+  diplomaHints,
+  FEE_STATUSES,
+  moneyFrom,
+  type RawDetailExtraction,
+} from './extraction';
+import { createRorLookup, discoverPages, type PageDiscovery, type UniversityLookup } from './pages';
+import { computeVerdicts } from './verdicts';
+
+export { PROGRAMME_DETAIL_TTL_MS, programmeKey, programmeRowKey } from './cache';
+export { computeVerdicts, cefrOf, ibThreshold } from './verdicts';
+export { detailExtractionSchema, type RawDetailExtraction } from './extraction';
+export type { ProgrammeDetailCache } from './cache';
+
+export interface ProgrammeDetailOptions {
+  deps: CoreDeps;
+  ror: RorStore;
+  cache?: ProgrammeDetailCache;
+  /** Profile loaded with the inline detail answers merged in; defaults to `deps.profile`. */
+  profile?: () => Promise<Profile | null>;
+  now?: () => Date;
+  /** Webview/HTTP port for the Bachelorsportal page (layer 2). */
+  fetchPort?: FetchPort;
+  /** Injected in tests. All default to the real registry / crawler / extract job. */
+  lookup?: UniversityLookup;
+  discover?: (row: ProgrammeRow, signal?: AbortSignal) => Promise<PageDiscovery>;
+  extract?: (hits: SearchHit[], row: ProgrammeRow, profile: Profile | null, signal?: AbortSignal) => Promise<{ raw: RawDetailExtraction; aiCalls: number }>;
+  fetchPortal?: (row: ProgrammeRow, signal?: AbortSignal) => Promise<ProgrammeRow>;
+  search?: (query: string, domains: string[], signal?: AbortSignal) => Promise<SearchHit[]>;
+  rulesContext?: CountryRulesContext;
+}
+
+export interface ProgrammeDetailApi {
+  programme(
+    row: ProgrammeRow,
+    onEvent: (event: DetailEvent) => void,
+    opts?: { refresh?: boolean; signal?: AbortSignal },
+  ): Promise<ProgrammeDetail>;
+}
+
+const FEE_ORDER = ['home', 'eu', 'statutory', 'international', 'exempt', 'unknown'] as const;
+
+const NOTHING: CheckedFact<never> = {
+  status: 'not_published',
+  value: null,
+  source: null,
+  officialUrl: null,
+};
+
+function emptyDetail(row: ProgrammeRow, officialUrl: string | null, checkedAt: string): ProgrammeDetail {
+  return {
+    key: programmeKey(row, officialUrl),
+    title: row.title,
+    university: {
+      name: row.university.name,
+      rorId: row.university.rorId,
+      website: row.university.website,
+    },
+    countryCode: row.countryCode,
+    officialUrl,
+    overview: { ...NOTHING, officialUrl },
+    durationMonths: { ...NOTHING, officialUrl },
+    languages: { ...NOTHING, officialUrl },
+    startDates: { ...NOTHING, officialUrl },
+    fees: [],
+    deadlines: [],
+    route: { ...NOTHING, officialUrl },
+    requirements: [],
+    languageTests: [],
+    scholarships: { ...NOTHING, officialUrl },
+    applyUrl: { ...NOTHING, officialUrl },
+    checkedAt,
+  };
+}
+
+/** Re-stamps every fact after a re-check of unchanged pages. */
+export function touchDetail(detail: ProgrammeDetail, checkedAt: string): ProgrammeDetail {
+  const clone = structuredClone(detail);
+  const stamp = (fact: CheckedFact<unknown>) => {
+    if (fact.source) fact.source = { ...fact.source, checkedAt };
+    for (const candidate of fact.candidates ?? []) {
+      candidate.source = { ...candidate.source, checkedAt };
+    }
+  };
+  clone.checkedAt = checkedAt;
+  stamp(clone.overview);
+  stamp(clone.durationMonths);
+  stamp(clone.languages);
+  stamp(clone.startDates);
+  for (const entry of clone.fees) stamp(entry.fee);
+  for (const entry of clone.deadlines) stamp(entry.date);
+  stamp(clone.route);
+  for (const entry of clone.requirements) stamp(entry.text);
+  for (const entry of clone.languageTests) stamp(entry.min);
+  stamp(clone.scholarships);
+  stamp(clone.applyUrl);
+  return clone;
+}
+
+export function verifiedFactCount(detail: ProgrammeDetail): number {
+  const facts: CheckedFact<unknown>[] = [
+    detail.overview,
+    detail.durationMonths,
+    detail.languages,
+    detail.startDates,
+    detail.route,
+    detail.scholarships,
+    detail.applyUrl,
+    ...detail.fees.map((entry) => entry.fee),
+    ...detail.deadlines.map((entry) => entry.date),
+    ...detail.requirements.map((entry) => entry.text),
+    ...detail.languageTests.map((entry) => entry.min),
+  ];
+  return facts.filter((fact) => fact.status === 'verified' || fact.status === 'conflicting').length;
+}
+
+function abortError(signal: AbortSignal): unknown {
+  return signal.reason ?? new Error('Aborted');
+}
+
+/** Page discovery gets 12s; the whole open is cancelled at 30s so nothing runs forever. */
+const DETAIL_PAGE_DEADLINE_MS = 10_000;
+const RUN_BUDGET_MS = 40_000;
+const MAX_PAGES_PER_OPEN = 5;
+
+/**
+ * Builds the verified detail from one extraction. Everything untrusted passes
+ * `validateRawFact`; the portal's own numbers become `conflicting` candidates
+ * when the official page disagrees.
+ */
+export function buildDetail(options: {
+  row: ProgrammeRow;
+  raw: RawDetailExtraction;
+  hits: SearchHit[];
+  officialUrl: string | null;
+  officialDomains: string[];
+  checkedAt: string;
+  rules: CountryRulesResult | null;
+}): ProgrammeDetail {
+  const { row, raw, hits, officialUrl, officialDomains, checkedAt, rules } = options;
+  const index = CitationIndex.fromHits(hits);
+  const base = emptyDetail(row, officialUrl, checkedAt);
+  const context = (kind: FactKind): ValidateOptions => ({
+    kind,
+    checkedAt,
+    officialDomains,
+    officialUrl,
+  });
+
+  const overview = validateRawFact(raw.overview as RawFact<string>, index, context('string'));
+  const durationMonths = validateRawFact(raw.durationMonths, index, context('number'));
+  const languages = validateRawFact(raw.languages, index, context('string_array'));
+  const startDates = validateRawFact(raw.startDates, index, context('string_array'));
+  const routeFact = validateRawFact<string>(
+    raw.route?.name
+      ? { value: raw.route.name, sourceUrl: raw.route.sourceUrl, quote: raw.route.quote }
+      : null,
+    index,
+    context('string'),
+  );
+  const routeUrl = raw.route?.url?.trim();
+  const route: CheckedFact<{ name: string; url: string }> =
+    routeFact.status === 'verified' && routeFact.value && routeUrl && /^https?:\/\//i.test(routeUrl)
+      ? {
+          status: 'verified',
+          value: { name: routeFact.value, url: routeUrl },
+          source: routeFact.source,
+          officialUrl: null,
+        }
+      : notPublished<{ name: string; url: string }>(officialUrl);
+  const scholarships = validateRawFact(raw.scholarships as RawFact<string>, index, context('string'));
+  let applyUrl = validateRawFact(raw.applyUrl as RawFact<string>, index, context('url'));
+  if (applyUrl.status === 'verified' && applyUrl.value && !isOfficialUrl(applyUrl.value, officialDomains)) {
+    applyUrl = notPublished<string>(officialUrl);
+  }
+
+  const feeStatus = rules?.feeStatus.value && rules.feeStatus.value !== 'unknown' ? rules.feeStatus.value : 'international';
+  const fees = raw.fees
+    .map((entry) => {
+      const status = FEE_STATUSES.find((value) => value === entry.status) ?? null;
+      if (!status) return null;
+      const money = moneyFrom(entry.amount, entry.currency, entry.period);
+      const fact = validateRawFact<Money>(
+        money
+          ? { value: money, sourceUrl: entry.sourceUrl, quote: entry.quote }
+          : null,
+        index,
+        context('money'),
+      );
+      return { status, fee: fact };
+    })
+    .filter((entry): entry is { status: typeof FEE_STATUSES[number]; fee: CheckedFact<Money> } => entry !== null)
+    .sort((a, b) => FEE_ORDER.indexOf(a.status) - FEE_ORDER.indexOf(b.status));
+  // The student always gets the fee for their own status, even when the page
+  // only publishes other statuses.
+  if (!fees.some((entry) => entry.status === feeStatus)) {
+    fees.push({ status: feeStatus, fee: notPublished<Money>(officialUrl) });
+  }
+
+  // Official page beats the listing and the national rule. Same currency and
+  // period only, so a geo-localized portal figure never fakes a conflict.
+  const officialForStudent =
+    fees.find((entry) => entry.status === feeStatus) ?? fees.find((entry) => entry.status === 'international');
+  if (officialForStudent?.fee.status === 'verified' && officialForStudent.fee.value) {
+    const candidates: { value: Money; source: FactSource }[] = [];
+    if (row.tuition) {
+      const portalMoney: Money = {
+        amount: row.tuition.amount,
+        currency: row.tuition.currency,
+        period: row.tuition.period,
+      };
+      if (moneyConflicts(officialForStudent.fee.value, portalMoney)) {
+        candidates.push({ value: portalMoney, source: portalSource(row, row.tuition.asShown) });
+      }
+    }
+    const ruleFee = rules?.defaultFee;
+    if (
+      ruleFee?.value &&
+      ruleFee.citation?.note &&
+      moneyConflicts(officialForStudent.fee.value, ruleFee.value)
+    ) {
+      candidates.push({
+        value: ruleFee.value,
+        source: { url: ruleFee.citation.url, quote: ruleFee.citation.note, kind: 'rules', checkedAt },
+      });
+    }
+    if (candidates.length > 0) {
+      officialForStudent.fee = withCandidates(officialForStudent.fee, candidates[0]!);
+      if (candidates.length > 1) {
+        officialForStudent.fee.candidates = [...(officialForStudent.fee.candidates ?? []), ...candidates.slice(1)];
+      }
+    }
+  }
+
+  const deadlines = raw.deadlines
+    .map((entry) => {
+      const label = entry.label?.trim();
+      const intake = entry.intake?.trim();
+      if (!label || !intake) return null;
+      const date = validateRawFact<string>(
+        entry.date ? { value: entry.date, sourceUrl: entry.sourceUrl, quote: entry.quote } : null,
+        index,
+        context('date'),
+      );
+      return { intake, label, date };
+    })
+    .filter((entry): entry is { intake: string; label: string; date: CheckedFact<string> } => entry !== null);
+
+  const requirements = raw.requirements
+    .map((entry) => {
+      const diploma = entry.diploma?.trim();
+      if (!diploma) return null;
+      const text = validateRawFact<string>(
+        entry.text ? { value: entry.text, sourceUrl: entry.sourceUrl, quote: entry.quote } : null,
+        index,
+        context('string'),
+      );
+      return { diploma, text };
+    })
+    .filter(
+      (entry): entry is { diploma: string; text: CheckedFact<string> } =>
+        entry !== null && (entry.text.status === 'verified' || entry.text.status === 'conflicting'),
+    );
+
+  const languageTests = raw.languageTests
+    .map((entry) => {
+      const kind = entry.kind?.trim();
+      const lang = entry.lang?.trim().toLowerCase();
+      if (!kind || !lang) return null;
+      const min = validateRawFact<number>(
+        typeof entry.min === 'number'
+          ? { value: entry.min, sourceUrl: entry.sourceUrl, quote: entry.quote }
+          : null,
+        index,
+        context('number'),
+      );
+      if (min.status !== 'verified' && min.status !== 'conflicting') return null;
+      return { kind: kind as LanguageTestKind | string, lang, min };
+    })
+    .filter((entry): entry is { kind: LanguageTestKind | string; lang: string; min: CheckedFact<number> } => entry !== null);
+
+  const detail: ProgrammeDetail = {
+    ...base,
+    officialUrl: officialUrl ?? base.officialUrl,
+    overview,
+    durationMonths,
+    languages: languages.value
+      ? { ...languages, value: languages.value.map((name) => (languageCode(name) ?? name) as Lang) }
+      : languages,
+    startDates,
+    fees: fees.length > 0 ? fees : [{ status: feeStatus, fee: notPublished<Money>(officialUrl) }],
+    deadlines,
+    route,
+    requirements,
+    languageTests,
+    scholarships,
+    applyUrl,
+  };
+  return detail;
+}
+
+function usageOf(started: number, pages: number, searches: number, aiCalls: number) {
+  return { pages, searches, aiCalls, ms: Date.now() - started };
+}
+
+/** Default single paid search: OpenRouter web search, official domains only. */
+async function openRouterSearch(
+  deps: CoreDeps,
+  query: string,
+  domains: string[],
+  signal?: AbortSignal,
+): Promise<SearchHit[]> {
+  const key = await deps.secrets.get('openrouter');
+  if (!key?.trim()) return [];
+  const client = await createAiClient('openrouter', deps, { signal });
+  return client.search([query], { allowedDomains: domains, maxResults: 5, signal });
+}
+
+export function createProgrammeDetail(options: ProgrammeDetailOptions): ProgrammeDetailApi {
+  const { deps } = options;
+  const now = options.now ?? (() => deps.now?.() ?? new Date());
+  const lookup = options.lookup ?? createRorLookup(options.ror);
+  const profileLoader = options.profile ?? (() => deps.profile.get());
+
+  async function runProgramme(
+    row: ProgrammeRow,
+    onEvent: (event: DetailEvent) => void,
+    opts: { refresh?: boolean; signal?: AbortSignal },
+    signal: AbortSignal,
+  ): Promise<ProgrammeDetail> {
+    const caller = opts.signal;
+    const started = Date.now();
+    signal.throwIfAborted();
+
+    const profile = await profileLoader();
+    signal?.throwIfAborted();
+
+    const rules = profile ? evaluateCountryRules(row.countryCode, profile, options.rulesContext) : null;
+    if (rules) onEvent({ type: 'rules', rules });
+
+    const rowKey = programmeRowKey(row);
+    const cached = options.cache ? await options.cache.get(rowKey) : null;
+    if (cached && cacheIsFresh(cached.checkedAt, now()) && !opts.refresh) {
+      signal?.throwIfAborted();
+      const detail = cached.detail;
+      if (profile) onEvent({ type: 'verdicts', verdicts: computeVerdicts(detail, rules, profile, now().getTime()) });
+      onEvent({ type: 'done', detail, usage: usageOf(started, 0, 0, 0) });
+      return detail;
+    }
+
+    // Layer 2: the portal page (BP only). A failure here never stops the page.
+    let portalRow = row;
+    if (row.source === 'bachelorsportal') {
+      try {
+        const fetchPortal =
+          options.fetchPortal ??
+          (options.fetchPort
+            ? (target: ProgrammeRow, sig?: AbortSignal) => fetchBpProgramme(target.sourceUrl, options.fetchPort!, { signal: sig })
+            : null);
+        if (fetchPortal) {
+          const fresh = await fetchPortal(row, signal);
+          portalRow = { ...row, ...fresh, sourceKey: row.sourceKey, sourceUrl: row.sourceUrl };
+          onEvent({ type: 'portal', row: portalRow });
+        }
+      } catch (error) {
+        if (caller?.aborted) throw abortError(caller);
+        deps.logger?.warn?.(`Bachelorsportal page failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    signal?.throwIfAborted();
+
+    // Layer 3: official pages.
+    onEvent({ type: 'stage', stage: 'finding_pages' });
+    const discover =
+      options.discover ??
+      ((target: ProgrammeRow, sig?: AbortSignal) =>
+        discoverPages(target, {
+          deps,
+          lookup,
+          search: options.search ?? ((query, domains, inner) => openRouterSearch(deps, query, domains, inner)),
+          signal: sig,
+          deadline: started + DETAIL_PAGE_DEADLINE_MS,
+          maxPages: MAX_PAGES_PER_OPEN,
+        }));
+    let discovery: PageDiscovery | null = null;
+    try {
+      discovery = await discover(portalRow, signal);
+    } catch (error) {
+      if (caller?.aborted) throw abortError(caller);
+      deps.logger?.warn?.(`Official page discovery failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (caller?.aborted) throw abortError(caller);
+    onEvent({ type: 'stage', stage: 'reading' });
+
+    if (!discovery || discovery.hits.length === 0) {
+      const officialUrl = discovery?.officialUrl ?? portalRow.university.website ?? null;
+      const detail = emptyDetail(portalRow, officialUrl, now().toISOString());
+      detail.fees = rules
+        ? [{ status: rules.feeStatus.value === 'unknown' ? 'unknown' : rules.feeStatus.value, fee: notPublished<Money>(officialUrl) }]
+        : [];
+      if (profile) onEvent({ type: 'verdicts', verdicts: computeVerdicts(detail, rules, profile, now().getTime()) });
+      onEvent({ type: 'done', detail, usage: usageOf(started, 0, discovery?.searches ?? 0, 0) });
+      return detail;
+    }
+
+    // Unchanged pages: no AI call, only a fresh checked date.
+    const fingerprints = fingerprintsOf(discovery.hits);
+    if (cached && sameFingerprints(cached.fingerprints, fingerprints)) {
+      const detail = touchDetail(cached.detail, now().toISOString());
+      if (options.cache) {
+        await options.cache.put(rowKey, { detail, fingerprints, checkedAt: detail.checkedAt });
+      }
+      if (profile) onEvent({ type: 'verdicts', verdicts: computeVerdicts(detail, rules, profile, now().getTime()) });
+      onEvent({ type: 'done', detail, usage: usageOf(started, discovery.hits.length, discovery.searches, 0) });
+      return detail;
+    }
+
+    const extract =
+      options.extract ??
+      ((hits: SearchHit[], target: ProgrammeRow, who: Profile | null, sig?: AbortSignal) =>
+        callDetailExtraction(deps, hits, {
+          universityName: target.university.name,
+          title: target.title,
+          countryCode: target.countryCode,
+          diplomaHints: diplomaHints(who),
+        }, sig));
+
+    let aiCalls = 0;
+    let detail: ProgrammeDetail;
+    try {
+      onEvent({ type: 'stage', stage: 'extracting' });
+      const result = await extract(discovery.hits, portalRow, profile, signal);
+      aiCalls = result.aiCalls;
+      signal?.throwIfAborted();
+      detail = buildDetail({
+        row: portalRow,
+        raw: result.raw,
+        hits: discovery.hits,
+        officialUrl: discovery.officialUrl,
+        officialDomains: discovery.officialDomains,
+        checkedAt: now().toISOString(),
+        rules,
+      });
+      // Sections fill in one by one instead of appearing all at once.
+      onEvent({
+        type: 'facts',
+        detail: {
+          overview: detail.overview,
+          durationMonths: detail.durationMonths,
+          languages: detail.languages,
+          startDates: detail.startDates,
+        },
+      });
+      onEvent({
+        type: 'facts',
+        detail: {
+          fees: detail.fees,
+          requirements: detail.requirements,
+          languageTests: detail.languageTests,
+        },
+      });
+      onEvent({
+        type: 'facts',
+        detail: {
+          deadlines: detail.deadlines,
+          route: detail.route,
+          scholarships: detail.scholarships,
+          applyUrl: detail.applyUrl,
+          officialUrl: detail.officialUrl,
+        },
+      });
+    } catch (error) {
+      if (caller?.aborted) throw abortError(caller);
+      deps.logger?.warn?.(`Programme extraction failed: ${error instanceof Error ? error.message : String(error)}`);
+      detail = emptyDetail(portalRow, discovery.officialUrl, now().toISOString());
+      detail.fees = rules
+        ? [{ status: rules.feeStatus.value === 'unknown' ? 'unknown' : rules.feeStatus.value, fee: notPublished<Money>(discovery.officialUrl) }]
+        : [];
+    }
+
+    if (caller?.aborted) throw abortError(caller);
+    if (options.cache && verifiedFactCount(detail) > 0 && !signal.aborted) {
+      await options.cache.put(rowKey, { detail, fingerprints, checkedAt: detail.checkedAt });
+    }
+
+    if (profile) onEvent({ type: 'verdicts', verdicts: computeVerdicts(detail, rules, profile, now().getTime()) });
+    onEvent({ type: 'done', detail, usage: usageOf(started, discovery.hits.length, discovery.searches, aiCalls) });
+    return detail;
+  }
+
+  async function programme(
+    row: ProgrammeRow,
+    onEvent: (event: DetailEvent) => void,
+    opts: { refresh?: boolean; signal?: AbortSignal } = {},
+  ): Promise<ProgrammeDetail> {
+    const controller = new AbortController();
+    const caller = opts.signal;
+    const forward = () => controller.abort(caller?.reason);
+    if (caller?.aborted) forward();
+    caller?.addEventListener('abort', forward, { once: true });
+    const timer = setTimeout(() => controller.abort(new Error('Programme detail timed out')), RUN_BUDGET_MS);
+    try {
+      return await runProgramme(row, onEvent, opts, controller.signal);
+    } finally {
+      clearTimeout(timer);
+      caller?.removeEventListener('abort', forward);
+    }
+  }
+
+  return { programme };
+}
+
+export type { CachedProgrammeDetail, PersonalVerdict };
