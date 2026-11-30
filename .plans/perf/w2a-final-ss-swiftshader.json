@@ -1,0 +1,170 @@
+{
+  "label": "w2a-final-ss",
+  "capturedAt": "2026-11-30T20:23:33.453Z",
+  "environment": "1440x900 @1x, SwiftShader (software), headless Chromium",
+  "build": "c1b0fc6+dirty",
+  "runs": [
+    {
+      "theme": "light",
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 0,
+        "presentedFrames": 176,
+        "rafFrames": 176,
+        "mainThreadMs": 154.04,
+        "mainThreadPct": 3.08
+      },
+      "drag": {
+        "globeFrames": 42,
+        "presentedFrames": 42,
+        "costP50": 6.3,
+        "costP95": 9,
+        "costMean": 6.75,
+        "intervalP50": 67.1,
+        "intervalP95": 99.8
+      },
+      "dragThrottled": {
+        "globeFrames": 42,
+        "presentedFrames": 44,
+        "costP50": 32.5,
+        "costP95": 56.8,
+        "costMean": 34.27,
+        "intervalP50": 62.6,
+        "intervalP95": 81
+      },
+      "finderFirstFrameMs": 974.5,
+      "fcpMs": null,
+      "screenshots": [
+        ".plans/perf/w2a-final-ss-swiftshader-light-idle.png",
+        ".plans/perf/w2a-final-ss-swiftshader-light-dock.png",
+        ".plans/perf/w2a-final-ss-swiftshader-light-2d-idle.png",
+        ".plans/perf/w2a-final-ss-swiftshader-light-2d-selected.png",
+        ".plans/perf/w2a-final-ss-swiftshader-light-2d-dock.png"
+      ],
+      "map2d": {
+        "firstFrameMs": 617.2,
+        "idle": {
+          "seconds": 5,
+          "canvasFrames": 0,
+          "presentedFrames": 182,
+          "mainThreadMs": 233.36,
+          "mainThreadPct": 4.67
+        },
+        "panZoom": {
+          "frames": 66,
+          "presentedFrames": 62,
+          "frameCostP50": 0.1,
+          "frameCostP95": 0.5,
+          "frameCostMean": 0.18,
+          "frameIntervalP50": 33.3,
+          "frameIntervalP95": 50,
+          "redraws": 1,
+          "redrawCostP50": 1.4,
+          "redrawCostP95": 1.4
+        },
+        "panZoomThrottled": {
+          "frames": 74,
+          "presentedFrames": 72,
+          "frameCostP50": 0.2,
+          "frameCostP95": 0.9,
+          "frameCostMean": 0.42,
+          "frameIntervalP50": 33.2,
+          "frameIntervalP95": 33.4,
+          "redraws": 3,
+          "redrawCostP50": 0.8,
+          "redrawCostP95": 2.8
+        },
+        "screenshots": [
+          ".plans/perf/w2a-final-ss-swiftshader-light-2d-idle.png",
+          ".plans/perf/w2a-final-ss-swiftshader-light-2d-selected.png",
+          ".plans/perf/w2a-final-ss-swiftshader-light-2d-dock.png"
+        ]
+      }
+    },
+    {
+      "theme": "dark",
+      "idle": {
+        "seconds": 5,
+        "globeFrames": 0,
+        "presentedFrames": 205,
+        "rafFrames": 204,
+        "mainThreadMs": 156.48,
+        "mainThreadPct": 3.13
+      },
+      "drag": {
+        "globeFrames": 41,
+        "presentedFrames": 42,
+        "costP50": 4.9,
+        "costP95": 10.1,
+        "costMean": 5.62,
+        "intervalP50": 56.9,
+        "intervalP95": 63.8
+      },
+      "dragThrottled": {
+        "globeFrames": 41,
+        "presentedFrames": 42,
+        "costP50": 31.2,
+        "costP95": 50.3,
+        "costMean": 34.11,
+        "intervalP50": 58.6,
+        "intervalP95": 83.9
+      },
+      "finderFirstFrameMs": 1181.4,
+      "fcpMs": 704,
+      "screenshots": [
+        ".plans/perf/w2a-final-ss-swiftshader-dark-idle.png",
+        ".plans/perf/w2a-final-ss-swiftshader-dark-dock.png",
+        ".plans/perf/w2a-final-ss-swiftshader-dark-2d-idle.png",
+        ".plans/perf/w2a-final-ss-swiftshader-dark-2d-selected.png",
+        ".plans/perf/w2a-final-ss-swiftshader-dark-2d-dock.png"
+      ],
+      "map2d": {
+        "firstFrameMs": 464.8,
+        "idle": {
+          "seconds": 5,
+          "canvasFrames": 0,
+          "presentedFrames": 185,
+          "mainThreadMs": 144.6,
+          "mainThreadPct": 2.89
+        },
+        "panZoom": {
+          "frames": 74,
+          "presentedFrames": 64,
+          "frameCostP50": 0.1,
+          "frameCostP95": 0.4,
+          "frameCostMean": 0.12,
+          "frameIntervalP50": 33.3,
+          "frameIntervalP95": 33.4,
+          "redraws": 1,
+          "redrawCostP50": 1.1,
+          "redrawCostP95": 1.1
+        },
+        "panZoomThrottled": {
+          "frames": 71,
+          "presentedFrames": 62,
+          "frameCostP50": 0.1,
+          "frameCostP95": 0.9,
+          "frameCostMean": 0.3,
+          "frameIntervalP50": 33.3,
+          "frameIntervalP95": 33.4,
+          "redraws": 3,
+          "redrawCostP50": 0.5,
+          "redrawCostP95": 0.6
+        },
+        "screenshots": [
+          ".plans/perf/w2a-final-ss-swiftshader-dark-2d-idle.png",
+          ".plans/perf/w2a-final-ss-swiftshader-dark-2d-selected.png",
+          ".plans/perf/w2a-final-ss-swiftshader-dark-2d-dock.png"
+        ]
+      }
+    }
+  ],
+  "still": {
+    "seconds": 5,
+    "globeFrames": 0,
+    "presentedFrames": 0,
+    "rafFrames": 300,
+    "mainThreadMs": 48.34,
+    "mainThreadPct": 0.97
+  }
+}

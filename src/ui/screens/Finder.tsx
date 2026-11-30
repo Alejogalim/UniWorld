@@ -2,8 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { Briefcase, ChevronUp, Globe2, Search as SearchIcon } from 'lucide-react';
-import { setSetting } from '@/store/settings';
+import { Briefcase, ChevronUp, Globe2, Search as SearchIcon, X } from 'lucide-react';
+import { getSetting, setSetting } from '@/store/settings';
 import { useTheme } from '@/app/theme';
 import { cn } from '@/lib/utils';
 import type { UniResult } from '@/core/contracts';
@@ -13,6 +13,9 @@ import { ErrorNote } from '@/ui/components/ErrorNote';
 import { ProgressLine } from '@/ui/components/ProgressLine';
 import { Spinner } from '@/ui/components/Spinner';
 import type { GeoView } from '@/ui/globe/geo';
+import type { MapMarker } from '@/ui/globe/mapView';
+import { MapModeToggle } from '@/ui/map2d/MapModeToggle';
+import { initMapMode, useMapMode } from '@/ui/map2d/mode';
 import { CareerPicker } from './finder/CareerPicker';
 import { Filters } from './finder/Filters';
 import { ResultRow } from './finder/ResultRow';
@@ -26,10 +29,13 @@ import {
   type FinderProviderState,
 } from './finder/providerState';
 import { useFinder } from './finder/useFinder';
+import { useGlobePerfHint } from './finder/useGlobePerfHint';
 import { UniDetailView } from './UniDetail';
 
-// three.js (through globe.gl) is only fetched when the Finder opens.
+// three.js (through globe.gl) is only fetched when the Finder opens, and the 2D map is its own
+// chunk, so a student who uses one map never downloads the other.
 const GlobeView = lazy(() => import('@/ui/globe/Globe'));
+const Map2DView = lazy(() => import('@/ui/map2d/Map2D'));
 
 type FinderTab = 'careers' | 'countries' | 'search';
 
@@ -58,6 +64,10 @@ export function FinderScreen() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion() ?? false;
   const theme = useTheme((s) => s.resolved);
+  const mapMode = useMapMode((s) => s.mode);
+  const setMapMode = useMapMode((s) => s.setMode);
+  const [hintSeen, setHintSeen] = useState<boolean | null>(null);
+  const [hintOpen, setHintOpen] = useState(false);
   const phase = useFinder((s) => s.phase);
   const editing = useFinder((s) => s.editing);
   const results = useFinder((s) => s.results);
@@ -149,6 +159,43 @@ export function FinderScreen() {
     };
   }, []);
 
+  // Remember the chosen map mode; first run stays in 3D.
+  useEffect(() => {
+    void initMapMode();
+  }, []);
+
+  // The performance suggestion is one-time: once dismissed or accepted it never returns.
+  useEffect(() => {
+    let cancelled = false;
+    getSetting('perf_hint_seen')
+      .then((value) => {
+        if (!cancelled) setHintSeen(value === '1');
+      })
+      .catch(() => {
+        if (!cancelled) setHintSeen(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useGlobePerfHint({
+    target: sceneRef,
+    enabled: mapMode === '3d' && hintSeen === false,
+    onSuggest: () => setHintOpen(true),
+  });
+
+  const dismissHint = () => {
+    setHintOpen(false);
+    setHintSeen(true);
+    void setSetting('perf_hint_seen', '1').catch(() => undefined);
+  };
+
+  const switchTo2D = () => {
+    dismissHint();
+    void setMapMode('2d');
+  };
+
   // A very short pause avoids flying on every pointer crossing between rows.
   useEffect(() => {
     if (hoverIso === null) {
@@ -201,6 +248,15 @@ export function FinderScreen() {
     [scope],
   );
   const highlightContinent = scope.kind === 'continent' ? scope.continent : null;
+  const markers = useMemo<MapMarker[]>(
+    () =>
+      results.flatMap((uni) =>
+        typeof uni.lat === 'number' && typeof uni.lng === 'number'
+          ? [{ lat: uni.lat, lng: uni.lng, label: uni.name }]
+          : [],
+      ),
+    [results],
+  );
   const lastProgress = progress[progress.length - 1];
   const showTooFew =
     phase === 'done' && (progress.some(isTooFew) || (summary !== null && summary.verified < 3));
@@ -208,7 +264,19 @@ export function FinderScreen() {
   const canSearch = !noCareer && hasKey === true && phase !== 'searching';
   const reason = noCareer ? t('search.noCareer') : null;
 
-  const globe = (
+  const mapProps = {
+    selected,
+    highlightContinent,
+    onToggleCountry: toggleCountry,
+    flyTo,
+    focusCountry: focusIso,
+    listHover: hoverIso !== null,
+    markers,
+    fill: true,
+    centerOn: sceneRef,
+    theme,
+  };
+  const map = (
     <Suspense
       fallback={
         <div className="grid size-full place-items-center">
@@ -216,17 +284,7 @@ export function FinderScreen() {
         </div>
       }
     >
-      <GlobeView
-        selected={selected}
-        highlightContinent={highlightContinent}
-        onToggleCountry={toggleCountry}
-        flyTo={flyTo}
-        focusCountry={focusIso}
-        listHover={hoverIso !== null}
-        fill
-        centerOn={sceneRef}
-        theme={theme}
-      />
+      {mapMode === '2d' ? <Map2DView {...mapProps} /> : <GlobeView {...mapProps} />}
     </Suspense>
   );
 
@@ -392,10 +450,43 @@ export function FinderScreen() {
   return (
     <div ref={sceneRef} className="relative flex min-h-full w-full flex-col">
       {/* The globe is the tab background: the whole window, running under the rail (plan 34), centred on this column. */}
-      <div className="fixed inset-0 overflow-hidden">{globe}</div>
+      <div className="fixed inset-0 overflow-hidden">{map}</div>
 
       <div className="pointer-events-none relative z-10 flex w-full flex-1 flex-col px-4 py-6 sm:px-6">
-        <div className="mt-auto flex w-full justify-end">
+        <div className="flex justify-end" data-map-mode="">
+          <MapModeToggle
+            mode={mapMode}
+            onChange={(next) => {
+              if (next !== mapMode) void setMapMode(next);
+            }}
+          />
+        </div>
+
+        <div className="mt-auto flex w-full flex-col items-end gap-3">
+          {hintOpen && (
+            <div
+              data-perf-hint
+              role="status"
+              className="finder-glass pointer-events-auto flex w-[min(100%,380px)] flex-col gap-2 rounded-popover p-3 text-left"
+            >
+              <div className="flex items-start gap-2">
+                <p className="flex-1 text-sm leading-snug text-foreground">{t('perf.message')}</p>
+                <button
+                  type="button"
+                  onClick={dismissHint}
+                  aria-label={t('perf.dismiss')}
+                  className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-full text-chart-grey outline-none transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+                >
+                  <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="flex justify-end">
+                <Button variant="secondary" size="sm" onClick={switchTo2D}>
+                  {t('perf.switch')}
+                </Button>
+              </div>
+            </div>
+          )}
           <div className={DOCK_FRAME}>
             <AnimatePresence initial={false}>
               {open ? (
@@ -408,6 +499,7 @@ export function FinderScreen() {
                   exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.14 }}
                   transition={{ duration: reduceMotion ? 0 : 0.26, ease: EASE }}
                   aria-label={t('tabs.label')}
+                  data-finder-dock=""
                   className={DOCK_PANEL}
                   onMouseEnter={() => {
                     pointerInsideRef.current = true;
@@ -526,6 +618,7 @@ export function FinderScreen() {
                 onClick={() => setOpen(true)}
                 aria-label={t('common:nav.finder')}
                 aria-controls="finder-dock"
+                data-finder-dock=""
                 className="pointer-events-auto absolute right-0 bottom-0 inline-flex origin-bottom-right items-center gap-2 rounded-full border border-hairline bg-panel/95 px-4 py-3 text-sm font-medium text-foreground shadow-float outline-none transition-colors hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
               >
                 <Globe2 className="size-4 text-signal" strokeWidth={1.75} aria-hidden="true" />

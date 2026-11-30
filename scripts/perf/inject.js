@@ -10,6 +10,12 @@
  *     rAF callback start -> gl.finish() so GPU work is included.
  */
 (() => {
+  // Deterministic map mode + hint state: the harness clicks 2D itself and a persisted choice
+  // from a previous themed page must not leak into the next run.
+  try {
+    localStorage.removeItem('uniworld.map-mode');
+  } catch {}
+
   // --- 1. Tauri IPC mock -------------------------------------------------------------
   let callbackId = 0;
   const invoke = async (cmd, args) => {
@@ -40,6 +46,14 @@
     clearTimes: [],
     rafTimes: [],
     costs: [],
+    // Canvas2D frames (the 2D map): the canvas repaints inside a rAF callback and nothing else
+    // in the Finder touches a 2D context, so an op count is an honest repaint counter.
+    frames2d: [],
+    costs2d: [],
+    // Every rAF callback's cost: the JS work per presented frame (the 2D map moves layers with
+    // CSS transforms, so most pan frames issue no canvas commands at all).
+    rafCosts: [],
+    c2dOps: 0,
     frameDraws: [],
     draws: 0,
     firstClear: null,
@@ -81,20 +95,42 @@
     }
   }
 
-  // Cost of a frame that drew: callback start -> GPU finished with its commands.
+  // Canvas2D ops: one context method call bumps a counter the rAF wrapper reads.
+  const c2d = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+  if (c2d) {
+    for (const name of ['fill', 'stroke', 'fillRect', 'clearRect', 'drawImage', 'fillText', 'putImageData']) {
+      const original = c2d[name];
+      if (!original) continue;
+      c2d[name] = function (...args) {
+        perf.c2dOps += 1;
+        return original.apply(this, args);
+      };
+    }
+  }
+
+  // Cost of a frame that drew: callback start -> GPU finished with its commands (WebGL), or
+  // callback start -> callback end for Canvas2D (commands are recorded synchronously; the
+  // compositor rasters after, like every browser frame).
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (callback) =>
     raf((t) => {
       const gl = perf.gl;
       const draws = perf.draws;
+      const ops2d = perf.c2dOps;
       const start = performance.now();
       callback(t);
+      if (perf.c2dOps > ops2d) {
+        const elapsed = performance.now() - start;
+        push(perf.frames2d, start);
+        push(perf.costs2d, [start, elapsed]);
+      }
       if (gl && perf.draws > draws) {
         gl.finish();
         const elapsed = performance.now() - start;
         push(perf.costs, [start, elapsed]);
         push(perf.frameDraws, perf.draws - draws);
       }
+      push(perf.rafCosts, [start, performance.now() - start]);
     });
 
   let lastRaf = null;

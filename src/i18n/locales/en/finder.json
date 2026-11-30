@@ -3,6 +3,11 @@
     "coverage": "Verified coverage: {{countries}}",
     "decoration": "Decorative map; use the country list to choose countries."
   },
+  "map": {
+    "view": "Map view",
+    "threeD": "3D",
+    "twoD": "2D"
+  },
   "sections": {
     "careers": "Careers",
     "scope": "Where to study",
@@ -135,5 +140,10 @@
   },
   "errors": {
     "onboardFirst": "Complete onboarding before searching."
+  },
+  "perf": {
+    "message": "Animation is heavy on this device. Switch to 2D for smoother performance.",
+    "switch": "Switch to 2D",
+    "dismiss": "Dismiss suggestion"
   }
 }

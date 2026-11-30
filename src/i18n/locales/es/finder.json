@@ -3,6 +3,11 @@
     "coverage": "Cobertura verificada: {{countries}}",
     "decoration": "Mapa decorativo; usa la lista de países para elegir países."
   },
+  "map": {
+    "view": "Vista del mapa",
+    "threeD": "3D",
+    "twoD": "2D"
+  },
   "sections": {
     "careers": "Carreras",
     "scope": "Dónde estudiar",
@@ -135,5 +140,10 @@
   },
   "errors": {
     "onboardFirst": "Termina el perfil antes de buscar."
+  },
+  "perf": {
+    "message": "La animación va pesada en este dispositivo. Cambia a 2D para que todo vaya más fluido.",
+    "switch": "Cambiar a 2D",
+    "dismiss": "Descartar sugerencia"
   }
 }

@@ -38,6 +38,25 @@ interface ThemeRun {
   finderFirstFrameMs: number;
   fcpMs: number | null;
   screenshots: string[];
+  /** The 2D Equal Earth map, measured after the 3D pass in the same page. */
+  map2d: Map2DRun;
+}
+
+interface Map2DRun {
+  /** Click on the 2D segment -> first canvas repaint. */
+  firstFrameMs: number;
+  idle: {
+    seconds: number;
+    canvasFrames: number;
+    presentedFrames: number;
+    mainThreadMs: number;
+    mainThreadPct: number;
+  };
+  /** Wheel zoom + drag pan at 1x CPU. */
+  panZoom: MapInteractionStats;
+  /** The same interactions at 4x CPU throttle. */
+  panZoomThrottled: MapInteractionStats;
+  screenshots: string[];
 }
 
 interface DragStats {
@@ -63,10 +82,29 @@ interface RunResult {
 
 interface Sample {
   clearTimes: number[];
+  frames2d: number[];
   rafTimes: number[][];
+  rafCosts: [number, number][];
   costs: [number, number][];
+  costs2d: [number, number][];
   marks: Record<string, number>;
   firstClear: number | null;
+}
+
+interface MapInteractionStats {
+  /** rAF frames delivered while the interaction ran: the cadence the student sees. */
+  frames: number;
+  presentedFrames: number;
+  /** Main-thread cost of one animation frame (the map's own handler + the harness callback). */
+  frameCostP50: number;
+  frameCostP95: number;
+  frameCostMean: number;
+  frameIntervalP50: number;
+  frameIntervalP95: number;
+  /** Canvas repaints inside the window (settle redraws) and their cost. */
+  redraws: number;
+  redrawCostP50: number;
+  redrawCostP95: number;
 }
 
 const args = process.argv.slice(2);
@@ -113,7 +151,7 @@ async function metrics(cdp: Cdp): Promise<Map<string, number>> {
 function sample(cdp: Cdp): Promise<Sample> {
   return evaluate<Sample>(
     cdp,
-    `({ clearTimes: window.__perf.clearTimes.slice(), rafTimes: window.__perf.rafTimes.slice(), costs: window.__perf.costs.slice(), marks: { ...window.__perf.marks }, firstClear: window.__perf.firstClear })`,
+    `({ clearTimes: window.__perf.clearTimes.slice(), frames2d: window.__perf.frames2d.slice(), rafTimes: window.__perf.rafTimes.slice(), rafCosts: window.__perf.rafCosts.slice(), costs: window.__perf.costs.slice(), costs2d: window.__perf.costs2d.slice(), marks: { ...window.__perf.marks }, firstClear: window.__perf.firstClear })`,
   );
 }
 
@@ -136,6 +174,28 @@ function dragStats(s: Sample, from: number, to: number, presented: number): Drag
     costMean: round(costs.reduce((a, b) => a + b, 0) / Math.max(1, costs.length)),
     intervalP50: round(percentile(intervals, 50)),
     intervalP95: round(percentile(intervals, 95)),
+  };
+}
+
+/** 2D interaction stats: frame cost and cadence, plus the vector redraws that happened. */
+function mapStats(s: Sample, from: number, to: number, presented: number): MapInteractionStats {
+  const frameTimes = s.rafTimes.filter(([t]) => t >= from && t <= to).map(([t]) => t);
+  const intervals: number[] = [];
+  for (let i = 1; i < frameTimes.length; i += 1) intervals.push(frameTimes[i] - frameTimes[i - 1]);
+  const frameCosts = s.rafCosts.filter(([t]) => t >= from && t <= to).map(([, ms]) => ms);
+  const redrawCosts = s.costs2d.filter(([t]) => t >= from && t <= to).map(([, ms]) => ms);
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
+  return {
+    frames: frameTimes.length,
+    presentedFrames: presented,
+    frameCostP50: round(percentile(frameCosts, 50)),
+    frameCostP95: round(percentile(frameCosts, 95)),
+    frameCostMean: round(mean(frameCosts)),
+    frameIntervalP50: round(percentile(intervals, 50)),
+    frameIntervalP95: round(percentile(intervals, 95)),
+    redraws: s.frames2d.filter((t) => t >= from && t <= to).length,
+    redrawCostP50: round(percentile(redrawCosts, 50)),
+    redrawCostP95: round(percentile(redrawCosts, 95)),
   };
 }
 
@@ -234,6 +294,177 @@ async function close(base: string, cdp: Cdp, id: string): Promise<void> {
   await fetch(`${base}/json/close/${id}`).catch(() => undefined);
 }
 
+/** Switches the Finder to 2D and measures first frame, idle, and pan/zoom at 1x and 4x. */
+async function runMap2D(
+  cdp: Cdp,
+  frames: FrameCounter,
+  theme: 'light' | 'dark',
+  step: (name: string) => void,
+): Promise<Map2DRun> {
+  const beforeSwitch = await evaluate<number>(cdp, 'window.__perf.costs2d.length');
+  const marked = await evaluate<number | null>(
+    cdp,
+    `(() => {
+      const radios = [...document.querySelectorAll('[role="radiogroup"] [role="radio"]')];
+      const two = radios.find((el) => el.textContent?.trim() === '2D');
+      if (!two) return null;
+      window.__perf.mark('map2dClick');
+      two.click();
+      return window.__perf.marks.map2dClick;
+    })()`,
+  );
+  if (marked === null) throw new Error('2D toggle not found');
+  await waitFor(cdp, `window.__perf.costs2d.length > ${beforeSwitch}`, 25_000);
+  await Bun.sleep(1400); // the first frame, the geometry upload and the short intro settle
+  const firstFrameMs = await evaluate<number>(
+    cdp,
+    `(() => {
+      const hit = window.__perf.costs2d.find(([t]) => t >= window.__perf.marks.map2dClick);
+      return hit ? Math.round((hit[0] - window.__perf.marks.map2dClick) * 100) / 100 : -1;
+    })()`,
+  );
+  step(`2D first frame ${firstFrameMs}ms`);
+
+  // Fold the dock away and rest the pointer on the map for a clean idle shot.
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: Math.round(VIEWPORT.width * 0.55),
+    y: Math.round(VIEWPORT.height * 0.45),
+  });
+  await Bun.sleep(1100);
+  await dismissHint(cdp);
+  const idleShot = `${OUT}/${snapshot}-${theme}-2d-idle.png`;
+  await screenshot(cdp, idleShot);
+
+  // Select a country with a real click on the map: the ember fill and its soft glow.
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: Math.round(VIEWPORT.width * 0.47),
+    y: Math.round(VIEWPORT.height * 0.55),
+    button: 'left',
+    buttons: 1,
+    clickCount: 1,
+  });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: Math.round(VIEWPORT.width * 0.47),
+    y: Math.round(VIEWPORT.height * 0.55),
+    button: 'left',
+    buttons: 0,
+    clickCount: 1,
+  });
+  await Bun.sleep(500);
+  const selectedShot = `${OUT}/${snapshot}-${theme}-2d-selected.png`;
+  await screenshot(cdp, selectedShot);
+  await dismissHint(cdp);
+  // Click the same country again to clear the selection before the pan/zoom pass.
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: Math.round(VIEWPORT.width * 0.47),
+    y: Math.round(VIEWPORT.height * 0.55),
+    button: 'left',
+    buttons: 1,
+    clickCount: 1,
+  });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: Math.round(VIEWPORT.width * 0.47),
+    y: Math.round(VIEWPORT.height * 0.55),
+    button: 'left',
+    buttons: 0,
+    clickCount: 1,
+  });
+  await Bun.sleep(800);
+
+  // Idle: a canvas that redraws only on change must present zero frames.
+  await evaluate(cdp, `window.__perf.frames2d.length = 0; window.__perf.costs2d.length = 0; true`);
+  const presentedBefore = frames.presented;
+  const cpuBefore = await metrics(cdp);
+  await Bun.sleep(IDLE_MS);
+  const cpuAfter = await metrics(cdp);
+  const idleSample = await sample(cdp);
+  const taskDelta = (cpuAfter.get('TaskDuration') ?? 0) - (cpuBefore.get('TaskDuration') ?? 0);
+  const idle = {
+    seconds: IDLE_MS / 1000,
+    canvasFrames: idleSample.frames2d.length,
+    presentedFrames: frames.presented - presentedBefore,
+    mainThreadMs: round(taskDelta * 1000),
+    mainThreadPct: round((taskDelta / (IDLE_MS / 1000)) * 100),
+  };
+  step(`2D idle: canvas ${idle.canvasFrames} presented ${idle.presentedFrames} main ${idle.mainThreadPct}%`);
+
+  const centre = { x: Math.round(VIEWPORT.width * 0.55), y: Math.round(VIEWPORT.height * 0.45) };
+  const target = { x: centre.x - 160, y: centre.y + 110 };
+
+  // Zoom first (the world fit is clamped against panning), then drag across the zoomed map.
+  const before1 = frames.presented;
+  const start1 = await evaluate<number>(cdp, 'performance.now()');
+  await wheel(cdp, centre, -240, 3);
+  await Bun.sleep(350);
+  await drag(cdp, centre, target);
+  const end1 = await evaluate<number>(cdp, 'performance.now()');
+  const after1 = frames.presented;
+  const panZoom = mapStats(await sample(cdp), start1, end1, after1 - before1);
+  step(`2D pan/zoom: ${panZoom.frames} frames, cost p95 ${panZoom.frameCostP95}ms, interval p95 ${panZoom.frameIntervalP95}ms, redraws ${panZoom.redraws}`);
+
+  await Bun.sleep(700);
+  await dismissHint(cdp);
+  const dockPill = await evaluate<{ x: number; y: number } | null>(
+    cdp,
+    `(() => { const el = document.querySelector('button[aria-controls="finder-dock"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`,
+  );
+  const shots = [idleShot, selectedShot];
+  if (dockPill) {
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dockPill.x, y: dockPill.y });
+    await Bun.sleep(700);
+    await dismissHint(cdp);
+    const dockShot = `${OUT}/${snapshot}-${theme}-2d-dock.png`;
+    await screenshot(cdp, dockShot);
+    shots.push(dockShot);
+    step('2D dock screenshot');
+  }
+  // Fold the dock away before the throttled pass, so the pointer is over the map.
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: centre.x, y: centre.y });
+  await Bun.sleep(1000);
+
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const before2 = frames.presented;
+  const start2 = await evaluate<number>(cdp, 'performance.now()');
+  await wheel(cdp, centre, 240, 2);
+  await Bun.sleep(300);
+  await drag(cdp, { x: target.x, y: target.y }, centre);
+  const end2 = await evaluate<number>(cdp, 'performance.now()');
+  const after2 = frames.presented;
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const panZoomThrottled = mapStats(await sample(cdp), start2, end2, after2 - before2);
+  step(`2D pan/zoom 4x: ${panZoomThrottled.frames} frames, cost p95 ${panZoomThrottled.frameCostP95}ms, interval p95 ${panZoomThrottled.frameIntervalP95}ms, redraws ${panZoomThrottled.redraws}`);
+
+  return { firstFrameMs, idle, panZoom, panZoomThrottled, screenshots: shots };
+}
+
+/** A wheel notch over the map: the 2D map zooms on the wheel, anchored at the pointer. */
+async function wheel(cdp: Cdp, at: { x: number; y: number }, deltaY: number, times = 1): Promise<void> {
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+  for (let i = 0; i < times; i += 1) {
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseWheel',
+      x: at.x,
+      y: at.y,
+      deltaX: 0,
+      deltaY,
+    });
+    await Bun.sleep(60);
+  }
+}
+
+/** The perf suggestion is a one-time overlay; keep screenshots of the map itself clean. */
+async function dismissHint(cdp: Cdp): Promise<void> {
+  await evaluate(
+    cdp,
+    `(() => { const el = document.querySelector('[data-perf-hint] button[aria-label]'); if (!el) return false; el.click(); return true; })()`,
+  );
+}
+
 async function runTheme(base: string, theme: 'light' | 'dark'): Promise<ThemeRun> {
   const { cdp, id, frames } = await prepare(base, { colorScheme: theme, reducedMotion: false });
   const t0 = performance.now();
@@ -297,11 +528,17 @@ async function runTheme(base: string, theme: 'light' | 'dark'): Promise<ThemeRun
     if (pill) {
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pill.x, y: pill.y });
       await Bun.sleep(700);
+      await dismissHint(cdp);
       const dockShot = `${OUT}/${snapshot}-${theme}-dock.png`;
       await screenshot(cdp, dockShot);
       shots.push(dockShot);
       step('dock screenshot');
     }
+
+    // --- 2D map --------------------------------------------------------------------
+    await dismissHint(cdp);
+    const twoD = await runMap2D(cdp, frames, theme, step);
+    shots.push(...twoD.screenshots);
 
     return {
       theme,
@@ -311,6 +548,7 @@ async function runTheme(base: string, theme: 'light' | 'dark'): Promise<ThemeRun
       finderFirstFrameMs: opened.finderFirstFrameMs,
       fcpMs: opened.fcpMs,
       screenshots: shots,
+      map2d: twoD,
     };
   } finally {
     await close(base, cdp, id);
