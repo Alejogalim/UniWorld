@@ -56,7 +56,8 @@ Source: OpenRouter `/api/v1/models` + `/endpoints`, Artificial Analysis index, C
 | Counselor chat | Claude Haiku 5.5, reasoning off (from bake-off) | DeepSeek V4.1 Flash, reasoning off | Warm, strong ES/EN, prompt caching, 141–174 tok/s; ~$0.007 per 20-turn session. GLM-5.3 Flash never for chat (thinking cannot be turned off). Details: `43-counselor.md` |
 
 - Route the cheap jobs through CommandCode GOAT (DeepSeek/GLM at 10× credit, about 3.4× cheaper than OpenRouter). Smoke-test `json_schema` there first.
-- Counselor on OpenRouter. $10 covers about 900 full searches plus 1,000+ counselor sessions.
+- Counselor on OpenRouter. Estimated cost per student journey (counselor session + career ideas + searches + 5 opened programmes): ≈ $0.02–0.06 → $10 ≈ 150–500 full journeys. Today's search really costs ≈ $0.026 (3 Exa fees per search); source-first search removes Exa from search entirely.
+- Spend where quality is decided: chat stays fast and cheap; the career-ideas synthesis (one call per session) gets a stronger model if the bake-off shows it is measurably better (≈ $0.03 extra per session).
 - OpenRouter fallback chain `models: [deepseek-v4.1-flash, glm-5.3-flash, gpt-6-luna]`. Budget at list price, not promo price.
 - Final counselor pick by bake-off with the existing `scripts/eval` harness.
 
@@ -126,7 +127,7 @@ Each task: one m1 builder + one m1 checker, own git worktree, only its listed fi
 - [ ] W0.1 Contracts (planner): `FactStatus`, `ProgrammeRow`, `SourceAdapter { id, countries, list(query), detail? }`, `Money {amount, currency}`, `FetchPort` (http | webview), per-job `ModelConfig`. Write `.plans/42-contracts.md` + `contracts.ts`.
 - [ ] W0.2 Webview spike (decision gate) on Linux and Windows: a hidden Tauri webview passes Cloudflare, loads a BP listing page and a `/studies/<id>` page, returns text/DOM to Rust; pin currency; DAAD JSON through the same path. Measure: time per page, does it pass the challenge, does it need a visible window. If it fails → BP via the user's opened window or drop to national feeds + official pages.
   - Filter strategy test: BP's own filters (country + field + tuition) only work by clicking in the page, not through the URL. Test whether the hidden window can apply them by clicking and read the filtered result. If yes → fetch only the filtered rows per search (small and fast). If no → fall back to fetching the whole country listing and filtering locally, cached 30 days; big countries (US ~70k, UK ~21k programmes) then need a one-time background index per country.
-- [ ] W0.3 Quick finder fixes that don't depend on new sources: F1, F2, F3, F4, F7, F8, F9.
+- [ ] W0.3 Quick finder fixes that don't depend on new sources: F1, F2, F3, F4, F7, F8, F9, plus the self-grounding hole and cancel-on-leave from `44-programme-detail.md`.
 - [ ] W0.4 `AGENTS.md`: conventions, checks (`bun test`, `bun run typecheck`, `bun run check:i18n`, `cargo check`), `WEBKIT_DISABLE_DMABUF_RENDERER=1`, ownership-per-task rule replacing the frozen rule. Restore the product spec `Design.md` (`git show 82a3652:Design.md`) as `PRODUCT.md`.
 - [ ] W0.5 Counselor eval harness v2 (`43-counselor.md`): measures time to first token and quality; first real baseline.
 
@@ -140,12 +141,13 @@ Each task: one m1 builder + one m1 checker, own git worktree, only its listed fi
 
 - [ ] W2.A 2D Equal Earth map (Canvas2D) + 3D/2D toggle (start 3D) + auto-suggest 2D when measured frame time is high (WebKitGTK GPU name is unreliable, so measure).
 - [ ] W2.B Registry to Rust SQLite (P4): ROR + Wikidata + Hipo searched from Rust, no JSON in the UI thread. Build-time open-data importers: France, Australia, Finland, UK Discover Uni, US Scorecard, O*NET + ESCO career facts; DAAD through the fetch layer. Country → source routing table.
+- [ ] W2.D `CountryRules` (fee status, diploma recognition incl. anabin, routes, national deadlines, visa) + profile additions. See `44-programme-detail.md`. Runs as the 4th track only if a W2 slot frees up; otherwise first in W3.
 - [ ] W2.C Counselor quality rebuild: C1–C4 and everything in `43-counselor.md` (no stepper, coverage gate, anti-sycophancy rules, one call per turn, editable profile, careers v2, career → finder).
 
 ### W3 — finder and detail on real data
 
 - [ ] W3.A Finder: source-first candidates (registry → national feed or BP rows → local filtering on country, field, tuition, language, duration) → AI ranking. Always returns rows; "programme unconfirmed" instead of `TOO_FEW` (F5, F6, F10).
-- [ ] W3.B Detail agent: official university pages first (HTTP → webview), extraction with quotes, Verified / Not published / Conflicting, BP and national data shown as "Data from X — check the official page".
+- [ ] W3.B Programme detail page rebuild per `44-programme-detail.md`: instant personal layer from rules, BP page parse, official pages with one streamed extraction, personal verdicts in code, shared per-programme cache, click-only.
 - [ ] W3.C UI weight: P5 (flag sprite or lazy flags), P7, lazy screens, i18n split, StrictMode dev double-mount.
 
 ### W4 — quality and shipping
