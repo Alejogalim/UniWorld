@@ -280,7 +280,15 @@ export interface SourceAdapter {
     query: ProgrammeQuery,
     fetch: FetchPort,
     opts?: { signal?: AbortSignal; onRow?: (row: ProgrammeRow) => void },
-  ): Promise<ProgrammeRow[]>;
+  ): Promise<SourceListResult>;
+}
+
+export interface SourceListResult {
+  rows: ProgrammeRow[];
+  /** Total matches the source reports for the query (may exceed `rows.length`). */
+  total: number;
+  /** True when the source had more matches than were fetched; the UI says so and suggests narrowing. */
+  truncated: boolean;
 }
 
 // ---------- Country rules (plan 44, W2.D) ----------
