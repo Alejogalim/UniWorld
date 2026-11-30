@@ -117,18 +117,46 @@ describe('German recognition', () => {
     expect(result.recognition.needs).toContain('universityYearsCompleted');
   });
 
-  it('never gates the Colombian year rule on an invented Saber 11 score', () => {
-    const result = evaluateGermany(
+  it('reads the Saber 11 threshold from the anabin condition text', () => {
+    const low = evaluateGermany(
       student({
         nationalities: ['CO'],
         universityYearsCompleted: 1,
         diploma: {
           ...COLOMBIAN_DIPLOMA,
+          examYear: 2016,
           nationalExam: { name: 'Saber 11', value: 10 },
         },
       }),
     );
-    expect(result.recognition.value).toBe('subject_restricted');
+    expect(low.recognition.value).toBe('foundation_year');
+    expect(low.recognition.reason).toContain('200');
+
+    const oldScale = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        universityYearsCompleted: 1,
+        diploma: {
+          ...COLOMBIAN_DIPLOMA,
+          examYear: 2013,
+          nationalExam: { name: 'Saber 11', value: 45 },
+        },
+      }),
+    );
+    expect(oldScale.recognition.value).toBe('subject_restricted');
+    expect(oldScale.recognition.reason).toContain('40');
+  });
+
+  it('asks for the Saber 11 record when the one-year rule has no score', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        universityYearsCompleted: 1,
+        diploma: COLOMBIAN_DIPLOMA,
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.needs).toContain('diploma');
   });
 
   it('gives a Colombian after one completed university year subject-restricted access', () => {
@@ -145,7 +173,7 @@ describe('German recognition', () => {
     expect(result.recognition.value).toBe('subject_restricted');
   });
 
-  it('gives direct access to a US HSD plus two completed college years', () => {
+  it('gives direct access to a US HSD plus two completed college years (USA-BV02)', () => {
     const result = evaluateGermany(
       student({
         nationalities: ['US'],
@@ -156,6 +184,21 @@ describe('German recognition', () => {
     );
     expect(result.recognition.value).toBe('direct');
     expect(result.recognition.reason).toContain('USA-BV02');
+    expect(result.recognition.reason).toContain('five general subjects');
+  });
+
+  it('cites USA-BV09 for an Associate degree holder', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['US'],
+        program: 'US',
+        universityYearsCompleted: 2,
+        priorDegree: true,
+        diploma: { kind: 'US_HSD', country: 'US' },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+    expect(result.recognition.reason).toContain('USA-BV09');
   });
 
   it('treats a US High School Diploma alone as foundation year', () => {
@@ -393,6 +436,23 @@ describe('anabin case requirements', () => {
       }),
     );
     expect(result.recognition.value).toBe('direct');
+  });
+
+  it('cites CHN-BV16 for a Chinese leaver and never a Studienbescheinigung case', () => {
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CN'],
+        diploma: {
+          kind: 'NATIONAL',
+          country: 'CN',
+          name: 'Abschlusszeugnis der oberen Mittelschule nach 12 Schuljahren',
+          nationalExam: { name: 'Gaokao', value: 65 },
+        },
+      }),
+    );
+    expect(result.recognition.value).toBe('foundation_year');
+    expect(result.recognition.reason).toContain('CHN-BV16');
+    expect(result.recognition.reason).not.toContain('Studienbescheinigung');
   });
 
   it('picks China CHN-BV16 (any recognised HEI) after one year, never the key/211 case', () => {

@@ -405,12 +405,20 @@ function usRecognition(profile: Profile): RuleVerdict<RecognitionClass> {
     /french|spanish|latin|german|english literature|english language/i.test(exam.name),
   );
   const years = profile.universityYearsCompleted ?? 0;
+  if (years >= 2 && profile.priorDegree) {
+    return {
+      value: 'direct',
+      reason:
+        'US High School Diploma plus an Associate degree and two completed college years: anabin USA-BV09 gives direct access to all subjects.',
+      citation: citation('recognition', 'anabin USA-BV09'),
+    };
+  }
   if (years >= 2) {
     return {
       value: 'direct',
       reason:
-        'US High School Diploma plus two completed college years (or an Associate degree): anabin USA-BV02 and USA-BV09 give direct access to all subjects.',
-      citation: citation('recognition', 'anabin USA-BV02 and USA-BV09'),
+        'US High School Diploma plus two completed college years: anabin USA-BV02 gives direct access when the two years cover five general subjects across three consecutive levels. A profile cannot show the subject spread, so confirm the transcript.',
+      citation: citation('recognition', 'anabin USA-BV02'),
     };
   }
 
@@ -442,6 +450,22 @@ function usRecognition(profile: Profile): RuleVerdict<RecognitionClass> {
   };
 }
 
+/**
+ * anabin states the Saber 11 thresholds in the involved-certificate comment
+ * (40 points until March 2014, 200 from August 2014); read them from the data.
+ */
+function colombiaSaberThreshold(
+  condition: string | null,
+  examYear: number | undefined,
+): number | null {
+  if (!condition) return null;
+  const values = [...condition.matchAll(/mindestens\s+(\d+)\s+Punkte/gi)].map((match) =>
+    Number(match[1]),
+  );
+  if (!values.length) return null;
+  return examYear !== undefined && examYear <= 2013 ? values[0] : values[values.length - 1];
+}
+
 function colombiaRecognition(
   profile: Profile,
   diploma: NonNullable<Profile['diploma']>,
@@ -454,25 +478,41 @@ function colombiaRecognition(
 
   const exam = diploma.nationalExam;
   const saberTaken = exam ? /saber|examen de estado/i.test(exam.name) : false;
+  const score = saberTaken ? exam?.value : undefined;
   const years = profile.universityYearsCompleted;
   const caseGroup = certificate.g.find((kase) => kase.id === 'COL-BV01') ?? certificate.g[0];
   const condition = caseGroup ? caseCondition(caseGroup) : null;
   const conditionNote = condition ? ` Anabin adds: ${clamp(condition)}` : '';
+  const threshold = colombiaSaberThreshold(condition, diploma.examYear);
   const needs: ProfileField[] = [];
   if (years === undefined) needs.push('universityYearsCompleted');
-  if (!saberTaken) needs.push('diploma');
+  if (!saberTaken || score === undefined) needs.push('diploma');
 
-  if (years !== undefined && years >= 1 && saberTaken) {
+  if (
+    years !== undefined &&
+    years >= 1 &&
+    score !== undefined &&
+    threshold !== null &&
+    score >= threshold
+  ) {
     return {
       value: 'subject_restricted',
-      reason: `anabin COL-BV01: Bachiller plus the Examen de Estado (Saber 11) plus one completed university year, so subject-restricted direct access in the previous subject area (FZG).${conditionNote}`,
+      reason: `anabin COL-BV01: Bachiller plus Saber 11 (score ${score}, at least ${threshold} for this exam year) plus one completed university year, so subject-restricted direct access in the previous subject area (FZG).${conditionNote}`,
+      citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
+    };
+  }
+
+  if (score !== undefined && threshold !== null && score < threshold) {
+    return {
+      value: 'foundation_year',
+      reason: `anabin COL-BV01: Saber 11 score ${score} is below the ${threshold} anabin requires for this exam year, so direct access is closed and the route is the Feststellungsprüfung/Studienkolleg.${conditionNote}`,
       citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
     };
   }
 
   return {
     value: 'foundation_year',
-    reason: `anabin COL-BV01: as a school leaver the route is the Feststellungsprüfung/Studienkolleg; with the Examen de Estado (Saber 11) and one completed university year the same case gives subject-restricted direct access.${conditionNote}`,
+    reason: `anabin COL-BV01: as a school leaver the route is the Feststellungsprüfung/Studienkolleg; with Saber 11 and one completed university year the same case gives subject-restricted direct access.${conditionNote}`,
     citation: citation('recognition', `anabin ${caseGroup?.id ?? 'COL-BV01'}`),
     ...(needs.length ? { needs } : {}),
   };
@@ -555,6 +595,11 @@ function missingExam(kase: DeCase, diploma: NonNullable<Profile['diploma']>): st
   return null;
 }
 
+/** Cases needing a Studienbescheinigung cannot apply to a school leaver. */
+function requiresEnrollment(kase: DeCase): boolean {
+  return /studienbescheinigung/i.test(caseText(kase));
+}
+
 /** A "key-university" / 211 enrolment cannot be read from the profile, so such cases are not claimed. */
 function requiresKeyUniversity(kase: DeCase): boolean {
   const text = caseText(kase);
@@ -605,7 +650,9 @@ function bestCase(
     const cls = projectedClass(kase, yearsCompleted);
     const label = requiresKeyUniversity(kase)
       ? 'enrolment at a key/211 university'
-      : missingExam(kase, diploma);
+      : requiresEnrollment(kase) && yearsCompleted < 1
+        ? 'a Studienbescheinigung from a recognised university'
+        : missingExam(kase, diploma);
     if (label) {
       if (!blocked || CASE_RANK[cls] < CASE_RANK[blocked.cls]) blocked = { cls, kase, label };
       continue;
