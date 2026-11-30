@@ -7,6 +7,8 @@ import type { CountryRulesResult, Profile } from '../contracts';
 import { evaluateGermany, type GermanyContext } from './de';
 import { evaluateFrance } from './fr';
 import { evaluateFinland } from './fi';
+import { evaluateItaly, type ItalyContext } from './it';
+import { evaluateSpain, type SpainContext } from './es';
 import { evaluateIreland, type IrelandContext } from './ie';
 import { evaluateNetherlands, type NetherlandsContext } from './nl';
 import { evaluateSweden } from './se';
@@ -15,6 +17,8 @@ import { evaluateUnitedKingdom, type UnitedKingdomContext } from './uk';
 export type { GermanyContext } from './de';
 export type { FinlandContext } from './fi';
 export type { FranceContext } from './fr';
+export type { ItalyContext } from './it';
+export type { SpainContext } from './es';
 export type { IrelandContext } from './ie';
 export type { NetherlandsContext } from './nl';
 export type { SwedenContext } from './se';
@@ -22,6 +26,8 @@ export type { UnitedKingdomContext } from './uk';
 export { GERMANY_DATA, evaluateGermany } from './de';
 export { evaluateFinland } from './fi';
 export { evaluateFrance } from './fr';
+export { evaluateItaly } from './it';
+export { evaluateSpain } from './es';
 export { evaluateIreland } from './ie';
 export { evaluateNetherlands } from './nl';
 export { evaluateSweden } from './se';
@@ -36,7 +42,9 @@ export { evaluateUnitedKingdom } from './uk';
 export interface CountryRulesContext
   extends GermanyContext,
     IrelandContext,
+    ItalyContext,
     NetherlandsContext,
+    SpainContext,
     UnitedKingdomContext {
   quebecResident?: boolean;
 }
@@ -88,6 +96,12 @@ export function evaluateCountryRules(
   }
   if (code === 'IE' || code === 'IRL' || code === 'IRELAND' || code === 'EIRE') {
     return evaluateIreland(profile, ctx);
+  }
+  if (code === 'ES' || code === 'ESP' || code === 'SPAIN' || code === 'ESPAÑA' || code === 'ESPANA') {
+    return evaluateSpain(profile, ctx);
+  }
+  if (code === 'IT' || code === 'ITA' || code === 'ITALY' || code === 'ITALIA') {
+    return evaluateItaly(profile, ctx);
   }
   return null;
 }

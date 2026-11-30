@@ -202,7 +202,7 @@ describe('French dispatcher and citations', () => {
   });
 
   it('stays null for countries without rules', () => {
-    expect(evaluateCountryRules('ES', student())).toBeNull();
+    expect(evaluateCountryRules('JP', student())).toBeNull();
   });
 
   it('gives every verdict a citation and every route a URL', () => {
