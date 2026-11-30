@@ -1,0 +1,155 @@
+import type { Provider } from '../contracts';
+import {
+  COMMANDCODE_BASE_URL,
+  COMMANDCODE_MODEL,
+  COMMANDCODE_MODELS_URL,
+  COMMANDCODE_USER_AGENT,
+  STREAM_IDLE_TIMEOUT_MS,
+} from '../config';
+import type { HttpClient } from '../ports';
+import {
+  consumeSseDetailed,
+  extractContent,
+  extractUsage,
+  ProviderError,
+  readError,
+  withTimeoutSignal,
+} from './transport';
+import type { AiClient, ChatMessage, ChatOptions, SearchHit, SearchOptions } from './types';
+
+export interface CommandCodeOptions {
+  http: HttpClient;
+  apiKey: string;
+  model?: string;
+  /** Used when a call passes no per-call signal. */
+  signal?: AbortSignal;
+}
+
+/**
+ * CommandCode GOAT gateway (OpenAI-compatible): `POST /chat/completions` with a
+ * bearer key and `x-cmd-zdr: 1`, which enforces zero data retention per request.
+ * Used for the JSON jobs (careers, notes, plan, rank, extract); the chat path
+ * stays on OpenRouter until CommandCode latency is measured (plan 43).
+ */
+export class CommandCodeClient implements AiClient {
+  readonly provider: Provider = 'commandcode';
+  private readonly http: HttpClient;
+  private readonly apiKey: string;
+  private readonly model: string;
+  private readonly signal?: AbortSignal;
+
+  constructor(options: CommandCodeOptions) {
+    this.http = options.http;
+    this.apiKey = options.apiKey;
+    this.model = options.model || COMMANDCODE_MODEL;
+    this.signal = options.signal;
+  }
+
+  private headers(json = true): Record<string, string> {
+    return {
+      Authorization: `Bearer ${this.apiKey}`,
+      'x-cmd-zdr': '1',
+      'User-Agent': COMMANDCODE_USER_AGENT,
+      ...(json ? { 'Content-Type': 'application/json' } : {}),
+    };
+  }
+
+  private post(body: Record<string, unknown>, signal?: AbortSignal) {
+    return this.http.fetch(`${COMMANDCODE_BASE_URL}/chat/completions`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify(body),
+      signal,
+    });
+  }
+
+  private body(
+    messages: ChatMessage[],
+    options: ChatOptions,
+    stream: boolean,
+  ): Record<string, unknown> {
+    const body: Record<string, unknown> = {
+      model: options.model ?? this.model,
+      messages,
+      temperature: options.temperature ?? (stream ? 0.7 : 0.2),
+      max_tokens: options.maxTokens ?? (stream ? 1200 : 2000),
+    };
+    // The gateway speaks the OpenRouter dialect for reasoning; `off` sends nothing
+    // so a model that always thinks is not asked for a level it cannot honour.
+    if (options.reasoning && options.reasoning !== 'off') {
+      body.reasoning = { effort: options.reasoning };
+    }
+    if (options.json) body.response_format = { type: 'json_object' };
+    if (stream) {
+      body.stream = true;
+      body.stream_options = { include_usage: true };
+    }
+    return body;
+  }
+
+  async chat(messages: ChatMessage[], options: ChatOptions = {}): Promise<string> {
+    if (options.onToken) return this.stream(messages, options);
+
+    const body = this.body(messages, options, false);
+    let response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
+    // Not every model behind the gateway supports response_format; retry plain.
+    if (!response.ok && response.status === 400 && body.response_format) {
+      delete body.response_format;
+      response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
+    }
+    if (!response.ok) throw new ProviderError(await readError(response), response.status);
+
+    const payload: unknown = await response.json();
+    const extracted = extractContent(payload);
+    const usage = extractUsage(payload);
+    if (usage) options.onUsage?.(usage);
+    options.onFinish?.({ finishReason: extracted.finishReason, usage });
+    return extracted.content;
+  }
+
+  async stream(messages: ChatMessage[], options: ChatOptions = {}): Promise<string> {
+    const onToken = options.onToken;
+    if (!onToken) {
+      const { onToken: _ignored, ...rest } = options;
+      return this.chat(messages, rest);
+    }
+
+    const body = this.body(messages, options, true);
+    const response = await this.post(body, options.signal ?? this.signal);
+    if (!response.ok) throw new ProviderError(await readError(response), response.status);
+    const completion = await consumeSseDetailed(response, {
+      onToken,
+      idleTimeoutMs: STREAM_IDLE_TIMEOUT_MS,
+      signal: options.signal ?? this.signal,
+      onUsage: options.onUsage,
+    });
+    options.onFinish?.({ finishReason: completion.finishReason, usage: completion.usage });
+    return completion.content;
+  }
+
+  /** CommandCode has no web search; the finder never routes here (OpenRouter does search). */
+  async search(_queries: string[], _options: SearchOptions = {}): Promise<SearchHit[]> {
+    return [];
+  }
+
+  async testConnection(): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const response = await this.http.fetch(COMMANDCODE_MODELS_URL, {
+        method: 'GET',
+        headers: this.headers(false),
+      });
+      if (response.ok) return { ok: true };
+      if (response.status === 404 || response.status === 405) {
+        const fallback = await this.post({
+          model: this.model,
+          messages: [{ role: 'user', content: 'ping' }],
+          max_tokens: 1,
+        });
+        return fallback.ok ? { ok: true } : { ok: false, error: await readError(fallback) };
+      }
+      return { ok: false, error: await readError(response) };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "v": 1,
+  "country": "FI",
+  "effectiveYear": 2026,
+  "retrievedAt": "2026-11-30",
+  "sources": {
+    "fees": {
+      "url": "https://www.studyinfinland.fi/funding-your-studies/fees-and-cost-living",
+      "effectiveYear": 2026,
+      "note": "Study in Finland: non-EU/EEA/Swiss students pay tuition for English-taught bachelor's and master's programmes, typically EUR 9,000-20,000 per year; Finnish/Swedish-taught and doctoral programmes are free; EUR 100 application fee"
+    },
+    "applicationFee": {
+      "url": "https://studyinfo.fi/konfo/en/sivu/application-fee",
+      "effectiveYear": 2026,
+      "note": "Studyinfo: EUR 100 application fee for applicants who are not EU/EEA/Swiss citizens, all degree programmes regardless of language; exemption list includes permanent and non-study continuous permits"
+    },
+    "deadlines": {
+      "url": "https://opintopolku.fi/konfo/en/sivu/joint-application-to-higher-education",
+      "effectiveYear": 2027,
+      "note": "Studyinfo joint applications 2027: English-taught 7-21 Jan 2027; Finnish/Swedish-taught 9-23 Mar 2027; autumn round 31 Aug-10 Sep 2027 for January 2028 start; up to six choices"
+    },
+    "recognition": {
+      "url": "https://www.oph.fi/en/services/recognition-qualifications",
+      "effectiveYear": 2026,
+      "note": "Finnish National Agency for Education: recognition decisions are made by authorities and higher education institutions; FNAE issues decisions on foreign qualifications"
+    },
+    "eligibility": {
+      "url": "https://opintopolku.fi/konfo/en/sivu/how-to-apply-for-bachelors-and-masters",
+      "effectiveYear": 2026,
+      "note": "Studyinfo: eligibility for bachelor's studies includes the Finnish matriculation examination, an IB diploma, a European Baccalaureate, Reifepruefung/DIA, or a foreign qualification giving higher-education access in the awarding country"
+    },
+    "language": {
+      "url": "https://opintopolku.fi/konfo/en/sivu/how-to-apply-for-bachelors-and-masters",
+      "effectiveYear": 2026,
+      "note": "Studyinfo: check language skill requirements from the higher education institution before applying"
+    },
+    "visa": {
+      "url": "https://migri.fi/en/income-requirement-for-students",
+      "effectiveYear": 2026,
+      "note": "Finnish Immigration Service: EUR 800 per month (EUR 9,600 for studies of a year or longer) plus unpaid tuition and insurance"
+    }
+  },
+  "curated": {
+    "applicationFee": 100,
+    "tuitionMin": 9000,
+    "tuitionMax": 20000,
+    "maintenanceMonth": 800,
+    "maintenanceYear": 9600,
+    "deadlines": {
+      "english": { "opens": "01-07", "close": "01-21" },
+      "finnishSwedish": { "opens": "03-09", "close": "03-23" },
+      "autumn": { "opens": "08-31", "close": "09-10" }
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "v": 1,
+  "country": "SE",
+  "effectiveYear": 2026,
+  "retrievedAt": "2026-11-30",
+  "sources": {
+    "fees": {
+      "url": "https://www.universityadmissions.se/en/fees-scholarships-residence-permit/who-is-required-to-pay-fees",
+      "effectiveYear": 2026,
+      "note": "University Admissions: who pays application and tuition fees; exemptions for Swedish/EU/EEA/Swiss citizens, permanent and non-study permits, long-term residents; each university sets its own tuition"
+    },
+    "applicationFee": {
+      "url": "https://www.universityadmissions.se/en/apply-to-bachelors/pay-your-application-fee-non-eu-eea-bachelors/",
+      "effectiveYear": 2026,
+      "note": "Application fee SEK 900, one payment per semester, for applicants who are not EU/EEA/Swiss citizens"
+    },
+    "deadlines": {
+      "url": "https://www.universityadmissions.se/en/key-dates-and-deadlines/autumn-semester-dates",
+      "effectiveYear": 2027,
+      "note": "Autumn 2027: first round opens 16 Oct 2026, deadline 15 Jan 2027, fee deadline 1 Feb 2027; second round 15 Mar-15 Apr 2027, fee 23 Apr 2027"
+    },
+    "english": {
+      "url": "https://www.universityadmissions.se/en/entry-requirements/english-language-requirements/",
+      "effectiveYear": 2026,
+      "note": "English 6 / English Level 2: IELTS Academic 6.5 with no section below 5.5; TOEFL iBT 90 with writing 20 (until 20 Jan 2026) or 4.5/6 with no section below 4 (from 21 Jan 2026); PTE 62 with writing 61; Cambridge C1 Advanced 180"
+    },
+    "recognition": {
+      "url": "https://www.uhr.se/en/start/recognition-of-foreign-qualifications/",
+      "effectiveYear": 2026,
+      "note": "UHR (ENIC-NARIC Sweden): qualification assessment tool and individual recognition statements; institutions decide admission"
+    },
+    "ib": {
+      "url": "https://www.universityadmissions.se/en/apply-to-bachelors/provide-application-documents-bachelors/ib-studies/",
+      "effectiveYear": 2027,
+      "note": "An International Baccalaureate Diploma that lists subjects meets the general entry requirements for bachelor's studies in Sweden"
+    },
+    "entry": {
+      "url": "https://www.universityadmissions.se/en/entry-requirements/",
+      "effectiveYear": 2026,
+      "note": "University Admissions: general and specific entry requirements for courses and programmes"
+    },
+    "visa": {
+      "url": "https://www.migrationsverket.se/en/you-want-to-apply/study/higher-education.html",
+      "effectiveYear": 2026,
+      "note": "Swedish Migration Agency: residence permit for higher education; tuition paid first; maintenance SEK 10,656/month for applications in 2026 (SEK 10,584 in 2025); Swiss citizens need a permit for stays over three months"
+    }
+  },
+  "curated": {
+    "applicationFee": 900,
+    "maintenanceMonth": 10656,
+    "deadlines": {
+      "firstRound": { "opens": "10-16", "application": "01-15", "fee": "02-01" },
+      "secondRound": { "opens": "03-15", "application": "04-15", "fee": "04-23" }
+    },
+    "english": {
+      "ielts": 6.5,
+      "ieltsSection": 5.5,
+      "toefl": 90,
+      "toeflWriting": 20,
+      "toeflNew": 4.5,
+      "toeflNewSection": 4,
+      "pte": 62,
+      "pteWriting": 61,
+      "cambridge": 180
+    }
+  }
+}

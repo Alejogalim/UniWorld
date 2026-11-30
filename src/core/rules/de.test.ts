@@ -568,7 +568,7 @@ describe('evaluateCountryRules', () => {
     const profile = student({ nationalities: ['CO'], diploma: COLOMBIAN_DIPLOMA });
     expect(evaluateCountryRules('DE', profile)).not.toBeNull();
     expect(evaluateCountryRules('de', profile)?.country).toBe('DE');
-    expect(evaluateCountryRules('NL', profile)).toBeNull();
+    expect(evaluateCountryRules('JP', profile)).toBeNull();
   });
 
   it('reports the snapshot year', () => {

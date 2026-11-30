@@ -1,6 +1,13 @@
-import type { AiModel, Provider } from '../contracts';
-import { DEFAULT_MODEL, OPENCODE_MODEL } from '../config';
+import type { AiJob, AiModel, ModelChoice, Provider } from '../contracts';
+import {
+  CHAT_MODEL,
+  COMMANDCODE_MODEL,
+  DEFAULT_MODEL,
+  JOB_MODELS,
+  OPENCODE_MODEL,
+} from '../config';
 import type { CoreDeps } from '../ports';
+import { CommandCodeClient } from './commandcode';
 import { fetchProviderModels } from './models';
 import { OpenCodeClient } from './opencode';
 import { OpenRouterClient } from './openrouter';
@@ -11,7 +18,9 @@ export class MissingKeyError extends Error {
     super(
       provider === 'openrouter'
         ? 'University search needs an OpenRouter key (for verified web search).'
-        : 'No OpenCode Go key is configured.',
+        : provider === 'commandcode'
+          ? 'No CommandCode key is configured.'
+          : 'No OpenCode Go key is configured.',
     );
     this.name = 'MissingKeyError';
   }
@@ -30,7 +39,13 @@ export async function resolveModel(
   provider: Provider = 'openrouter',
 ): Promise<string> {
   const configured = await deps.settings?.getModel(provider);
-  return configured?.trim() || (provider === 'opencode' ? OPENCODE_MODEL : DEFAULT_MODEL);
+  const fallback =
+    provider === 'opencode'
+      ? OPENCODE_MODEL
+      : provider === 'commandcode'
+        ? COMMANDCODE_MODEL
+        : DEFAULT_MODEL;
+  return configured?.trim() || fallback;
 }
 
 /** Catalogue for the Settings model dropdown. A missing key is not a failure. */
@@ -64,6 +79,15 @@ export async function createAiClient(
       apiKey: key.trim(),
       model,
       sessionId: options.sessionId,
+      signal: options.signal,
+    });
+  }
+  if (provider === 'commandcode') {
+    const model = options.model ?? (await resolveModel(deps, 'commandcode'));
+    return new CommandCodeClient({
+      http: deps.http,
+      apiKey: key.trim(),
+      model,
       signal: options.signal,
     });
   }
@@ -111,8 +135,9 @@ export async function counselorProvider(deps: CoreDeps): Promise<Provider> {
   }
   if (await hasKey(deps, 'openrouter')) return 'openrouter';
   if (await hasKey(deps, 'opencode')) return 'opencode';
+  if (await hasKey(deps, 'commandcode')) return 'commandcode';
   throw new Error(
-    'No AI key configured. Add OPENCODE_API_KEY or OPENROUTER_API_KEY to .env (or Settings).',
+    'No AI key configured. Add OPENROUTER_API_KEY, OPENCODE_API_KEY or a CommandCode key to .env (or Settings).',
   );
 }
 
@@ -127,6 +152,87 @@ export async function testProviderConnection(
     if (error instanceof MissingKeyError) return { ok: false, error: error.message };
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+export interface JobClient {
+  client: AiClient;
+  choice: ModelChoice;
+}
+
+/**
+ * The provider/model for one job (plan 43). Chat prefers the fast OpenRouter
+ * model with reasoning off; JSON jobs prefer CommandCode and fall back to
+ * OpenRouter with the same model slug when its key is missing. A model picked in
+ * Settings overrides the default for the provider that session already uses.
+ *
+ * `preferred` is the session's provider: OpenCode Go has its own model ids, so a
+ * session on it keeps using that catalogue instead of an OpenRouter slug.
+ */
+export async function resolveJobChoice(
+  deps: CoreDeps,
+  job: AiJob,
+  preferred: Provider | null = null,
+): Promise<ModelChoice> {
+  const [openrouter, opencode, commandcode] = await Promise.all([
+    hasKey(deps, 'openrouter'),
+    hasKey(deps, 'opencode'),
+    hasKey(deps, 'commandcode'),
+  ]);
+  const reasoning = JOB_MODELS[job].reasoning;
+
+  if (preferred === 'opencode' && opencode) {
+    const model = (await deps.settings?.getModel('opencode'))?.trim() || OPENCODE_MODEL;
+    return { provider: 'opencode', model, reasoning };
+  }
+  if (preferred === 'commandcode' && commandcode) {
+    // No Settings field stores a CommandCode model: `getModel('commandcode')` reads the
+    // OpenRouter `model` key, which would send an OpenRouter slug to another gateway.
+    return { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning };
+  }
+
+  if (job === 'chat') {
+    const configured = openrouter ? (await deps.settings?.getModel('openrouter'))?.trim() : null;
+    if (openrouter) {
+      if (configured && configured !== CHAT_MODEL) {
+        return { provider: 'openrouter', model: configured, reasoning: 'off' };
+      }
+      return JOB_MODELS.chat;
+    }
+    if (commandcode) return { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'off' };
+    if (opencode) return { provider: 'opencode', model: OPENCODE_MODEL, reasoning: 'off' };
+    throw new MissingKeyError('openrouter');
+  }
+
+  const configured = openrouter ? (await deps.settings?.getModel('openrouter'))?.trim() : null;
+  // A model the student picked keeps working for the JSON jobs too (today's behaviour).
+  if (configured) {
+    // The student chose this model; do not ask it for a reasoning level it may not support.
+    if (openrouter) return { provider: 'openrouter', model: configured, reasoning: 'off' };
+    if (opencode) return { provider: 'opencode', model: configured, reasoning: 'off' };
+  }
+  if (commandcode) return JOB_MODELS[job];
+  if (openrouter) return { provider: 'openrouter', model: JOB_MODELS[job].model, reasoning };
+  if (opencode) {
+    return { provider: 'opencode', model: OPENCODE_MODEL, reasoning };
+  }
+  throw new MissingKeyError('openrouter');
+}
+
+/** Builds the client for one job from its resolved model choice. */
+export async function createJobClient(
+  deps: CoreDeps,
+  job: AiJob,
+  preferred: Provider | null = null,
+  sessionId?: string | number,
+  signal?: AbortSignal,
+): Promise<JobClient> {
+  const choice = await resolveJobChoice(deps, job, preferred);
+  const client = await createAiClient(choice.provider, deps, {
+    model: choice.model,
+    sessionId,
+    signal,
+  });
+  return { client, choice };
 }
 
 export type { AiClient } from './types';
