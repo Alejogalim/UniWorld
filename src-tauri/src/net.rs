@@ -33,7 +33,10 @@ const MAX_EARLY_CANCELS: usize = 256;
 
 /// Per-host minimum interval between the *starts* of two requests to that host.
 ///
-/// Scraping hosts are paced; API hosts we do not crawl (currency rates, DAAD) default to 0.
+/// Scraping hosts are paced hard (1-2 s). The national programme APIs (Parcoursup, CRICOS,
+/// Studyinfo, DAAD, Discover Uni) are paced lightly: they are paged up to five times per search,
+/// so 250 ms between request starts keeps a whole search under ~1.5 s of pacing while staying
+/// polite. Hosts we call once (currency rates) are not listed and get the zero default.
 #[derive(Debug, Clone)]
 pub struct Pacing {
     rules: HashMap<String, Duration>,
@@ -52,6 +55,24 @@ impl Default for Pacing {
         rules.insert(
             "www.bachelorsportal.com".to_string(),
             Duration::from_millis(2_000),
+        );
+        // National programme APIs (W2.B2). Each search pages at most five times, so 250 ms between
+        // request starts adds at most a second and keeps us well inside these services' tolerance.
+        // Parcoursup cartographie, Opendatasoft v2.1 (French Ministry of Higher Education).
+        rules.insert(
+            "data.education.gouv.fr".to_string(),
+            Duration::from_millis(250),
+        );
+        // CRICOS register through the data.gov.au CKAN datastore SQL endpoint.
+        rules.insert("data.gov.au".to_string(), Duration::from_millis(250));
+        // Studyinfo / Opintopolku Konfo search (Finnish National Agency for Education).
+        rules.insert("opintopolku.fi".to_string(), Duration::from_millis(250));
+        // DAAD International Programmes search.
+        rules.insert("www2.daad.de".to_string(), Duration::from_millis(250));
+        // Discover Uni search (Office for Students).
+        rules.insert(
+            "search-api-v2-prod-hxhpghhdg3dqdhft.uksouth-01.azurewebsites.net".to_string(),
+            Duration::from_millis(250),
         );
         Self { rules, fallback: Duration::ZERO }
     }
@@ -620,6 +641,16 @@ mod tests {
         assert_eq!(pacing.interval_for("WWW.BACHELORSPORTAL.COM"), Duration::from_millis(2_000));
         assert_eq!(pacing.interval_for("example.com"), Duration::from_millis(250));
         assert_eq!(pacing.interval_for("other.example"), Duration::ZERO);
+        // National programme APIs (W2.B2) are paced lightly, uniformly.
+        for host in [
+            "data.education.gouv.fr",
+            "data.gov.au",
+            "opintopolku.fi",
+            "www2.daad.de",
+            "search-api-v2-prod-hxhpghhdg3dqdhft.uksouth-01.azurewebsites.net",
+        ] {
+            assert_eq!(pacing.interval_for(host), Duration::from_millis(250), "{host}");
+        }
     }
 
     #[test]

@@ -1,0 +1,105 @@
+{
+ "source": "ISCED-F 2013",
+ "note": "ISCED-F 2013 broad fields (UNESCO Institute for Statistics) used as the pivot between the Finder's English field-of-study phrases and each national source's own taxonomy. Per-source codes were checked against the live APIs on 2026-11-30: `fi` is the last two digits of Finland's kansallinenkoulutusluokitus2016koulutusalataso1_XX (which is ISCED-F 2013 level 1), `au` lists ASCED broad fields as CRICOS spells them, `daad` lists DAAD 'subjectGroup' ids (see src/core/sources/daad.ts).",
+ "fields": [
+  {
+   "code": "00",
+   "name": "Generic programmes and qualifications",
+   "keywords": ["general studies", "liberal arts", "interdisciplinary", "honours"],
+   "fr": ["pluridisciplinaire", "humanites"],
+   "au": ["12 - Mixed Field Programmes"],
+   "daad": [],
+   "fi": "00"
+  },
+  {
+   "code": "01",
+   "name": "Education",
+   "keywords": ["education", "teaching", "teacher training", "pedagogy", "primary education", "early childhood education", "special needs education"],
+   "fr": ["professorat", "enseignement", "education", "sciences de l education", "pedagogie"],
+   "au": ["07 - Education"],
+   "daad": ["381", "17"],
+   "fi": "01"
+  },
+  {
+   "code": "02",
+   "name": "Arts and humanities",
+   "keywords": ["arts", "fine arts", "design", "humanities", "history", "philosophy", "literature", "languages", "linguistics", "music", "theatre", "film", "media studies", "theology", "archaeology", "cultural studies"],
+   "fr": ["arts", "lettres", "langues", "philosophie", "histoire", "musicologie", "cinema", "theatre", "design", "mode", "arts plastiques", "patrimoine", "archeologie", "humanites"],
+   "au": ["10 - Creative Arts", "09 - Society and Culture"],
+   "daad": ["146", "273"],
+   "fi": "02"
+  },
+  {
+   "code": "03",
+   "name": "Social sciences, journalism and information",
+   "keywords": ["social sciences", "sociology", "psychology", "political science", "international relations", "geography", "anthropology", "journalism", "communication", "information science", "library science", "social work", "criminology"],
+   "fr": ["sociologie", "psychologie", "sciences politiques", "relations internationales", "geographie", "anthropologie", "journalisme", "information communication", "sciences de l information", "carrieres sociales", "travail social", "science politique"],
+   "au": ["09 - Society and Culture"],
+   "daad": ["17", "273"],
+   "fi": "03"
+  },
+  {
+   "code": "04",
+   "name": "Business, administration and law",
+   "keywords": ["business", "management", "administration", "economics", "accounting", "finance", "marketing", "commerce", "law", "human resource", "entrepreneurship", "supply chain", "logistics", "audit", "banking", "tourism management", "public administration"],
+   "fr": ["gestion", "commerce", "marketing", "management", "comptabilite", "comptabilite controle audit", "finance", "droit", "administration", "ressources humaines", "entrepreneuriat", "vente", "logistique", "supply chain", "banque", "assurance", "patrimoine et finance", "controle de gestion"],
+   "au": ["08 - Management and Commerce", "09 - Society and Culture"],
+   "daad": ["380"],
+   "fi": "04"
+  },
+  {
+   "code": "05",
+   "name": "Natural sciences, mathematics and statistics",
+   "keywords": ["mathematics", "statistics", "physics", "chemistry", "biology", "geology", "earth science", "environmental science", "natural sciences", "astronomy", "biochemistry", "neuroscience"],
+   "fr": ["mathematiques", "physique", "chimie", "biologie", "sciences de la vie", "sciences de la terre", "geologie", "statistique", "environnement", "sciences et techniques des activites physiques", "sciences de la matiere"],
+   "au": ["01 - Natural and Physical Sciences"],
+   "daad": ["193"],
+   "fi": "05"
+  },
+  {
+   "code": "06",
+   "name": "Information and Communication Technologies",
+   "keywords": ["computer science", "computing", "informatics", "information technology", "software engineering", "software development", "data science", "data engineering", "cybersecurity", "artificial intelligence", "machine learning", "information systems", "computer networks", "web development", "game development", "cloud computing", "programming"],
+   "fr": ["informatique", "numerique", "reseaux", "donnees", "cybersecurite", "intelligence artificielle", "systeme d information", "developpement web", "web", "cloud", "logiciel", "multimedia", "internet", "jeux video", "science des donnees"],
+   "au": ["02 - Information Technology"],
+   "daad": ["193"],
+   "fi": "06"
+  },
+  {
+   "code": "07",
+   "name": "Engineering, manufacturing and construction",
+   "keywords": ["engineering", "mechanical engineering", "electrical engineering", "civil engineering", "industrial engineering", "chemical engineering", "materials", "architecture", "construction", "energy", "automation", "robotics", "aerospace", "manufacturing", "process engineering", "urban planning", "landscape architecture"],
+   "fr": ["genie", "mecanique", "electrique", "electronique", "automatisme", "automatique", "energie", "materiaux", "procedes", "industriel", "civil", "construction", "maintenance", "aeronautique", "robotique", "architecture", "urbanisme", "mesures physiques", "ingenierie", "batiment"],
+   "au": ["03 - Engineering and Related Technologies", "04 - Architecture and Building"],
+   "daad": ["56"],
+   "fi": "07"
+  },
+  {
+   "code": "08",
+   "name": "Agriculture, forestry, fisheries and veterinary",
+   "keywords": ["agriculture", "agronomy", "forestry", "fisheries", "veterinary", "animal science", "horticulture", "food science", "agricultural economics", "landscape management"],
+   "fr": ["agronomie", "agriculture", "foret", "forestier", "veterinaire", "horticulture", "alimentation", "paysage", "production animale", "production vegetale"],
+   "au": ["05 - Agriculture, Environmental and Related Studies"],
+   "daad": ["1"],
+   "fi": "08"
+  },
+  {
+   "code": "09",
+   "name": "Health and welfare",
+   "keywords": ["medicine", "health", "nursing", "pharmacy", "dentistry", "midwifery", "physiotherapy", "public health", "biomedical", "medical engineering", "nutrition", "social work health", "occupational therapy", "speech therapy", "psychology health"],
+   "fr": ["sante", "medecine", "soins infirmiers", "infermier", "pharmacie", "odontologie", "maieutique", "kinesitherapie", "reeducation", "biomedical", "dietetique", "orthophonie", "ergotherapie", "sage-femme", "pass", "las", "etudes de sante"],
+   "au": ["06 - Health"],
+   "daad": ["255"],
+   "fi": "09"
+  },
+  {
+   "code": "10",
+   "name": "Services",
+   "keywords": ["tourism", "hospitality", "hotel management", "restaurant", "transport", "sport", "sports science", "personal services", "security", "event management", "travel", "culinary arts", "hair and beauty"],
+   "fr": ["tourisme", "hotellerie", "restauration", "transport", "sport", "animation", "securite", "coiffure", "esthetique", "metiers de l hotellerie", "management du sport", "logistique et transports"],
+   "au": ["11 - Food, Hospitality and Personal Services", "08 - Management and Commerce"],
+   "daad": ["17", "380"],
+   "fi": "10"
+  }
+ ]
+}
