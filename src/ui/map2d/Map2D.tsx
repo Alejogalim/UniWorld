@@ -6,7 +6,9 @@ import type { UiLang } from '@/core/contracts';
 import { SUPPORTED_COUNTRIES } from '@/core/config';
 import { countryName } from '@/ui/data/countries';
 import { continentOf, loadCountries, viewForCountry, type CountryFeature } from '@/ui/globe/geo';
-import type { MapViewProps } from '@/ui/globe/mapView';
+import type { MapMarker, MapViewProps } from '@/ui/globe/mapView';
+import { watchPixelRatio } from './dpr';
+import { placeLabels, type LabelCandidate } from './labels';
 import { alpha, readMapPalette, type MapPalette } from './palette';
 import {
   countryAt,
@@ -32,6 +34,13 @@ const CLICK_SLOP = 5;
 const WHEEL_ZOOM = 0.0014;
 /** After the last camera movement, redraw the sharp vector layer this soon. */
 const SETTLE_MS = 120;
+/** Marker labels: same face as the UI, tabular enough at 11 px to stay legible on the map. */
+const LABEL_FONT = '500 11px "Google Sans", "Inter Variable", system-ui, sans-serif';
+const LABEL_LINE_HEIGHT = 13;
+const LABEL_PADDING_X = 4;
+/** Marker halo radius (7 px) plus air. */
+const LABEL_GAP = 10;
+const LABEL_MARGIN = 4;
 
 interface Camera {
   x: number;
@@ -190,6 +199,10 @@ export default function Map2DView({
     dpr: 1,
     fit: 1,
     hoverIso: null as string | null,
+    /** Measured label widths, keyed by text: one canvas measurement per label, not per draw. */
+    labelWidths: new Map<string, number>(),
+    /** Country under each marker, resolved once per marker instead of on every overlay draw. */
+    markerIso: new WeakMap<MapMarker, string | null>(),
     dragging: false,
     dragStart: null as null | { x: number; y: number; cam: Camera; moved: number },
     pointers: new Map<number, { x: number; y: number }>(),
@@ -381,6 +394,8 @@ export default function Map2DView({
 
       // Result markers: small ember dots with a halo, in screen space so they stay crisp.
       overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const selectedIso = props.current.selected;
+      const candidates: LabelCandidate[] = [];
       for (const marker of props.current.markers ?? []) {
         const [mx, my] = toScreen(cam, ...equalEarth(marker.lng, marker.lat));
         if (mx < -20 || my < -20 || mx > w + 20 || my > h + 20) continue;
@@ -395,6 +410,51 @@ export default function Map2DView({
         overlayCtx.lineWidth = 1.4;
         overlayCtx.strokeStyle = p.ocean;
         overlayCtx.stroke();
+        if (!marker.label) continue;
+        // The marker's own country decides whether it outranks the rest: a selected country, then
+        // the hovered one. Everything else keeps the result rank the Finder passed in (its array
+        // order), which the stable sort in placeLabels preserves.
+        let iso = s.markerIso.get(marker);
+        if (iso === undefined) {
+          const [planeX, planeY] = equalEarth(marker.lng, marker.lat);
+          iso = countryAt(world.countries, planeX, planeY)?.iso ?? null;
+          s.markerIso.set(marker, iso);
+        }
+        const weight = iso === null ? 0 : selectedIso.has(iso) ? 2 : iso === s.hoverIso ? 1 : 0;
+        candidates.push({ text: marker.label, x: mx, y: my, weight });
+      }
+
+      // Labels: one layout pass and one text pass, in the same overlay draw as the dots. Widths are
+      // measured once per text (a cache) and the layout is pure, so pan and zoom never pay for it —
+      // they only carry the last sharp overlay as a CSS transform.
+      if (candidates.length > 0) {
+        overlayCtx.font = LABEL_FONT;
+        const measure = (text: string) => {
+          const known = s.labelWidths.get(text);
+          if (known !== undefined) return known;
+          const width = overlayCtx.measureText(text).width;
+          s.labelWidths.set(text, width);
+          return width;
+        };
+        const placements = placeLabels(candidates, measure, { width: w, height: h }, {
+          lineHeight: LABEL_LINE_HEIGHT,
+          paddingX: LABEL_PADDING_X,
+          gap: LABEL_GAP,
+          margin: LABEL_MARGIN,
+        });
+        // Halo first, then ink: legible over ocean, land and an ember selected country alike.
+        // Placements never overlap, so a label's halo cannot wash over another's text.
+        overlayCtx.textAlign = 'left';
+        overlayCtx.textBaseline = 'middle';
+        overlayCtx.lineJoin = 'round';
+        overlayCtx.lineWidth = 3;
+        overlayCtx.strokeStyle = p.ocean;
+        overlayCtx.fillStyle = p.ink;
+        for (const label of placements) {
+          const textY = label.y + label.height / 2;
+          overlayCtx.strokeText(label.text, label.x, textY);
+          overlayCtx.fillText(label.text, label.x, textY);
+        }
       }
       s.overlayCam = { ...cam };
       overlay.style.transform = '';
@@ -556,6 +616,12 @@ export default function Map2DView({
     offsetResize.observe(el);
     if (anchor) offsetResize.observe(anchor);
     resizeCanvas();
+
+    // Moving the window to a monitor with a different density changes `devicePixelRatio` while the
+    // CSS box stays the same, so the ResizeObserver never fires and the canvas would keep the old
+    // backing store. This watcher re-arms a `(resolution: Xdppx)` query and rebuilds the canvas at
+    // the new density.
+    const stopPixelRatioWatch = watchPixelRatio(window, resizeCanvas);
 
     const pointOf = (event: { clientX: number; clientY: number }): { px: number; py: number } => {
       // Measured against the container, never the canvas: while the camera moves the canvases carry
@@ -747,6 +813,7 @@ export default function Map2DView({
     return () => {
       resize.disconnect();
       offsetResize.disconnect();
+      stopPixelRatioWatch();
       cancelAnimationFrame(s.raf);
       cancelAnimationFrame(s.baseRaf);
       cancelAnimationFrame(s.overlayRaf);

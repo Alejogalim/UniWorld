@@ -1,0 +1,88 @@
+{
+  "light": {
+    "app": {
+      "frames": 8,
+      "frameP50": 0,
+      "frameP95": 0.3,
+      "redraws": 1,
+      "redrawP50": 0.3,
+      "redrawP95": 0.3,
+      "redrawMax": 0.3
+    },
+    "labelled": {
+      "frames": 15,
+      "frameP50": 0,
+      "frameP95": 0.6,
+      "redraws": 3,
+      "redrawP50": 0.5,
+      "redrawP95": 0.6,
+      "redrawMax": 0.6
+    },
+    "idle": {
+      "seconds": 3,
+      "canvasFrames": 0
+    },
+    "dpr": {
+      "at1": {
+        "dpr": 1,
+        "width": 1440,
+        "height": 900
+      },
+      "armed": "(resolution: 1dppx)",
+      "at2": {
+        "dpr": 2,
+        "width": 2880,
+        "height": 1800
+      },
+      "rearmed": "(resolution: 1dppx), (resolution: 2dppx)",
+      "backAt1": {
+        "dpr": 1,
+        "width": 1440,
+        "height": 900
+      }
+    }
+  },
+  "dark": {
+    "app": {
+      "frames": 48,
+      "frameP50": 0.1,
+      "frameP95": 0.5,
+      "redraws": 1,
+      "redrawP50": 0.5,
+      "redrawP95": 0.5,
+      "redrawMax": 0.5
+    },
+    "labelled": {
+      "frames": 49,
+      "frameP50": 0.1,
+      "frameP95": 0.2,
+      "redraws": 2,
+      "redrawP50": 1,
+      "redrawP95": 1.5,
+      "redrawMax": 1.5
+    },
+    "idle": {
+      "seconds": 3,
+      "canvasFrames": 0
+    },
+    "dpr": {
+      "at1": {
+        "dpr": 1,
+        "width": 1440,
+        "height": 900
+      },
+      "armed": "(resolution: 1dppx)",
+      "at2": {
+        "dpr": 2,
+        "width": 2880,
+        "height": 1800
+      },
+      "rearmed": "(resolution: 1dppx), (resolution: 2dppx)",
+      "backAt1": {
+        "dpr": 1,
+        "width": 1440,
+        "height": 900
+      }
+    }
+  }
+}
