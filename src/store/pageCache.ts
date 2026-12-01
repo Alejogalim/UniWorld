@@ -1,4 +1,5 @@
-import type { CachedPage, PageCache, SqlClient } from '../core/ports';
+import { invoke } from '@tauri-apps/api/core';
+import type { CachedPage, PageCache } from '../core/ports';
 
 interface PageRow {
   url: string;
@@ -9,22 +10,16 @@ interface PageRow {
 }
 
 /**
- * SQL-backed raw page cache (table `page_cache`, migrations 004 + 005). The TTL
- * is enforced by the fetcher, so stale rows are simply ignored and reused.
+ * Raw page cache (table `page_cache`, migrations 004 + 005) behind the Rust `db_page_cache_*`
+ * commands. The TTL is enforced by the fetcher, so stale rows are simply ignored and reused.
  *
- * Both `text` and `html` are written: the fetcher serves a cached page only when
- * it has HTML (link discovery needs the anchors), so dropping `html` turned the
- * cache into a guaranteed miss on every repeat visit.
+ * Both `text` and `html` are written: the fetcher serves a cached page only when it has HTML
+ * (link discovery needs the anchors), so dropping `html` turned the cache into a guaranteed miss
+ * on every repeat visit.
  */
-export class SqlPageCache implements PageCache {
-  constructor(private readonly sql: SqlClient) {}
-
+export class TauriPageCache implements PageCache {
   async get(url: string): Promise<CachedPage | null> {
-    const rows = await this.sql.query<PageRow>(
-      'SELECT url, title, text, html, fetched_at FROM page_cache WHERE url = ? LIMIT 1',
-      [url],
-    );
-    const row = rows[0];
+    const row = await invoke<PageRow | null>('db_page_cache_get', { url });
     if (!row) return null;
     return {
       url: row.url,
@@ -36,9 +31,14 @@ export class SqlPageCache implements PageCache {
   }
 
   async put(url: string, page: CachedPage): Promise<void> {
-    await this.sql.execute(
-      'INSERT OR REPLACE INTO page_cache (url, title, text, html, fetched_at) VALUES (?, ?, ?, ?, ?)',
-      [url, page.title, page.text, page.html ?? null, page.fetchedAt],
-    );
+    await invoke<void>('db_page_cache_put', {
+      row: {
+        url,
+        title: page.title,
+        text: page.text,
+        html: page.html ?? null,
+        fetchedAt: page.fetchedAt,
+      },
+    });
   }
 }

@@ -10,10 +10,15 @@ import {
   missingAreas,
   visibleCounselorReply,
 } from '@/core/counselor/facts';
-import { createTauriSqlClient } from '@/core/adapters/tauri';
 import type { Provider } from '@/core/contracts';
-import { getDb } from '@/db/client';
-import { SqlCounselorStore } from '@/store/counselor';
+import {
+  TauriCounselorStore,
+  closeSession,
+  dropUnsentMessage,
+  latestActiveSession,
+  sessionProvider,
+  setSessionProvider,
+} from '@/store/counselor';
 import { useProfile } from '@/store/profile';
 import { getSecret } from '@/store/secrets';
 import { getSetting, setSetting } from '@/store/settings';
@@ -107,12 +112,7 @@ function errorFrom(err: unknown, scope: CounselorError['scope']): CounselorError
 async function switchOptionFor(sessionId: number | null): Promise<Provider | undefined> {
   if (sessionId === null) return undefined;
   try {
-    const db = await getDb();
-    const rows = await db.select<{ provider: string }[]>(
-      'SELECT provider FROM counselor_session WHERE id = $1',
-      [sessionId],
-    );
-    const current = rows[0]?.provider;
+    const current = await sessionProvider(sessionId);
     if (current !== 'openrouter' && current !== 'opencode' && current !== 'commandcode') return undefined;
     const other = otherProvider(current);
     const key = await getSecret(other);
@@ -152,31 +152,13 @@ async function syncSessionProvider(sessionId: number): Promise<void> {
   const provider = chooseSessionProvider(setting, (p) => Boolean(keys[p]?.trim()));
   appliedProvider = { sessionId, provider };
   if (!provider) return;
-  const db = await getDb();
-  await db.execute('UPDATE counselor_session SET provider = $1 WHERE id = $2', [provider, sessionId]);
+  await setSessionProvider(sessionId, provider);
 }
 
-let persistence: Promise<SqlCounselorStore> | null = null;
-function store(): Promise<SqlCounselorStore> {
-  persistence ??= createTauriSqlClient().then((sql) => new SqlCounselorStore(sql));
+let persistence: TauriCounselorStore | null = null;
+function store(): TauriCounselorStore {
+  persistence ??= new TauriCounselorStore();
   return persistence;
-}
-
-/**
- * The core stores the student's message before the AI call, so a failed call leaves it in the DB.
- * Resending it unchanged would store it twice. If the newest stored row is that same user message,
- * delete it so the retry stores it once. If the failure came before the write, the newest row is
- * an assistant reply (or another text) and nothing is deleted.
- */
-async function dropUnsentDuplicate(sessionId: number, text: string): Promise<void> {
-  const db = await getDb();
-  const rows = await db.select<{ id: number; role: string; content: string }[]>(
-    'SELECT id, role, content FROM counselor_message WHERE session_id = $1 ORDER BY id DESC LIMIT 1',
-    [sessionId],
-  );
-  const last = rows[0];
-  if (!last || last.role !== 'user' || last.content !== text) return;
-  await db.execute('DELETE FROM counselor_message WHERE id = $1', [last.id]);
 }
 
 async function ensureSession(): Promise<number> {
@@ -337,7 +319,7 @@ export const useCounselor = create<CounselorState>((set, get) => ({
     if (error.scope === 'careers') return get().generateCareers();
     if (error.scope === 'chat' && pending) {
       try {
-        if (sessionId !== null) await dropUnsentDuplicate(sessionId, pending.text);
+        if (sessionId !== null) await dropUnsentMessage(sessionId, pending.text);
       } catch (err) {
         set({ error: errorFrom(err, 'chat') });
         return;
@@ -413,7 +395,7 @@ export const useCounselor = create<CounselorState>((set, get) => ({
     if (!card) return;
     const saved = !card.saved;
     try {
-      await (await store()).setCareerSaved(careerId, saved);
+      await store().setCareerSaved(careerId, saved);
       set((s) => ({
         careers: s.careers.map((c) => (c.id === careerId ? { ...c, saved } : c)),
       }));
@@ -429,7 +411,7 @@ export const useCounselor = create<CounselorState>((set, get) => ({
       careers: s.careers.map((c) => (c.id === careerId ? { ...c, reaction: value } : c)),
     }));
     try {
-      await (await store()).setCareerReaction(careerId, value);
+      await store().setCareerReaction(careerId, value);
     } catch (err) {
       set({ error: errorFrom(err, 'save') });
     }
@@ -444,11 +426,8 @@ export const useCounselor = create<CounselorState>((set, get) => ({
   async reset() {
     const { sessionId, status } = get();
     if (status !== 'idle') return;
-    if (sessionId !== null) {
-      // No store method closes a session; mark it so the next launch does not resume it.
-      const db = await getDb();
-      await db.execute("UPDATE counselor_session SET status = 'closed' WHERE id = $1", [sessionId]);
-    }
+    // No store method closes a session; mark it so the next launch does not resume it.
+    if (sessionId !== null) await closeSession(sessionId);
     appliedProvider = null;
     set({
       sessionId: null,
@@ -495,11 +474,7 @@ async function loadLatest(): Promise<void> {
   const profile = useProfile.getState().profile;
   if (!profile) return;
 
-  const db = await getDb();
-  const rows = await db.select<{ id: number }[]>(
-    "SELECT id FROM counselor_session WHERE status = 'active' ORDER BY id DESC LIMIT 1",
-  );
-  const sessionId = rows[0] ? Number(rows[0].id) : null;
+  const sessionId = await latestActiveSession();
   if (sessionId === null) {
     useCounselor.setState({
       loaded: true,
@@ -511,7 +486,7 @@ async function loadLatest(): Promise<void> {
     return;
   }
 
-  const persisted = await store();
+  const persisted = store();
   const stored = await persisted.listMessages(sessionId);
   const session = await persisted.getSession(sessionId);
   const careers = await persisted.listCareerIdeas(sessionId);

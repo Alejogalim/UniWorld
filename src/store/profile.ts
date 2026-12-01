@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 import type {
   CounselorFacts,
@@ -10,7 +11,6 @@ import type {
   Lang,
 } from '@/core/contracts';
 import { counselorFactsSchema, counselorWeightsSchema } from '@/core/schemas';
-import { getDb } from '@/db/client';
 
 type Budget = NonNullable<Profile['budget']>;
 
@@ -47,6 +47,34 @@ interface LanguageRow {
   level: Level;
 }
 
+/** What `db_profile_load` returns: the row and its languages, read in Rust. */
+interface ProfileLoad {
+  row: ProfileRow | null;
+  languages: LanguageRow[];
+}
+
+/** `db_profile_save` payload: JSON columns stay strings, so the store keeps owning their shape. */
+interface ProfileInput {
+  name: string;
+  primaryLang: string;
+  uiLang: string;
+  residence: string | null;
+  program: Profile['program'];
+  gradesJson: string | null;
+  nationalitiesJson: string | null;
+  residenceYears: number | null;
+  diplomaJson: string | null;
+  languageTestsJson: string | null;
+  intakeYear: number | null;
+  priorDegree: number | null;
+  universityYearsCompleted: number | null;
+  budgetJson: string | null;
+  counselorFactsJson: string | null;
+  weightsJson: string | null;
+  languages: { langCode: string; level: Level }[];
+  now: string;
+}
+
 /** A JSON column that a hand-edited database could have corrupted. */
 function parseJson<T = unknown>(value: string | null): T | null {
   if (!value) return null;
@@ -79,7 +107,6 @@ function serialized(task: () => Promise<void>): Promise<void> {
 }
 
 async function writeProfile(p: Profile): Promise<void> {
-  const db = await getDb();
   const now = new Date().toISOString();
   const grades = p.grades ? JSON.stringify(p.grades) : null;
   const facts = p.counselorFacts ? JSON.stringify(p.counselorFacts) : null;
@@ -91,61 +118,29 @@ async function writeProfile(p: Profile): Promise<void> {
   // lang_code is the primary key: a repeated code would fail the insert and lose the list, so keep one row per code.
   const languages = [...new Map(p.languages.map((l) => [l.lang as Lang, l.level])).entries()];
   try {
-    await db.execute(
-      `INSERT INTO profile (
-         id, name, primary_lang, ui_lang, residence_country, program, grades_json,
-         nationalities_json, residence_years, diploma_json, language_tests_json, intake_year,
-         prior_degree, university_years_completed, budget_json, counselor_facts_json, weights_json,
-         created_at, updated_at
-       )
-       VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
-       ON CONFLICT(id) DO UPDATE SET
-         name = excluded.name,
-         primary_lang = excluded.primary_lang,
-         ui_lang = excluded.ui_lang,
-         residence_country = excluded.residence_country,
-         program = excluded.program,
-         grades_json = excluded.grades_json,
-         nationalities_json = excluded.nationalities_json,
-         residence_years = excluded.residence_years,
-         diploma_json = excluded.diploma_json,
-         language_tests_json = excluded.language_tests_json,
-         intake_year = excluded.intake_year,
-         prior_degree = excluded.prior_degree,
-         university_years_completed = excluded.university_years_completed,
-         budget_json = excluded.budget_json,
-         counselor_facts_json = excluded.counselor_facts_json,
-         weights_json = excluded.weights_json,
-         updated_at = excluded.updated_at`,
-      [
-        p.name,
-        p.primaryLang,
-        p.uiLang,
-        p.residence ?? null,
-        p.program,
-        grades,
-        nationalities,
-        p.residenceYears ?? null,
-        diploma,
-        languageTests,
-        p.intakeYear ?? null,
-        p.priorDegree === undefined ? null : p.priorDegree ? 1 : 0,
-        p.universityYearsCompleted ?? null,
-        budget,
-        facts,
-        weights,
+    // One Rust command writes the row and its languages in a single transaction.
+    await invoke<void>('db_profile_save', {
+      input: {
+        name: p.name,
+        primaryLang: p.primaryLang,
+        uiLang: p.uiLang,
+        residence: p.residence ?? null,
+        program: p.program,
+        gradesJson: grades,
+        nationalitiesJson: nationalities,
+        residenceYears: p.residenceYears ?? null,
+        diplomaJson: diploma,
+        languageTestsJson: languageTests,
+        intakeYear: p.intakeYear ?? null,
+        priorDegree: p.priorDegree === undefined ? null : p.priorDegree ? 1 : 0,
+        universityYearsCompleted: p.universityYearsCompleted ?? null,
+        budgetJson: budget,
+        counselorFactsJson: facts,
+        weightsJson: weights,
+        languages: languages.map(([langCode, level]) => ({ langCode, level })),
         now,
-      ],
-    );
-    await db.execute('DELETE FROM profile_language');
-    if (languages.length > 0) {
-      // One multi-row insert: a single statement, so the list is written all at once.
-      const placeholders = languages.map((_, i) => `($${2 * i + 1}, $${2 * i + 2})`).join(', ');
-      await db.execute(
-        `INSERT INTO profile_language (lang_code, level) VALUES ${placeholders}`,
-        languages.flat(),
-      );
-    }
+      } satisfies ProfileInput,
+    });
   } catch (err) {
     // Some of the write may have landed: reload so the store shows what the database really holds.
     await useProfile.getState().load().catch(() => undefined);
@@ -159,22 +154,11 @@ export const useProfile = create<ProfileState>((set) => ({
   loaded: false,
 
   async load() {
-    const db = await getDb();
-    const rows = await db.select<ProfileRow[]>(
-      `SELECT name, primary_lang, ui_lang, residence_country, program, grades_json,
-              nationalities_json, residence_years, diploma_json, language_tests_json, intake_year,
-              prior_degree, university_years_completed, budget_json,
-              counselor_facts_json, weights_json
-       FROM profile WHERE id = 1`,
-    );
-    if (rows.length === 0) {
+    const { row, languages: langRows } = await invoke<ProfileLoad>('db_profile_load');
+    if (!row) {
       set({ profile: null, loaded: true });
       return;
     }
-    const row = rows[0];
-    const langRows = await db.select<LanguageRow[]>(
-      'SELECT lang_code, level FROM profile_language ORDER BY lang_code',
-    );
     const profile: Profile = {
       name: row.name,
       primaryLang: row.primary_lang,

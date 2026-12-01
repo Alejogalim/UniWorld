@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window. NOTE: sql:allow-execute/allow-select are kept because every store calls the SQL plugin directly from the webview; trimming them needs a Rust-command migration (see src-tauri/src/lib.rs). sql:allow-load was removed: the webview has no business attaching arbitrary DB files.",
+  "description": "Capability for the main window. No `sql:*` permission: the webview never runs SQL, every store operation is a typed Rust command (src-tauri/src/store.rs) and the SQL plugin is kept only for its startup pool and migrations. `sql:allow-load` was never granted: the webview has no business attaching arbitrary DB files.",
   "windows": [
     "main"
   ],
@@ -9,9 +9,6 @@
     "core:default",
     "notification:default",
     "updater:default",
-    "sql:default",
-    "sql:allow-execute",
-    "sql:allow-select",
     {
       "identifier": "opener:allow-open-url",
       "allow": [

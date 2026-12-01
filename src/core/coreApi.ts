@@ -5,8 +5,6 @@ import { createProgrammeDetail, type ProgrammeDetailCache } from './detail/index
 import { createSearchEngine } from './search/index';
 import type { RorStore } from './grounding/rorStore';
 import type { CoreDeps } from './ports';
-import { SqlCounselorStore } from '../store/counselor';
-import { SqlProgrammeDetailStore } from '../store/programmeDetail';
 
 /**
  * A `FetchPort` for the Bachelorsportal page: plain HTTP through the app's
@@ -33,29 +31,22 @@ export interface CoreApiOptions {
   fetch: FetchPort;
   /** Webview port for Bachelorsportal programme pages; the Tauri one is loaded lazily by default. */
   fetchPort?: FetchPort;
-  /** Programme detail cache; a SQL-backed one is created when `deps.sql` exists. */
+  /** Programme detail cache (the app passes the Rust-backed one). */
   programmeCache?: ProgrammeDetailCache;
 }
 
 export function createCoreApi(options: CoreApiOptions): CoreApi {
   const { ror } = options;
-  const deps: CoreDeps = {
-    ...options.deps,
-    counselorStore:
-      options.deps.counselorStore ??
-      (options.deps.sql ? new SqlCounselorStore(options.deps.sql) : undefined),
-  };
+  const deps: CoreDeps = options.deps;
 
   const counselorStore = deps.counselorStore;
   if (!counselorStore) {
-    throw new Error('createCoreApi needs a counselor store or a SqlClient');
+    throw new Error('createCoreApi needs a counselor store');
   }
   const counselor = new Counselor(deps, counselorStore);
   const finder = createSearchEngine({ deps, fetch: options.fetch, logger: deps.logger });
 
-  const programmeStore =
-    options.programmeCache ??
-    (deps.sql ? new SqlProgrammeDetailStore(deps.sql) : undefined);
+  const programmeStore = options.programmeCache;
   const programmeDetail = createProgrammeDetail({
     deps,
     ror,
