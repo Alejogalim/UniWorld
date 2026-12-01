@@ -218,7 +218,7 @@ function recognitionVerdict(profile: Profile): RuleVerdict<RecognitionClass> {
     }
     if (total < rules.ibPoints) {
       return unknownRecognition(
-        `Your IB total of ${total} is below the ${rules.ibPoints}-point minimum in ${rule} The institution decides whether anything else qualifies you.`,
+        `Your IB total of ${total} is below the ${rules.ibPoints}-point minimum. ${rule} The institution decides whether anything else qualifies you.`,
         [],
       );
     }

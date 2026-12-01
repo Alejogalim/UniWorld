@@ -119,7 +119,7 @@ function VerdictChip({ verdict }: { verdict: PersonalVerdict }) {
         ? 'border-signal/40 text-signal'
         : 'border-hairline text-chart-grey';
   const label = informative && verdict.verdict === 'unknown'
-    ? t('programme.verdict.info')
+    ? t('programme.verdictText.info')
     : t(`programme.verdict.${verdict.verdict}`);
   const text = verdict.key ? t(verdict.key, verdict.params ?? {}) : verdict.text;
   return (
@@ -289,11 +289,9 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
   const place = [row.city, countryName(row.countryCode, uiLang)].filter(Boolean).join(', ');
   const credit = CREDITS[row.source] ?? t('programme.dataFrom', { source: row.source });
   const checked = detail?.checkedAt ? formatDate(detail.checkedAt.slice(0, 10), locale) : null;
-  const portalFacts: string[] = [];
-  if (row.tuition) portalFacts.push(formatMoney({ ...row.tuition }, locale, periodLabel));
-  if (row.durationMonths) portalFacts.push(t('programme.months', { count: row.durationMonths }));
-  if (row.startDates?.length) portalFacts.push(row.startDates.join(', '));
-  if (row.applyDeadlineText) portalFacts.push(row.applyDeadlineText);
+  // Tuition, duration, language and start dates are facts of their sections now;
+  // only the listing's own application-period sentence has no field of its own.
+  const deadlineNote = row.applyDeadlineText ?? null;
 
   const showSkeleton = (has: boolean) => busy && !has;
 
@@ -551,6 +549,22 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
         ))}
         {showSkeleton(whenRows.length > 0) && <SkeletonRows />}
         <SectionFacts rows={whenRows} markers={markers} />
+        {deadlineNote && (
+          <p className="pt-3 text-sm leading-[1.55] text-chart-grey">
+            {deadlineNote}{' '}
+            <a
+              href={row.sourceUrl}
+              onClick={(event) => {
+                event.preventDefault();
+                if (!isWebUrl(row.sourceUrl)) return;
+                openUrl(row.sourceUrl).catch((error: unknown) => console.error('Could not open listing', error));
+              }}
+              className="font-mono text-[11px] text-chart-grey underline decoration-hairline underline-offset-2 hover:text-foreground"
+            >
+              {credit}
+            </a>
+          </p>
+        )}
         {chips(['deadline'])}
       </Section>
 
@@ -578,12 +592,6 @@ function ProgrammeDetailView({ row, onBack }: { row: ProgrammeRow; onBack: () =>
       <Section title={t('programme.sections.programme')}>
         {busy && !overview && <SkeletonRows />}
         <SectionFacts rows={programmeRows} markers={markers} />
-        {portalFacts.length > 0 && (
-          <p className="pt-3 text-sm leading-[1.55] text-chart-grey">
-            {portalFacts.join(' · ')}{' '}
-            <span className="font-mono text-[11px]">{credit}</span>
-          </p>
-        )}
       </Section>
     </div>
   );

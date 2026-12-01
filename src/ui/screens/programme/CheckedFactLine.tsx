@@ -110,7 +110,13 @@ function ExternalLink({ url, children }: { url: string; children: ReactNode }) {
 }
 
 function stock(fact: CheckedFact<unknown>): { text: string; tone: string } {
-  if (fact.status === 'verified') return { text: 'verified', tone: 'text-evidence' };
+  // A listing row is a credited source, never an official page: it reads
+  // "Listing data" instead of "Verified".
+  if (fact.status === 'verified') {
+    return fact.source?.kind === 'portal'
+      ? { text: 'sourced', tone: 'text-chart-grey' }
+      : { text: 'verified', tone: 'text-evidence' };
+  }
   if (fact.status === 'conflicting') return { text: 'conflicting', tone: 'text-signal' };
   return { text: 'not_published', tone: 'text-chart-grey' };
 }

@@ -17,6 +17,7 @@ export const AU_PROGRAMME_URL =
 export const DE_OVERVIEW_QUOTE =
   'The Bachelor of Science in Computer Science teaches the mathematical and practical foundations of computing.';
 export const DE_FEE_QUOTE = 'Non-EU students pay a tuition fee of 1,500 EUR per semester.';
+export const DE_HOME_FEE_QUOTE = 'German nationals pay no tuition fee (0 EUR per semester).';
 export const DE_DEADLINE_QUOTE = 'The application deadline for the winter semester 2027 is 15 July 2027.';
 export const DE_IB_QUOTE =
   'Applicants with the International Baccalaureate need at least 36 points, including Mathematics at Higher Level.';
@@ -47,7 +48,7 @@ export const DE_PAGES: SearchHit[] = [
   {
     url: DE_FEES_URL,
     title: 'Tuition fees — TUM',
-    text: [DE_FEE_QUOTE, 'Semester contribution 85 EUR per semester.'].join(' '),
+    text: [DE_FEE_QUOTE, DE_HOME_FEE_QUOTE, 'Semester contribution 85 EUR per semester.'].join(' '),
   },
 ];
 
@@ -77,6 +78,7 @@ export const FR_PAGES: SearchHit[] = [
 ];
 
 export const AU_FEE_QUOTE = 'International students pay a tuition fee of 52,000 AUD per year.';
+export const AU_HOME_FEE_QUOTE = 'Domestic students pay a tuition fee of 9,000 AUD per year.';
 export const AU_DEADLINE_QUOTE =
   'International applications for Semester 1 2027 close on 31 October 2026.';
 export const AU_IB_QUOTE =
@@ -93,6 +95,7 @@ export const AU_PAGES: SearchHit[] = [
     text: [
       AU_OVERVIEW_QUOTE,
       AU_FEE_QUOTE,
+      AU_HOME_FEE_QUOTE,
       AU_DEADLINE_QUOTE,
       AU_IB_QUOTE,
       AU_IELTS_QUOTE,

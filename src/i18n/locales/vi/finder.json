@@ -184,7 +184,8 @@
       "not_published": "Không công bố",
       "conflicting": "Mâu thuẫn",
       "notPublishedLink": "Không công bố — xem trang chính thức",
-      "notPublished": "Không công bố — chưa có liên kết chính thức"
+      "notPublished": "Không công bố — chưa có liên kết chính thức",
+      "sourced": "Dữ liệu danh sách"
     },
     "conflict": {
       "other": "Cũng được công bố"

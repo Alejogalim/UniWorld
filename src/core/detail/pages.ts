@@ -233,6 +233,82 @@ async function fetchText(
   }
 }
 
+interface AnchorLink {
+  href: string;
+  className: string;
+}
+
+function anchorLinks(html: string): AnchorLink[] {
+  const out: AnchorLink[] = [];
+  for (const match of html.matchAll(/<a\b([^>]*)>/gi)) {
+    const attributes = match[1] ?? '';
+    const href = /\bhref="([^"]+)"/i.exec(attributes)?.[1];
+    if (!href) continue;
+    out.push({
+      href: href.replace(/&amp;/g, '&').trim(),
+      className: /\bclass="([^"]*)"/i.exec(attributes)?.[1] ?? '',
+    });
+  }
+  return out;
+}
+
+/**
+ * The links a listing detail page publishes about the university itself: the
+ * institution site and the course page the listing gives for the programme.
+ * DAAD's detail page marks them with the contact-block classes.
+ */
+function listingPageLinks(html: string): { website: string | null; programmeUrl: string | null } {
+  const web = (link: AnchorLink) => /^https?:\/\//i.test(link.href);
+  const block = /<dd[^>]*\bclass="[^"]*\bc-contact__url\b[^"]*"[^>]*>([\s\S]*?)<\/dd>/i.exec(html)?.[1] ?? '';
+  return {
+    website: anchorLinks(html).find((link) => web(link) && /(^|\s)c-contact__link(\s|$)/.test(link.className))?.href ?? null,
+    programmeUrl: anchorLinks(block).find(web)?.href ?? null,
+  };
+}
+
+/** Registrable domain of a listing-provided link, or null for a portal or a malformed URL. */
+function listedDomain(url: string | null): string | null {
+  if (!url) return null;
+  const host = hostOf(url);
+  if (!host || isPortalHost(host)) return null;
+  const registrable = registrableDomain(host);
+  return registrable || null;
+}
+
+/**
+ * A crawler record built from the site the listing links to. ROR often has no
+ * entry for a private HEI, so the listing's own institution link is the only
+ * way to walk the official site; nothing from this record is shown as a fact.
+ */
+function universityFromListing(row: ProgrammeRow, website: string): UniversityRecord {
+  const host = hostOf(website) ?? '';
+  return {
+    ror_id: '',
+    name: row.university.name,
+    aliases: [],
+    acronyms: [],
+    country_code: row.countryCode,
+    country_name: '',
+    continent: null,
+    city: row.city ?? null,
+    lat: null,
+    lng: null,
+    website,
+    domains: host ? [registrableDomain(host)] : [],
+  };
+}
+
+/** Reads the listing detail page for the university's own links; free, no search. */
+async function readListingLinks(
+  row: ProgrammeRow,
+  options: DiscoveryOptions,
+): Promise<{ website: string | null; programmeUrl: string | null } | null> {
+  if (row.source !== 'daad') return null;
+  if (options.deadline && Date.now() >= options.deadline) return null;
+  const html = await fetchText(options.deps.http, row.sourceUrl, options.signal, 5_000);
+  return html ? listingPageLinks(html) : null;
+}
+
 function sitemapLocs(xml: string): string[] {
   const out: string[] = [];
   for (const match of xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
@@ -333,22 +409,39 @@ async function sitemapProgrammeHits(
  */
 export async function discoverPages(row: ProgrammeRow, options: DiscoveryOptions): Promise<PageDiscovery> {
   options.signal?.throwIfAborted();
-  const university = await options.lookup.match(row);
-  const officialDomains = officialDomainsFor(university, row);
+  const matched = await options.lookup.match(row);
+  // A listing row that links to the university (DAAD) names the official site
+  // itself, often where the registry has no record; no paid search is involved.
+  const listing = await readListingLinks(row, options);
+  const listingDomain = listedDomain(listing?.website ?? null);
+  const officialDomains = [
+    ...new Set([
+      ...officialDomainsFor(matched, row),
+      ...(listingDomain ? [listingDomain] : []),
+    ]),
+  ];
+  const university =
+    matched ?? (listing?.website ? universityFromListing(row, listing.website) : null);
+  const sourceProgrammeUrl = options.sourceProgrammeUrl ?? listing?.programmeUrl ?? null;
   const keywords = programKeywords(row.title);
   const titleWords = programmeWords(row.title);
 
   let hits: SearchHit[] = [];
+  let sourceProgrammeFound = false;
   // Layer 0 of discovery: a programme URL the source itself gave us.
-  if (options.sourceProgrammeUrl && isOfficialHost(options.sourceProgrammeUrl, officialDomains)) {
+  if (sourceProgrammeUrl && isOfficialHost(sourceProgrammeUrl, officialDomains)) {
     const sourceHit = await hydrateHit(
       options.deps.http,
-      { url: options.sourceProgrammeUrl, title: row.title, text: '' },
+      { url: sourceProgrammeUrl, title: row.title, text: '' },
       options.signal,
     );
-    if (sourceHit) hits.push(sourceHit);
+    if (sourceHit) {
+      hits.push(sourceHit);
+      // The listing vouches for this URL as the programme page, so a title that
+      // does not overlap the row title does not block it.
+      sourceProgrammeFound = true;
+    }
   }
-  const sourceProgrammeFound = hits.some((hit) => isProgrammePage(hit.url, hit.title, titleWords));
 
   if (university && !options.fetchPages) {
     const max = options.maxPages ?? 8;
@@ -406,7 +499,8 @@ export async function discoverPages(row: ProgrammeRow, options: DiscoveryOptions
   }
   options.signal?.throwIfAborted();
 
-  let programmePageFound = hits.some((hit) => isProgrammePage(hit.url, hit.title, titleWords));
+  let programmePageFound =
+    sourceProgrammeFound || hits.some((hit) => isProgrammePage(hit.url, hit.title, titleWords));
 
   // Site sitemap before any paid search: it is free and usually lists the
   // programme pages under stable slugs.
@@ -457,8 +551,18 @@ export async function discoverPages(row: ProgrammeRow, options: DiscoveryOptions
           return officialDomains.some((domain) => domainCandidates(domain).includes(registrable));
         });
 
-  const programmeHit = hits.find((hit) => isProgrammePage(hit.url, hit.title, titleWords));
-  const officialUrl = programmeHit?.url ?? university?.website ?? row.university.website ?? hits[0]?.url ?? null;
+  const programmeHit =
+    hits.find((hit) => isProgrammePage(hit.url, hit.title, titleWords)) ??
+    (sourceProgrammeFound
+      ? hits.find((hit) => sourceProgrammeUrl && normalizeUrl(hit.url) === normalizeUrl(sourceProgrammeUrl))
+      : undefined);
+  const officialUrl =
+    programmeHit?.url ??
+    university?.website ??
+    row.university.website ??
+    listing?.website ??
+    hits[0]?.url ??
+    null;
 
   // Keep the programme and admissions/fees pages when the cap trims the list.
   const rank = (hit: SearchHit) => {

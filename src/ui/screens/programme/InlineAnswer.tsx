@@ -217,7 +217,7 @@ export function InlineAnswer({ field, profile, onSave }: InlineAnswerProps) {
         max={6}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        aria-label={t('programme.answer.universityYears')}
+        aria-label={t('programme.answer.universityYearsCompleted')}
       />
     );
     action = async () => {
