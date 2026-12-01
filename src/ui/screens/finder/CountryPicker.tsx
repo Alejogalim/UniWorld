@@ -198,9 +198,9 @@ export function SelectedCountries({ compact = false }: { compact?: boolean }) {
   const codes = scope.kind === 'countries' ? scope.codes : [];
 
   const badges = codes.map((iso) => (
-    <Badge key={iso} className="max-w-full gap-1.5">
+    <Badge key={iso} className="shrink-0 gap-1.5">
       <Flag code={iso} className="size-4" />
-      <span className="min-w-0 truncate">{countryName(iso, uiLang)}</span>
+      <span className="whitespace-nowrap">{countryName(iso, uiLang)}</span>
       <span className="font-mono text-[11px] font-medium text-chart-grey">{iso}</span>
     </Badge>
   ));
@@ -217,10 +217,23 @@ export function SelectedCountries({ compact = false }: { compact?: boolean }) {
     ) : null;
 
   if (compact) {
+    // One chip tall, never taller: the chip row scrolls sideways instead of wrapping, so the
+    // results list below it always keeps the rest of the panel's height.
     return (
-      <div aria-live="polite" className="flex flex-wrap items-center gap-2 text-sm text-chart-grey">
-        <span>{t('scope.selected')}</span>
-        {codes.length === 0 ? <span>{t('scope.selectedEmpty')}</span> : badges}
+      <div aria-live="polite" className="flex h-7 items-center gap-2 text-sm text-chart-grey">
+        <span className="shrink-0 whitespace-nowrap">{t('scope.selected')}</span>
+        <div
+          role="group"
+          aria-label={t('scope.selected')}
+          onWheel={wheelToX}
+          className="chip-scroll flex h-7 min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden pr-6"
+        >
+          {codes.length === 0 ? (
+            <span className="shrink-0 whitespace-nowrap">{t('scope.selectedEmpty')}</span>
+          ) : (
+            badges
+          )}
+        </div>
         {clear}
       </div>
     );
