@@ -67,7 +67,7 @@ function citation(key: keyof FiRulesFile['sources'], note?: string): RuleCitatio
 }
 
 function nationalities(profile: Profile): string[] {
-  const list = profile.nationalities ?? (profile.citizenship ? [profile.citizenship] : []);
+  const list = profile.nationalities ?? [];
   return [
     ...new Set(
       list

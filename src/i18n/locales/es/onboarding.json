@@ -80,12 +80,30 @@
       "act": "Puntaje ACT (1–36)"
     }
   },
-  "residence": {
-    "title": "Ciudadanía y residencia",
-    "note": "Opcional. La gratuidad de la matrícula suele depender de estos datos.",
-    "citizenship": "Ciudadanía (país)",
+  "background": {
+    "title": "¿De dónde eres y qué diploma vas a terminar?",
+    "note": "Opcional. El estatus de matrícula y el reconocimiento suelen depender de estas respuestas.",
+    "nationalities": "Nacionalidades",
+    "addNationality": "Añadir una nacionalidad…",
+    "removeNationality": "Quitar {{country}}",
     "residence": "País de residencia",
-    "skip": "Omitir"
+    "diploma": "Diploma",
+    "diplomaChoose": "Elige un diploma",
+    "diplomaCountry": "País que lo expide",
+    "intakeYear": "Año de inicio",
+    "intakeYearHint": "El año en que quieres empezar.",
+    "skip": "Omitir",
+    "diplomaCountryRequired": "Elige el país que expide tu diploma o borra el diploma.",
+    "diplomaKindRequired": "Elige qué diploma vas a terminar o borra el país.",
+    "intakeRange": "Escribe un año entre {{min}} y {{max}}."
+  },
+  "diploma": {
+    "IB": "Bachillerato Internacional",
+    "AP": "Advanced Placement",
+    "US_HSD": "Diploma de secundaria de EE. UU.",
+    "A_LEVELS": "A-Levels",
+    "EUROPEAN_BAC": "Bachillerato Europeo",
+    "NATIONAL": "Diploma nacional"
   },
   "ai": {
     "title": "Conecta tu clave de IA",

@@ -80,12 +80,30 @@
       "act": "Điểm ACT (1–36)"
     }
   },
-  "residence": {
-    "title": "Quốc tịch và nơi cư trú",
-    "note": "Không bắt buộc. Việc miễn học phí thường phụ thuộc vào những thông tin này.",
-    "citizenship": "Quốc tịch (quốc gia)",
+  "background": {
+    "title": "Bạn đến từ đâu và sẽ hoàn thành bằng cấp nào?",
+    "note": "Không bắt buộc. Tình trạng học phí và việc công nhận bằng thường phụ thuộc vào những câu trả lời này.",
+    "nationalities": "Quốc tịch",
+    "addNationality": "Thêm quốc tịch…",
+    "removeNationality": "Xóa {{country}}",
     "residence": "Quốc gia cư trú",
-    "skip": "Bỏ qua"
+    "diploma": "Bằng cấp",
+    "diplomaChoose": "Chọn một bằng cấp",
+    "diplomaCountry": "Quốc gia cấp bằng",
+    "intakeYear": "Năm nhập học",
+    "intakeYearHint": "Năm bạn muốn bắt đầu.",
+    "skip": "Bỏ qua",
+    "diplomaCountryRequired": "Chọn quốc gia cấp bằng hoặc xóa bằng cấp.",
+    "diplomaKindRequired": "Chọn bằng cấp bạn sẽ hoàn thành hoặc xóa quốc gia.",
+    "intakeRange": "Nhập một năm từ {{min}} đến {{max}}."
+  },
+  "diploma": {
+    "IB": "Tú tài Quốc tế",
+    "AP": "Advanced Placement",
+    "US_HSD": "Bằng trung học Hoa Kỳ",
+    "A_LEVELS": "A-Levels",
+    "EUROPEAN_BAC": "Tú tài Châu Âu",
+    "NATIONAL": "Bằng trung học quốc gia"
   },
   "ai": {
     "title": "Kết nối khóa AI của bạn",

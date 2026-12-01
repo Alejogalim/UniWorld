@@ -80,12 +80,30 @@
       "act": "ACT score (1–36)"
     }
   },
-  "residence": {
-    "title": "Citizenship and residence",
-    "note": "Optional. Tuition-free status often depends on these.",
-    "citizenship": "Citizenship (country)",
+  "background": {
+    "title": "Where are you from, and which diploma will you finish?",
+    "note": "Optional. Fee status and recognition often depend on these answers.",
+    "nationalities": "Nationalities",
+    "addNationality": "Add a nationality…",
+    "removeNationality": "Remove {{country}}",
     "residence": "Country of residence",
-    "skip": "Skip"
+    "diploma": "Diploma",
+    "diplomaChoose": "Choose a diploma",
+    "diplomaCountry": "Country that issues it",
+    "intakeYear": "Intake year",
+    "intakeYearHint": "The year you want to start.",
+    "skip": "Skip",
+    "diplomaCountryRequired": "Choose the country that issues your diploma, or clear the diploma.",
+    "diplomaKindRequired": "Choose which diploma you will finish, or clear the country.",
+    "intakeRange": "Enter a year from {{min}} to {{max}}."
+  },
+  "diploma": {
+    "IB": "International Baccalaureate",
+    "AP": "Advanced Placement",
+    "US_HSD": "US high school diploma",
+    "A_LEVELS": "A-Levels",
+    "EUROPEAN_BAC": "European Baccalaureate",
+    "NATIONAL": "National diploma"
   },
   "ai": {
     "title": "Connect your AI key",

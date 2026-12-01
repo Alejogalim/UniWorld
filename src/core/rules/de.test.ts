@@ -70,11 +70,6 @@ describe('German fees', () => {
     expect(result.recognition.value).toBe('direct');
   });
 
-  it('reads the legacy citizenship field when nationalities are absent', () => {
-    const result = evaluateGermany(student({ citizenship: 'CO', diploma: COLOMBIAN_DIPLOMA }));
-    expect(result.feeStatus.value).toBe('international');
-  });
-
   it('leaves fees unknown and asks for nationality when the profile has none', () => {
     const result = evaluateGermany(student({ diploma: COLOMBIAN_DIPLOMA }));
     expect(result.feeStatus.value).toBe('unknown');

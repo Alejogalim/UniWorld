@@ -47,7 +47,6 @@ CREATE TABLE profile (
   name TEXT NOT NULL,
   primary_lang TEXT NOT NULL,
   ui_lang TEXT NOT NULL,
-  citizenship_country TEXT,
   residence_country TEXT,
   program TEXT NOT NULL,
   grades_json TEXT,

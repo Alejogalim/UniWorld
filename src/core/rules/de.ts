@@ -124,7 +124,7 @@ function clamp(value: string, max = 320): string {
 }
 
 function nationalities(profile: Profile): string[] {
-  const list = profile.nationalities ?? (profile.citizenship ? [profile.citizenship] : []);
+  const list = profile.nationalities ?? [];
   return [...new Set(list.map((code) => code.trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)))];
 }
 
