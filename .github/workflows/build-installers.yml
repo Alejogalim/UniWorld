@@ -62,31 +62,72 @@ jobs:
       - name: Test
         run: bun test
 
+      # A tagged release must sign its updater artifacts: without both secrets the build would
+      # still produce installers, but no .sig files, and the updater would silently deliver
+      # nothing. Fail here with a readable message instead. See docs/release.md.
+      - name: Check updater signing secrets
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          missing=""
+          if [ -z "$KEY" ]; then missing="TAURI_SIGNING_PRIVATE_KEY"; fi
+          if [ -z "$KEY_PASSWORD" ]; then
+            missing="${missing:+$missing, }TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+          fi
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s): $missing. Tagged builds sign updater artifacts; create the minisign pair and add both secrets (docs/release.md, \"Updater signing\")."
+            exit 1
+          fi
+
+      # Updater artifacts are opt-in: `createUpdaterArtifacts` is false in tauri.conf.json so a
+      # checkout builds without a signing key. When the secrets exist, this step turns it on for
+      # the build; `tauri build` then writes one .sig per installer (and fails if the key is
+      # invalid). Keep `--config` in sync with the key: signing without it produces installers
+      # and no .sig, which the updater cannot use.
       - name: Build Windows installers
         if: matrix.name == 'windows'
-        run: bunx tauri build
+        shell: bash
         env:
-          # Updater signing: set TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) in repo secrets to sign
-          # the updater artifacts (.sig). When unset, `tauri build` skips signing gracefully —
-          # installers still build; the updater stays inert until a minisign key is generated
-          # and the secrets are configured.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            bunx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            bunx tauri build
+          fi
 
       - name: Build macOS installers
         if: matrix.name == 'macos'
-        run: bunx tauri build --target universal-apple-darwin
+        shell: bash
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            bunx tauri build --target universal-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            bunx tauri build --target universal-apple-darwin
+          fi
 
       - name: Build Linux installers
         if: matrix.name == 'linux'
-        run: bunx tauri build
+        shell: bash
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            bunx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            bunx tauri build
+          fi
 
+      # Also ships the updater artifacts: one .sig per installer and the macOS .app.tar.gz the
+      # updater downloads. Without them a signed build cannot be verified by an installed app.
       - uses: actions/upload-artifact@v4
         with:
           name: uniworld-${{ matrix.name }}
@@ -97,6 +138,9 @@ jobs:
             src-tauri/target/**/release/bundle/**/*.AppImage
             src-tauri/target/**/release/bundle/**/*.deb
             src-tauri/target/**/release/bundle/**/*.rpm
+            src-tauri/target/**/release/bundle/**/*.sig
+            src-tauri/target/**/release/bundle/**/*.tar.gz
+            src-tauri/target/**/release/bundle/**/latest.json
           if-no-files-found: error
 
   release:
@@ -125,3 +169,6 @@ jobs:
             release/**/*.AppImage
             release/**/*.deb
             release/**/*.rpm
+            release/**/*.sig
+            release/**/*.tar.gz
+            release/**/latest.json
