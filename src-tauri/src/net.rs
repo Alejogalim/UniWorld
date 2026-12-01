@@ -7,7 +7,7 @@
 //!
 //! Two commands:
 //! - `net_fetch` — request/response with a text body. The same `id` can be passed to `net_cancel`.
-//! - `net_stream` — streams the response body through a Tauri `Channel` (used later by AI SSE).
+//! - `net_stream` — streams the response body through a Tauri `Channel` (the AI SSE transport).
 //!
 //! Outbound requests are https only. Errors are plain strings that are safe to show; nothing in
 //! here panics on bad input.
@@ -258,6 +258,13 @@ fn timeout_of(ms: Option<u64>) -> Duration {
     Duration::from_millis(ms)
 }
 
+/// A streamed response has no total cap unless the caller asks for one: an AI answer can take
+/// minutes, and the JS side ends a dead stream with its own idle watchdog. The clamp matches
+/// `net_fetch`, so an explicit value still bounds the request.
+fn stream_timeout_of(ms: Option<u64>) -> Option<Duration> {
+    ms.map(|ms| Duration::from_millis(ms.clamp(1_000, MAX_TIMEOUT_MS)))
+}
+
 /// Hosts `net_*` will never contact: the loopback interface, private/link-local ranges and the
 /// local hostnames. `net_fetch` is reachable from the app webview, so it must not become a way to
 /// reach a service on the user's machine. (A public name that resolves to a private address is
@@ -328,12 +335,14 @@ fn checked_url(raw: &str) -> Result<Url, String> {
 fn build(
     client: &reqwest::Client,
     req: &NetRequest,
+    timeout: Option<Duration>,
 ) -> Result<reqwest::RequestBuilder, String> {
     let url = checked_url(&req.url)?;
     let method = method_of(req.method.as_deref())?;
-    let mut builder = client
-        .request(method, url)
-        .timeout(timeout_of(req.timeout_ms));
+    let mut builder = client.request(method, url);
+    if let Some(timeout) = timeout {
+        builder = builder.timeout(timeout);
+    }
     for (name, value) in &req.headers {
         builder = builder.header(name, value);
     }
@@ -377,7 +386,9 @@ pub async fn net_fetch(
     let cancel = state.register(req.id.as_deref());
     let result = async {
         state.pace(&host).await;
-        let request = build(&state.client, &req)?.build().map_err(|e| format!("request: {e}"))?;
+        let request = build(&state.client, &req, Some(timeout_of(req.timeout_ms)))?
+            .build()
+            .map_err(|e| format!("request: {e}"))?;
         let response = match &cancel {
             Some(flag) => {
                 tokio::select! {
@@ -476,7 +487,9 @@ pub async fn net_stream(
     let cancel = state.register(req.id.as_deref());
     let outcome = async {
         state.pace(&host).await;
-        let request = build(&state.client, &req)?.build().map_err(|e| format!("request: {e}"))?;
+        let request = build(&state.client, &req, stream_timeout_of(req.timeout_ms))?
+            .build()
+            .map_err(|e| format!("request: {e}"))?;
         let mut response = match &cancel {
             Some(flag) => {
                 tokio::select! {
@@ -628,6 +641,13 @@ mod tests {
         assert_eq!(timeout_of(None), Duration::from_millis(DEFAULT_TIMEOUT_MS));
         assert_eq!(timeout_of(Some(0)), Duration::from_millis(1_000));
         assert_eq!(timeout_of(Some(999_999)), Duration::from_millis(MAX_TIMEOUT_MS));
+    }
+
+    #[test]
+    fn a_stream_has_no_total_timeout_unless_asked() {
+        assert_eq!(stream_timeout_of(None), None);
+        assert_eq!(stream_timeout_of(Some(0)), Some(Duration::from_millis(1_000)));
+        assert_eq!(stream_timeout_of(Some(999_999)), Some(Duration::from_millis(MAX_TIMEOUT_MS)));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 /**
  * Dependency ports. The core never imports Tauri, Bun or the DOM directly:
- * the app passes adapters backed by tauri-plugin-http / tauri-plugin-sql /
+ * the app passes adapters backed by the shared Rust HTTP client / tauri-plugin-sql /
  * the OS keychain, while scripts pass Bun-backed adapters.
  */
 import type {
@@ -15,6 +15,7 @@ import type { UniversityRecord } from './grounding/types';
 export interface HttpRequestInit {
   method?: string;
   headers?: Record<string, string>;
+  /** A JSON body with `"stream": true` makes the adapter return the response body as a stream. */
   body?: string;
   signal?: AbortSignal;
 }

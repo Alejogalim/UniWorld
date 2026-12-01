@@ -101,6 +101,58 @@ describe('CommandCodeClient', () => {
     ).rejects.toBeInstanceOf(ProviderError);
   });
 
+  it('turns reasoning off with the gateway\'s own reasoning_effort value', async () => {
+    const http = new FakeHttp(() =>
+      response({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
+    );
+    await client(http).chat([{ role: 'user', content: 'hi' }], { reasoning: 'off' });
+
+    const body = JSON.parse(http.calls[0]!.init?.body ?? '{}') as {
+      reasoning_effort?: string;
+      reasoning?: unknown;
+    };
+    expect(body.reasoning_effort).toBe('off');
+    // OpenRouter's object dialect is ignored by this gateway: never send it.
+    expect(body.reasoning).toBeUndefined();
+  });
+
+  it('sends a requested level as reasoning_effort', async () => {
+    const http = new FakeHttp(() =>
+      response({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
+    );
+    await client(http).chat([{ role: 'user', content: 'hi' }], { reasoning: 'low' });
+
+    const body = JSON.parse(http.calls[0]!.init?.body ?? '{}') as { reasoning_effort?: string };
+    expect(body.reasoning_effort).toBe('low');
+  });
+
+  it('drops reasoning_effort when a model cannot stop thinking', async () => {
+    const http = new FakeHttp((index) =>
+      index === 0
+        ? response(
+            {
+              error: {
+                type: 'invalid_request_error',
+                code: 'unsupported_value',
+                message: 'Model does not support reasoning_effort "off".',
+                param: 'reasoning_effort',
+              },
+            },
+            400,
+          )
+        : response({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
+    );
+    const reply = await client(http).chat([{ role: 'user', content: 'hi' }], {
+      reasoning: 'off',
+      maxTokens: 20,
+    });
+
+    expect(reply).toBe('ok');
+    expect(http.calls).toHaveLength(2);
+    const retried = JSON.parse(http.calls[1]!.init?.body ?? '{}') as { reasoning_effort?: unknown };
+    expect(retried.reasoning_effort).toBeUndefined();
+  });
+
   it('retries a JSON call without response_format when the model rejects it', async () => {
     const http = new FakeHttp((index) =>
       index === 0

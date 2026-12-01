@@ -178,23 +178,34 @@ describe('withRetry', () => {
 });
 
 describe('withTimeoutSignal', () => {
-  it('warns once when AbortSignal.any is unavailable', () => {
+  /** Runs `body` with `AbortSignal.any` removed, as on the app's older webview. */
+  async function withoutAnySignal(body: () => Promise<void>): Promise<void> {
     const original = AbortSignal.any;
     (AbortSignal as { any?: unknown }).any = undefined;
-    const warnings: string[] = [];
-    const originalWarn = console.warn;
-    console.warn = (message: string) => warnings.push(message);
     try {
-      // The module-level flag may already be set by another test; clear it.
-      const result = withTimeoutSignal(new AbortController().signal, 50);
-      expect(result).toBeInstanceOf(AbortSignal);
-      // One warn per session: even repeated calls add nothing.
-      withTimeoutSignal(new AbortController().signal, 50);
-      expect(warnings.filter((w) => w.includes('AbortSignal.any'))).toHaveLength(1);
+      await body();
     } finally {
-      console.warn = originalWarn;
       (AbortSignal as { any?: unknown }).any = original;
     }
+  }
+
+  it('forwards the caller abort when AbortSignal.any is unavailable', async () => {
+    await withoutAnySignal(async () => {
+      const caller = new AbortController();
+      const combined = withTimeoutSignal(caller.signal, 60_000);
+      expect(combined.aborted).toBe(false);
+      caller.abort(new Error('stopped'));
+      expect(combined.aborted).toBe(true);
+      expect((combined.reason as Error).message).toBe('stopped');
+    });
+  });
+
+  it('still caps the call when AbortSignal.any is unavailable', async () => {
+    await withoutAnySignal(async () => {
+      const combined = withTimeoutSignal(new AbortController().signal, 5);
+      await Bun.sleep(30);
+      expect(combined.aborted).toBe(true);
+    });
   });
 });
 
