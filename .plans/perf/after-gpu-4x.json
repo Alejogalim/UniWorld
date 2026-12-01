@@ -1,0 +1,196 @@
+{
+  "label": "after",
+  "url": "http://localhost:4173/",
+  "gl": "gpu",
+  "throttle": 4,
+  "capturedAt": "2026-12-01T13:04:44.032Z",
+  "environment": "1440x900 @1x, ANGLE/OpenGL, headless Chromium, CPU throttle 4x",
+  "idleMainThreadShare": {
+    "counselor": 1.3,
+    "finder": 0.6,
+    "myUnis": 1.7,
+    "settings": 2.8
+  },
+  "typing": {
+    "counselor": {
+      "target": "counselor chat",
+      "keys": 20,
+      "p50": 11,
+      "p95": 15.4,
+      "max": 15.5,
+      "commitsPerKey": 1,
+      "hot": [
+        {
+          "fn": "(idle)",
+          "ms": 2823.2
+        },
+        {
+          "fn": "(program)",
+          "ms": 302
+        },
+        {
+          "fn": "S",
+          "ms": 37.1
+        },
+        {
+          "fn": "j",
+          "ms": 3.2
+        },
+        {
+          "fn": "(anonymous)",
+          "ms": 3.2
+        },
+        {
+          "fn": "ka",
+          "ms": 2.7
+        },
+        {
+          "fn": "_h",
+          "ms": 2.7
+        },
+        {
+          "fn": "Pn",
+          "ms": 2.3
+        },
+        {
+          "fn": "t",
+          "ms": 2.3
+        },
+        {
+          "fn": "J",
+          "ms": 1.8
+        }
+      ]
+    },
+    "countryFilter": {
+      "target": "finder country filter",
+      "keys": 20,
+      "p50": 7.5,
+      "p95": 14.2,
+      "max": 16.5,
+      "commitsPerKey": 1,
+      "hot": [
+        {
+          "fn": "(idle)",
+          "ms": 2625.7
+        },
+        {
+          "fn": "(program)",
+          "ms": 256.8
+        },
+        {
+          "fn": "index-DsQUYKpR.js",
+          "ms": 4.3
+        },
+        {
+          "fn": "removeChild",
+          "ms": 2.6
+        },
+        {
+          "fn": "De",
+          "ms": 2.1
+        },
+        {
+          "fn": "j",
+          "ms": 2.1
+        },
+        {
+          "fn": "postMessage",
+          "ms": 2.1
+        },
+        {
+          "fn": "ip",
+          "ms": 1.7
+        },
+        {
+          "fn": "Pn",
+          "ms": 1.7
+        },
+        {
+          "fn": "yh",
+          "ms": 1.7
+        }
+      ]
+    },
+    "careerInput": {
+      "target": "finder careers input",
+      "keys": 20,
+      "p50": 5.1,
+      "p95": 15.1,
+      "max": 16.1,
+      "commitsPerKey": 1,
+      "hot": [
+        {
+          "fn": "(idle)",
+          "ms": 2638.5
+        },
+        {
+          "fn": "(program)",
+          "ms": 186.5
+        },
+        {
+          "fn": "index-DsQUYKpR.js",
+          "ms": 2.5
+        },
+        {
+          "fn": "postMessage",
+          "ms": 1.3
+        },
+        {
+          "fn": "o",
+          "ms": 1.3
+        },
+        {
+          "fn": "Vf",
+          "ms": 0.8
+        },
+        {
+          "fn": "xe",
+          "ms": 0.8
+        },
+        {
+          "fn": "lf",
+          "ms": 0.8
+        },
+        {
+          "fn": "Sh",
+          "ms": 0.8
+        },
+        {
+          "fn": "dist-CzPUd9zY.js",
+          "ms": 0.8
+        }
+      ]
+    }
+  },
+  "navigation": [
+    {
+      "from": "counselor",
+      "to": "/finder",
+      "exitMs": 64.6,
+      "paintMs": 64.6
+    },
+    {
+      "from": "finder",
+      "to": "/my-unis",
+      "exitMs": 26,
+      "paintMs": 26
+    },
+    {
+      "from": "my-unis",
+      "to": "/settings",
+      "exitMs": 66.8,
+      "paintMs": 66.8
+    },
+    {
+      "from": "settings",
+      "to": "/counselor",
+      "exitMs": 42.9,
+      "paintMs": 42.9
+    }
+  ],
+  "screenshots": {
+    "counselor": "/home/alejogalim/Documents/Projects/UniWorld-wt/w6-perf/.plans/perf/after-gpu-4x-counselor.png",
+    "finder": "/home/alejogalim/Documents/Projects/UniWorld-wt/w6-perf/.plans/perf/after-gpu-4x-finder.png"
+  }
+}

@@ -4,7 +4,7 @@ import App from "./App";
 import "./i18n";
 import "./index.css";
 import { initTheme } from "./app/theme";
-import { prefetchFinder } from "./app/router";
+import { prefetchFinder, prefetchScreens } from "./app/router";
 
 // The cached theme is applied before the first render; the saved one loads in the background.
 initTheme();
@@ -21,4 +21,6 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 // for the first frame keeps it off the startup critical path. In production StrictMode is inert.
 requestAnimationFrame(() => {
   setTimeout(prefetchFinder, 0);
+  // The two small destinations follow once that work has settled.
+  setTimeout(prefetchScreens, 1200);
 });

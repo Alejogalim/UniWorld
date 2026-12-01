@@ -43,11 +43,6 @@ export function ChatPane() {
     if (log && stickToBottom.current) log.scrollTop = log.scrollHeight;
   }, [messages]);
 
-  // Re-measure the field whenever the draft changes.
-  useLayoutEffect(() => {
-    if (textareaRef.current) resize(textareaRef.current);
-  }, [draft]);
-
   function onLogScroll() {
     const log = logRef.current;
     if (!log) return;

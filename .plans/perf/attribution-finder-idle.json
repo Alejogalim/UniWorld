@@ -1,0 +1,151 @@
+{
+  "url": "http://localhost:4173/",
+  "capturedAt": "2026-12-01T12:14:56.450Z",
+  "counselorIdle": {
+    "n": 109,
+    "p50": 33,
+    "p95": 35,
+    "max": 35
+  },
+  "counselorTyping": {
+    "keys": 20,
+    "frame": {
+      "p50": 2,
+      "p95": 3,
+      "max": 4
+    },
+    "settle": {
+      "p50": 18,
+      "p95": 19,
+      "max": 42
+    },
+    "frameDeltas": {
+      "n": 19,
+      "p50": 68,
+      "p95": 118,
+      "max": 118
+    },
+    "typingFrames": {
+      "n": 78,
+      "p50": 16,
+      "p95": 30,
+      "max": 41
+    }
+  },
+  "attribution": {
+    "withoutTwinkles": {
+      "n": 125,
+      "p50": 16,
+      "p95": 17,
+      "max": 17
+    },
+    "withoutHaze": {
+      "n": 125,
+      "p50": 16,
+      "p95": 17,
+      "max": 17
+    },
+    "withoutStars": {
+      "n": 126,
+      "p50": 16,
+      "p95": 17,
+      "max": 17
+    }
+  },
+  "navFinder": {
+    "clickTaskMs": 2,
+    "exitMs": 70,
+    "domMs": 70,
+    "paintMs": 87,
+    "frameCount": 4,
+    "worstFrameMs": 25
+  },
+  "finderIdle": {
+    "n": 63,
+    "p50": 41,
+    "p95": 44,
+    "max": 45
+  },
+  "finderAttribution": {
+    "withoutTwinkles": {
+      "n": 125,
+      "p50": 16,
+      "p95": 17,
+      "max": 17
+    },
+    "withoutGlobeCanvas": {
+      "n": 126,
+      "p50": 16,
+      "p95": 17,
+      "max": 17
+    },
+    "withoutStarsAndGlobe": {
+      "n": 126,
+      "p50": 16,
+      "p95": 17,
+      "max": 17
+    }
+  },
+  "dockOpen": "open",
+  "countryTyping": {
+    "keys": 20,
+    "frame": {
+      "p50": 1,
+      "p95": 3,
+      "max": 4
+    },
+    "settle": {
+      "p50": 33,
+      "p95": 38,
+      "max": 61
+    },
+    "frameDeltas": {
+      "n": 19,
+      "p50": 96,
+      "p95": 118,
+      "max": 118
+    },
+    "typingFrames": {
+      "n": 58,
+      "p50": 32,
+      "p95": 37,
+      "max": 60
+    }
+  },
+  "navMyUnis": {
+    "clickTaskMs": 0,
+    "exitMs": 171,
+    "domMs": 171,
+    "paintMs": 226,
+    "frameCount": 4,
+    "worstFrameMs": 61
+  },
+  "myUnisIdle": {
+    "n": 147,
+    "p50": 17,
+    "p95": 18,
+    "max": 18
+  },
+  "navSettings": {
+    "clickTaskMs": 0,
+    "exitMs": 224,
+    "domMs": 224,
+    "paintMs": 240,
+    "frameCount": 15,
+    "worstFrameMs": 21
+  },
+  "settingsIdle": {
+    "n": 111,
+    "p50": 23,
+    "p95": 24,
+    "max": 24
+  },
+  "navCounselor": {
+    "clickTaskMs": 0,
+    "exitMs": 251,
+    "domMs": 251,
+    "paintMs": 266,
+    "frameCount": 13,
+    "worstFrameMs": 26
+  }
+}
