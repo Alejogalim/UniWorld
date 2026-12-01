@@ -2,7 +2,9 @@ import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Bookmark, Check, Globe, ThumbsDown, ThumbsUp } from "lucide-react";
-import type { CareerIdea } from "@/core/contracts";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { CAREER_DATA } from "@/core/careers";
+import type { CareerFacts, CareerIdea } from "@/core/contracts";
 import { Badge } from "@/ui/components/Chip";
 import { Panel } from "@/ui/components/Panel";
 import { ProgressLine } from "@/ui/components/ProgressLine";
@@ -114,6 +116,59 @@ function SavedCareers({ careers }: { careers: CareerIdea[] }) {
   );
 }
 
+/**
+ * The occupation-table facts on a career card: tasks, entry education, outlook
+ * and the source credit the O*NET/ESCO licences require. Nothing here is model
+ * output, and the block only appears when the title matched a row confidently.
+ */
+function CareerFactsBlock({ facts }: { facts: CareerFacts }) {
+  const { t } = useTranslation("counselor");
+  const source = facts.occupation.onet ? "onet" : "esco";
+  const sources = [source === "onet" ? "O*NET" : "ESCO", ...(facts.outlook ? ["BLS"] : [])].join(" · ");
+  return (
+    <div className="flex flex-col gap-2.5 rounded-control border border-hairline px-4 py-3">
+      {facts.tasks.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-chart-grey">{t("careers.facts.tasks")}</p>
+          <ul className="flex flex-col gap-1.5">
+            {facts.tasks.slice(0, 3).map((task) => (
+              <li key={task} className="max-w-[70ch] pl-1 text-sm leading-[1.5]">
+                {task}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {facts.entryEducation && (
+        <p className="max-w-[70ch] text-sm leading-[1.5]">
+          <span className="mr-1.5 text-xs text-chart-grey">{t("careers.facts.entry")}</span>
+          {facts.entryEducation}
+        </p>
+      )}
+      {facts.outlook && (
+        <p className="max-w-[70ch] text-sm leading-[1.5]">
+          <span className="mr-1.5 text-xs text-chart-grey">{t("careers.facts.outlook")}</span>
+          {facts.outlook}
+        </p>
+      )}
+      <p className="text-xs leading-snug text-chart-grey">
+        <button
+          type="button"
+          className="text-left underline decoration-hairline underline-offset-2 hover:text-foreground"
+          title={CAREER_DATA.sources[source].attribution}
+          onClick={() => {
+            openUrl(facts.sourceUrl).catch((err: unknown) =>
+              console.error("Could not open the career source", err),
+            );
+          }}
+        >
+          {t("careers.facts.source", { sources })}
+        </button>
+      </p>
+    </div>
+  );
+}
+
 function CareerCard({
   career,
   animate,
@@ -161,6 +216,8 @@ function CareerCard({
         <span className="mr-1.5 text-xs text-chart-grey">{t("careers.whyYou")}</span>
         {career.whyYou}
       </p>
+
+      {career.facts && <CareerFactsBlock facts={career.facts} />}
 
       {career.nextSteps.length > 0 && (
         <div className="flex flex-col gap-1.5">

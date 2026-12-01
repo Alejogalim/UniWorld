@@ -21,7 +21,9 @@
  *
  * The raw downloads (~30 MB) and the ESCO API responses (~120 MB of JSON) are
  * cached because a cold ESCO fetch takes several minutes; the cache is
- * gitignored. The committed output is the compact table.
+ * gitignored. The committed output is the compact table plus `meta.json` (the
+ * same licences, build stamp and counts, so the About screen can credit the
+ * sources without importing the table).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -30,6 +32,7 @@ import path from 'node:path';
 import { sameWord } from '../src/core/careers/lookup';
 import type {
   CareerDataFile,
+  CareerDataMeta,
   CareerSource,
   OccupationTuple,
 } from '../src/core/careers/types';
@@ -884,6 +887,11 @@ async function main(): Promise<void> {
     occupations,
   };
   await writeFile(options.out, `${JSON.stringify(file)}\n`, 'utf8');
+  // The UI needs the licences and counts, not the 2.7 MB of occupations, so the
+  // About screen reads this small file instead of the table.
+  const metaOut = path.join(path.dirname(options.out), 'meta.json');
+  const meta: CareerDataMeta = { v: file.v, builtAt: file.builtAt, sources, counts };
+  await writeFile(metaOut, `${JSON.stringify(meta)}\n`, 'utf8');
   const size = (await stat(options.out)).size;
   console.log(
     `wrote ${path.relative(process.cwd(), options.out)}: ${counts.occupations} occupations ` +

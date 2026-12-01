@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { careerFacts, CAREER_DATA, findOccupations } from './index';
-import type { CareerDataFile } from './types';
+import metaRaw from '../../../data/careers/meta.json';
+import { CAREER_DATA, loadCareerTable } from './index';
+import type { CareerDataFile, CareerDataMeta } from './types';
 
 const DATA_PATH = path.resolve(import.meta.dir, '..', '..', '..', 'data', 'careers', 'occupations.json');
 const MAX_BYTES = 6 * 1024 * 1024;
 
 const file = JSON.parse(readFileSync(DATA_PATH, 'utf8')) as CareerDataFile;
+const meta = metaRaw as unknown as CareerDataMeta;
+const table = await loadCareerTable();
 
 /**
  * The thirty careers the plan names, with the English and Spanish query a
@@ -103,14 +106,29 @@ describe('data/careers/occupations.json', () => {
     expect(onetWithoutEducation).toBeLessThan(30);
     expect(file.counts.withOutlook).toBe(withOutlook);
     expect(file.counts.withSpanishLabel).toBe(withSpanish);
-    expect(CAREER_DATA.counts).toEqual(file.counts);
+  });
+
+  it('keeps the About metadata file in step with the table', () => {
+    expect(meta).toEqual({
+      v: file.v,
+      builtAt: file.builtAt,
+      sources: file.sources,
+      counts: file.counts,
+    });
+    expect(CAREER_DATA).toEqual(meta);
+  });
+
+  it('loads and indexes the table once through the async loader', async () => {
+    const again = await loadCareerTable();
+    expect(again).toBe(table);
+    expect(again.size).toBe(file.occupations.length);
   });
 
   it('covers the thirty common careers in English and Spanish', () => {
     const misses: string[] = [];
     for (const item of COVERAGE) {
       for (const [lang, query] of [['en', item.en], ['es', item.es]] as const) {
-        const [top] = findOccupations(query, lang, 3);
+        const [top] = table.find(query, lang, 3);
         const plainLabel = (top?.label ?? '')
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '');
@@ -124,22 +142,22 @@ describe('data/careers/occupations.json', () => {
 
   it('looks up an occupation well under 5 ms per query', () => {
     const queries = COVERAGE.flatMap((item) => [item.en, item.es]);
-    for (const query of queries) findOccupations(query, 'en', 3); // warm the JIT
+    for (const query of queries) table.find(query, 'en', 3); // warm the JIT
     const started = performance.now();
-    for (const query of queries) findOccupations(query, 'en', 3);
+    for (const query of queries) table.find(query, 'en', 3);
     const perQuery = (performance.now() - started) / queries.length;
     expect(perQuery).toBeLessThan(5);
   });
 
   it('returns facts that satisfy the CareerFacts contract', () => {
-    const [top] = findOccupations('software engineer', 'en');
+    const [top] = table.find('software engineer', 'en');
     expect(top).toBeDefined();
-    const facts = careerFacts(top?.id ?? '');
+    const facts = table.facts(top?.id ?? '');
     expect(facts.occupation.label.length).toBeGreaterThan(0);
     expect(facts.occupation.onet ?? facts.occupation.esco).toBeDefined();
     expect(facts.tasks.length).toBeGreaterThan(0);
     expect(facts.sourceUrl).toMatch(/^https?:\/\//);
-    const spanish = careerFacts(top?.id ?? '', 'es');
+    const spanish = table.facts(top?.id ?? '', 'es');
     expect(spanish.occupation.label.length).toBeGreaterThan(0);
     expect(spanish.tasks.length).toBeGreaterThan(0);
   });

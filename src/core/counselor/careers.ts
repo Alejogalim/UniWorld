@@ -1,4 +1,5 @@
-import type { CareerIdea, CounselorWeights } from '../contracts';
+import type { CareerFacts, CareerIdea, CounselorWeights, UiLang } from '../contracts';
+import { loadCareerTable } from '../careers';
 import type { CareerIdeaAI } from '../schemas';
 
 /** Slider dimensions, in the order the UI shows them. */
@@ -49,6 +50,28 @@ export function toCareerIdea(
     overall,
     batch,
   };
+}
+
+/**
+ * The minimum score for table facts to land on a card: 0.9 is an exact
+ * alternate title or a label holding every query word; partial token overlap
+ * never passes 0.6, so a loose match leaves `facts` null.
+ */
+export const CONFIDENT_CAREER_MATCH = 0.9;
+
+/**
+ * Facts from the bundled occupation table for a model-written title, in the
+ * student's UI language. The model never writes facts; a title that does not
+ * match a row confidently simply gets none.
+ */
+export async function careerFactsForTitle(
+  title: string,
+  lang: UiLang = 'en',
+): Promise<CareerFacts | null> {
+  const table = await loadCareerTable();
+  const [match] = table.find(title, lang, 1);
+  if (!match || match.score < CONFIDENT_CAREER_MATCH) return null;
+  return table.facts(match.id, lang);
 }
 
 /** Highest weighted fit first; ties keep the model's order (stable sort). */

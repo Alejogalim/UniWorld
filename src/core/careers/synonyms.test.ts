@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import raw from '../../../data/careers/occupations.json';
-import { findOccupations, LATAM_SYNONYMS } from './index';
+import { LATAM_SYNONYMS, loadCareerTable } from './index';
 import { normalizeText } from '../normalize';
 import type { CareerDataFile } from './types';
 
@@ -36,6 +36,7 @@ const QUERIES: { query: string; id: string }[] = [
   { query: 'ingeniero en computación', id: '15-1299.08' },
 ];
 
+const table = await loadCareerTable();
 const PINNED = new Set(LATAM_SYNONYMS.map((synonym) => normalizeText(synonym.query)));
 
 describe('LATAM_SYNONYMS', () => {
@@ -57,7 +58,7 @@ describe('LATAM_SYNONYMS', () => {
   it('sends each query to its canonical occupation', () => {
     const misses: string[] = [];
     for (const item of QUERIES) {
-      const [top] = findOccupations(item.query, 'es', 3);
+      const [top] = table.find(item.query, 'es', 3);
       if (!top || top.id !== item.id) {
         misses.push(`"${item.query}" -> ${top?.id ?? 'no match'} ${top?.label ?? ''}`);
       }
@@ -67,7 +68,7 @@ describe('LATAM_SYNONYMS', () => {
 
   it('scores pinned queries as exact hits and keeps them first', () => {
     for (const synonym of LATAM_SYNONYMS) {
-      const [top] = findOccupations(synonym.query, 'es', 3);
+      const [top] = table.find(synonym.query, 'es', 3);
       expect(top?.score).toBe(1);
       expect(top?.label.length).toBeGreaterThan(0);
     }
@@ -76,16 +77,16 @@ describe('LATAM_SYNONYMS', () => {
   it('does not hijack longer queries that merely share a word', () => {
     for (const query of ['contador de agua', 'contador de historias', 'gerente de marketing digital']) {
       expect(PINNED.has(normalizeText(query))).toBe(false);
-      expect(findOccupations(query, 'es', 1)[0]?.id).not.toBe('13-2011.00');
-      expect(findOccupations(query, 'es', 1)[0]?.id).not.toBe('11-2021.00');
+      expect(table.find(query, 'es', 1)[0]?.id).not.toBe('13-2011.00');
+      expect(table.find(query, 'es', 1)[0]?.id).not.toBe('11-2021.00');
     }
   });
 
   it('answers every Latin-American query under 5 ms', () => {
-    for (const item of QUERIES) findOccupations(item.query, 'es', 3); // warm the JIT
+    for (const item of QUERIES) table.find(item.query, 'es', 3); // warm the JIT
     const started = performance.now();
     for (let round = 0; round < 50; round++) {
-      for (const item of QUERIES) findOccupations(item.query, 'es', 3);
+      for (const item of QUERIES) table.find(item.query, 'es', 3);
     }
     const perQuery = (performance.now() - started) / (QUERIES.length * 50);
     expect(perQuery).toBeLessThan(5);

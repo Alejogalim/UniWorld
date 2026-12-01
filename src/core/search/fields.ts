@@ -7,7 +7,7 @@
  * maps, so a search never depends on a key to find a field.
  */
 import type { Profile, SearchInput } from '../contracts';
-import { findOccupations } from '../careers';
+import { loadCareerTable } from '../careers';
 import { callJson } from '../ai/json';
 import { createJobClient } from '../ai/index';
 import { fieldDerivationPrompt } from '../ai/prompts';
@@ -79,12 +79,13 @@ function fieldOfOccupation(id: string, label: string): string | null {
 }
 
 /** Deterministic fields for the career titles, deduped, in input order. */
-export function fieldsFromCareers(careers: string[]): string[] {
+export async function fieldsFromCareers(careers: string[]): Promise<string[]> {
+  const table = await loadCareerTable();
   const fields: string[] = [];
   for (const career of careers) {
     const trimmed = career.trim();
     if (!trimmed) continue;
-    const [match] = findOccupations(trimmed, 'en', 1);
+    const [match] = table.find(trimmed, 'en', 1);
     const field = match ? fieldOfOccupation(match.id, match.label) : null;
     if (field && !fields.includes(field)) fields.push(field);
     if (fields.length >= 3) break;
@@ -119,7 +120,7 @@ export async function deriveFields(
     };
   }
 
-  const derived = fieldsFromCareers(input.careers);
+  const derived = await fieldsFromCareers(input.careers);
   if (derived.length > 0) {
     return {
       fieldOfStudy: derived,
