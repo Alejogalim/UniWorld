@@ -11,7 +11,9 @@ All shared types live in `src/core/contracts.ts`. Only the planner edits it. Add
 | Sources | `SourceId`, `ProgrammeRow`, `ProgrammeQuery`, `FetchResult`, `FetchPort`, `SourceAdapter` | W1.B, W2.B, W3.A | AI-first candidate generation |
 | Country rules | `FeeStatus`, `RecognitionClass`, `RuleCitation`, `RuleVerdict<T>`, `RouteDeadline`, `CountryRulesResult` | W2.D | — |
 | Detail v2 | `ProgrammeDetail`, `Verdict`, `PersonalVerdict`, `DetailEvent` | W3.B | `UniDetail`, `finder.detail` |
-| API options | `counselor.send(…, opts?: { signal })`, `finder.detail(…, opts?: { refresh, signal })` | W1.C (send), W0.3 (detail) | — |
+| API options | `counselor.send(…, opts?: { signal })`, `finder.programme(…, opts?: { refresh, signal })` | W1.C (send), W0.3 (detail) | — |
+
+Status 2026-12-01: everything above exists at HEAD and is wired (W1–W3 merged); the new API methods landed as `finder.search(input, onEvent, { refresh, signal })` and `finder.programme(row, onEvent, { refresh, signal })`, and the old detail/search methods are gone. No stale items in this file.
 
 ## Decisions
 
@@ -19,7 +21,7 @@ All shared types live in `src/core/contracts.ts`. Only the planner edits it. Add
 - `ProgrammeRow` data is always "Data from <source>", never `verified`; only official pages produce `verified`.
 - `CheckedFact.quote` must be an excerpt of fetched page text, never model output.
 - `ProgrammeDetail` is diploma-neutral and shared across students; personal output is only `PersonalVerdict` + `CountryRulesResult`, computed on device.
-- New API methods (`finder.detailV2`, `finder.searchV2` or replacements) are added by the planner when W3 starts, with the old ones removed in the same wave.
+- New API methods (`finder.detailV2`, `finder.searchV2` or replacements) are added by the planner when W3 starts, with the old ones removed in the same wave. — Done (W3): they landed as `finder.search` and `finder.programme`; the old methods are gone.
 
 ## Change process
 

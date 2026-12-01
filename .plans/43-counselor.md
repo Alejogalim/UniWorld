@@ -108,9 +108,9 @@ Send `session_id` = counselor session id; Anthropic `cache_control` on the stabl
 
 ## Tasks
 
-- [ ] **W0.5 Eval harness v2** (scripts only, runs in parallel with W0.2–W0.4). First real baseline of today's quality and latency.
-- [ ] **W1.C Speed** (with AI plumbing): reasoning off + budgets + empty-reply guard; cache-friendly prompt layout + `session_id` + `cache_control`; provider preferences; pre-send chatter removed; watchdog + Stop; per-frame token rendering. Rust shared HTTP client comes from W1.B. Gate: harness shows TTFT p50 ≤ 0.8 s.
-- [ ] **W2.C Quality**: stepper removed, coverage gate, rules above, one call per turn with structured profile update, profile facts on the profile + editable chips, careers v2 (streamed, safe/stretch, facts, next steps, refinement), career → finder wiring. O*NET/ESCO table built in W2.B. Gate: harness quality score above baseline on every persona, no TTFT regression.
+- [x] **W0.5 Eval harness v2** (scripts only, runs in parallel with W0.2–W0.4). First real baseline of today's quality and latency.
+- [x] **W1.C Speed** (with AI plumbing): reasoning off + budgets + empty-reply guard; cache-friendly prompt layout + `session_id` + `cache_control`; provider preferences; pre-send chatter removed; watchdog + Stop; per-frame token rendering. Rust shared HTTP client comes from W1.B. Gate: harness shows TTFT p50 ≤ 0.8 s.
+- [x] **W2.C Quality**: stepper removed, coverage gate, rules above, one call per turn with structured profile update, profile facts on the profile + editable chips, careers v2 (streamed, safe/stretch, facts, next steps, refinement), career → finder wiring. O*NET/ESCO table built in W2.B. Gate: harness quality score above baseline on every persona, no TTFT regression.
 - [ ] **W4.1 Bake-off**: Haiku 5.5, DeepSeek V4.1 Flash (reasoning off), GPT-6 Luna on the full persona set; pick the chat model on quality first, then TTFT, then cost.
 
 ## Contract changes (planner, W0.1)

@@ -186,12 +186,32 @@ W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-groundi
 - [ ] Detail cost: fewer paid searches (better official programme discovery) to reach ≤ $0.003 per open; measure the BP outbound-link path in the app.
 - [ ] 2D map: pan clamp at fit, DPR change on monitor switch, labelled markers.
 
+### W6 — user-reported fixes (2026-12-01)
+
+- [x] Programme detail: IB subject parsing for KMK rule (any A/B language, IB social-science titles); unreadable subjects ask instead of "Not yet".
+- [x] Programme detail: listing data (DAAD/BP) fills duration, language, start dates as "Listing data" facts; official value wins, disagreement = Conflicting; footer duplicate removed.
+- [x] Programme detail: DAAD rows discover the official programme page from the free DAAD page (0 paid searches); fee row suppressed when rules give the fee; raw i18n keys and lowercase fee sentence fixed.
+- [x] Counselor opening question rewritten (en/es/vi).
+- [x] Lag: screens swap without the 180 ms route fade, sky holds on Finder, Settings/My unis prefetched, country filter indexed once, chat composer measures once; sky is one opaque layer (haze merged). WebKitGTK prod: chat typing p95 19 → 11 ms, Finder dock 35 → 20–22 ms, navigation to Settings/Counselor 116/220 → 34/25 ms. Report `.plans/w6-perf-report.md`.
+
+### Still open (2026-12-01)
+
+- [ ] Live check in the app (needs paid calls, ask the user first): DAAD detail page facts + official link, IB verdict, AI streaming/cancel over the Rust client, CommandCode `reasoning_effort: off`.
+- [ ] Finder dock typing p95 20–22 ms vs 20 ms target: the remaining cost is the full-window globe; decide whether to pause/shrink it while typing.
+- [ ] IB subject titles in Spanish/German are asked, not translated.
+- [ ] Re-measure detail cost per open after the DAAD discovery fix; target ≤ $0.003.
+- [ ] 2D map: DPR change on monitor switch, labelled markers.
+- [ ] CountryRules for the remaining Bachelorsportal countries (12 done); US College Scorecard adapter (named in W2.B2, not built).
+- [ ] Commit result artifacts for W1.C, W2.C, W3.A, W3.B numbers (today prose only).
+- [ ] Decide the unmerged pre-plan branches `feat/finder-globe-framing` and `design/logo-options`.
+
 ### W4 — quality and shipping
 
 - [ ] W4.1 Counselor model bake-off (Haiku 5.5, DeepSeek V4.1 Flash, GPT-6 Luna; reasoning off) with harness v2.
 - [ ] W4.2 Finder evals per BP country sample; committed baseline; CI gates for the targets above.
 - [ ] W4.3 X2: move SQL behind Rust commands, remove `sql:allow-execute` from the webview.
 - [ ] W4.4 Installers tested on a weak Windows laptop, Linux, macOS.
+  - Windows checks from `.plans/w0-2-spike-report.md` (7 items) and the updater signing key are part of this.
 
 ### Later
 
