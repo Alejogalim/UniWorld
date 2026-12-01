@@ -155,6 +155,7 @@ Monochrome first. Ember is the only colour, and it is spent in named places.
 | --star-alpha / --star-density | 0.9 / 1 | 1 / 1 |
 | --star-twinkle-core / -glow | black at 60% / black at 14% | white at 60% / white at 27% |
 | --star-shoot | #0a0a0a | #ffffff |
+| --haze-alpha | 0.3 | 0.14 |
 | `--land` | `#d9d9d9` | `#26262a` |
 
 ### Contrast
@@ -259,7 +260,7 @@ Gradients and glows are allowed in these places and nowhere else:
 2. **Ember panel (`.panel-ember`).** The glow is outside the box only, and static: dark has a soft halo around the whole card (a 1px rim ring, ember-1 at 45% over 44px, ember-0 at 55% over 60px, offset 14px down). There is no inner wash and no fade-in. Light has a softer halo: a 1px ember-1 ring at 22%, ember-1 at 30% over 40px, ember-0 at 35% over 48px, offset 14px down. One per screen.
 3. **Primary button (`.ember-button`).** A vertical gradient in both themes, and in dark a soft ember glow on hover and focus.
 4. **Large numerals (`.numeral-ember`).** Ink to ember-2 (dark) or to signal (light) over the lower half of the glyph.
-5. **Ambient haze (`.ambient-haze`).** One static glow behind the content and above the stars, never animated. Both themes glow from the bottom centre: `radial-gradient(60% 45% at 50% 100%, ember-1, transparent 70%)`. Dark: opacity 0.14. Light: opacity 0.3, a bit stronger so it reads on paper. Light peak about `#f9c7b4`.
+5. **Ambient haze (the star canvas background).** One static glow behind the content, never animated. It is the CSS background of the sky canvas, over its `--background` ground and under the stars the canvas draws: one element, one layer. Both themes glow from the bottom centre: `radial-gradient(60% 45% at 50% 100%, ember-1, transparent 70%)`, with the strength folded into the colour at `--haze-alpha`: dark 0.14, light 0.3 (a bit stronger so it reads on paper; light peak about `#f9c7b4`).
 6. **Toggle on, and the progress dot (`.ember-fill`).** Dark: the ember gradient. Light: flat signal.
 7. **Globe atmosphere.** Dark: an ember rim on the sphere's edge (`mix(ocean, ember, 0.85)`, altitude 0.2). Light: a peach rim (`mix(ocean, ember, 0.35)`, altitude 0.12).
 8. **Rail over the Atlas globe (`.app-rail--over-globe`).** A static horizontal wash, the ground colour at 70% to transparent, so the rail icons stay legible over the globe. Atlas only; never blurred, never animated.
@@ -271,16 +272,16 @@ Everything else is flat. Nothing that glows is animated.
 Implemented in `src/ui/layout/Starfield.tsx` (one static canvas plus a few DOM elements) and `src/index.css` (`.star-field`, `.star-twinkles`, `.star-twinkle`, `.star-shoot`). Mounted once in `AppShell`.
 
 - **Why this design:** the earlier CSS-tile starfield (animated, oversized layers) measured 9 fps in the real app on software WebKitGTK, against 62 fps with the stars hidden. Every full-window animated layer cost about 20 ms per frame in that compositor. A drifting canvas repaints the whole window on every frame, so the sky no longer drifts at all.
-- **Method:** a single `<canvas>` fixed behind everything (`pointer-events: none`, `aria-hidden`, `contain: strict`). Its backing store is the viewport at device pixel ratio 1, so the CSS size equals the backing size. The stars are drawn once on mount and again after a 200 ms debounced resize. Nothing redraws on a timer or a frame loop.
+- **Method:** one **opaque** `<canvas>` fixed behind everything (`pointer-events: none`, `aria-hidden`, `contain: strict`). Its CSS background is the ground (`--background`) plus the ember haze gradient; its pixels are the stars. Being opaque, the layer is copied by the compositor instead of blended, and the whole sky is one element instead of three stacked full-window layers. Its backing store is the viewport at device pixel ratio 1, so the CSS size equals the backing size. The stars are drawn once on mount and again after a 200 ms debounced resize or a theme change. Nothing redraws on a timer or a frame loop.
 - **Twinkles:** ten small absolutely positioned dots (`.star-twinkle`, 12 px: a sharp core of radius 1.3 px over a soft glow out to 6 px, colours from the tokens) in a fixed wrapper. Each animates only `opacity`, pulsing gently between 0.6 and 1, over 5 to 9 s with a random negative delay so they are staggered.
 - **Shooting star:** one thin streak (`.star-shoot`, 80 by 1.5 px, rotated 25 degrees). Every 30 to 60 s, at random, it starts from a random point in the upper 60% of the window and moves 320 px along its angle over 900 ms, animating only `transform` and `opacity` through the Web Animations API. No timer runs while paused.
-- **Pauses:** `document.hidden` or window blur freezes the twinkles (`is-paused` on the wrapper) and stops the shooting-star timer; focus or visibility resumes both. `prefers-reduced-motion` renders the static canvas only, with no twinkles and no shooting star. A theme change tears the sky down and draws it again with the new tokens.
+- **Pauses:** `document.hidden` or window blur freezes the twinkles (`is-paused` on the wrapper) and stops the shooting-star timer; focus or visibility resumes both. **The Atlas holds the sky too:** while the Finder is on screen the globe owns the motion, so the twinkles and the shooting star are held (an animating layer over the globe's full-window WebGL canvas recomposited the window at 41 ms/frame; held, it is 16 ms). `prefers-reduced-motion` renders the static canvas only, with no twinkles and no shooting star. A theme change tears the sky down and draws it again with the new tokens.
 - **Density:** one star per 7 000 px² (about 300 on 1920 x 1080), split 55%, 30% and 15% across three depth layers. Radii 0.5, 0.9 and 1.3 px. Light multiplies the count by `--star-density` (1, the same count as dark).
 - **Alpha:** random per star within its layer's range: far 0.14 to 0.22, mid 0.18 to 0.27, near 0.22 to 0.32. The owner chose visible stars over the strict text-contrast cap that earlier builds used (0.15). Light multiplies every alpha by `--star-alpha` (0.9).
 - **Contrast note:** the stars are decorative. A star under a text glyph may locally dip below 4.5:1 by design (see the contrast table); the owner chose visibility over a per-pixel text target.
 - **Colour:** `--star-base` and `--star-warm` (about 15% of stars), read once per activation. Dark: white and `#fff4ea`. Light: near-black `#0a0a0a` specks, with warm-brown `#4a2c1e` on about 15%. The twinkles use `--star-twinkle-core` / `--star-twinkle-glow` (white in dark, black in light) and the shooting star fades to `--star-shoot` (white in dark, near-black in light).
 - **Always on:** the stars are always drawn, in both themes. There is no toggle and no setting.
-- **Layer:** `z-index: -2` inside the isolated shell, under the ambient haze (`-1`), the rail, the header and the content.
+- **Layer:** the canvas at `z-index: -2` inside the isolated shell, under the rail, the header and the content; the twinkle wrapper (`-2`) is the only other element of the sky. Two layers, not three: the ground and the haze used to be separate full-window layers, and every repaint blended all of them again. Measured on software WebKitGTK (941 x 1176 device px): one keystroke in the counselor cost 19 ms before and 11 ms after, and one keystroke in the Atlas dock — over the globe's WebGL canvas — 35 ms before and 20 ms after.
 
 ## Logo
 
