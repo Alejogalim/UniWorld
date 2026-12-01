@@ -382,8 +382,87 @@ const CASES: Case[] = [
     },
   },
   {
-    name: 'AT · no CountryRules yet: no recognition, fee or visa claim',
+    name: 'AT · IB from Colombia pays the non-EU rate',
     programme: 'at',
+    profile: 'ibKnown',
+    expect: {
+      recognition: [RECOGNITION.unknown],
+      grades: [{ verdict: 'meets', key: 'programme.verdictText.grades.meets' }],
+      language: [{ verdict: 'meets', key: 'programme.verdictText.language.sameMeets' }],
+      fees: [FEES('international')],
+      visa: [VISA.required],
+    },
+  },
+  {
+    name: 'AT · German national has the same fee status as Austrians',
+    programme: 'at',
+    profile: 'euGerman',
+    expect: {
+      recognition: [RECOGNITION.unknown],
+      language: [{ verdict: 'meets', key: 'programme.verdictText.language.sameMeets' }],
+      fees: [FEES('eu')],
+      visa: [VISA.notRequired],
+    },
+  },
+  {
+    name: 'AT · no nationality asks for it before deciding the fee',
+    programme: 'at',
+    profile: 'noNationality',
+    expect: {
+      recognition: [RECOGNITION.unknown],
+      grades: [{ verdict: 'meets', key: 'programme.verdictText.grades.meets' }],
+      language: [{ verdict: 'meets', key: 'programme.verdictText.language.sameMeets' }],
+      fees: [{ verdict: 'needs_answer', key: 'programme.verdictText.fees.need', needs: ['nationalities'] }],
+      visa: [{ verdict: 'needs_answer', key: 'programme.verdictText.visa.need', needs: ['nationalities'] }],
+    },
+  },
+  {
+    name: 'AT · unknown profile asks, never refuses',
+    programme: 'at',
+    profile: 'unknown',
+    expect: {
+      recognition: [{ verdict: 'needs_answer', key: 'programme.verdictText.recognition.unknown', needs: ['diploma'] }],
+      language: [{ verdict: 'needs_answer', key: 'programme.verdictText.language.needTest', needs: ['languageTests'] }],
+      fees: [{ verdict: 'needs_answer', key: 'programme.verdictText.fees.need', needs: ['nationalities'] }],
+      visa: [{ verdict: 'needs_answer', key: 'programme.verdictText.visa.need', needs: ['nationalities'] }],
+    },
+  },
+  {
+    name: 'CH · German national still pays the international rate',
+    programme: 'ch',
+    profile: 'euGerman',
+    expect: {
+      recognition: [RECOGNITION.unknown],
+      language: [{ verdict: 'meets', key: 'programme.verdictText.language.sameMeets' }],
+      fees: [FEES('international')],
+      visa: [VISA.notRequired],
+    },
+  },
+  {
+    name: 'DK · German national pays the EU rate',
+    programme: 'dk',
+    profile: 'euGerman',
+    expect: {
+      recognition: [RECOGNITION.unknown],
+      language: [{ verdict: 'meets', key: 'programme.verdictText.language.sameMeets' }],
+      fees: [FEES('eu')],
+      visa: [VISA.notRequired],
+    },
+  },
+  {
+    name: 'PL · German national pays the EU rate',
+    programme: 'pl',
+    profile: 'euGerman',
+    expect: {
+      recognition: [RECOGNITION.unknown],
+      language: [{ verdict: 'meets', key: 'programme.verdictText.language.sameMeets' }],
+      fees: [FEES('eu')],
+      visa: [VISA.notRequired],
+    },
+  },
+  {
+    name: 'JP · no CountryRules yet: no recognition, fee or visa claim',
+    programme: 'jp',
     profile: 'ibKnown',
     expect: {
       grades: [{ verdict: 'meets', key: 'programme.verdictText.grades.meets' }],
@@ -391,8 +470,8 @@ const CASES: Case[] = [
     },
   },
   {
-    name: 'CH · no CountryRules yet: no recognition, fee or visa claim',
-    programme: 'ch',
+    name: 'KR · no CountryRules yet: no recognition, fee or visa claim',
+    programme: 'kr',
     profile: 'ibKnown',
     expect: {
       grades: [{ verdict: 'meets', key: 'programme.verdictText.grades.meets' }],
@@ -493,7 +572,11 @@ function main(): void {
       assert.ok(verdicts.every((verdict) => verdict.verdict !== 'not_yet'), `${testCase.name}: no not_yet`);
       for (const verdict of verdicts) {
         if (verdict.verdict === 'needs_answer') {
-          assert.ok(verdict.needs && verdict.needs.length > 0, `${testCase.name}: a question names what to ask`);
+          // Recognition can ask the university itself (no profile field settles it); every other
+          // question must name the profile field the student can fill in.
+          if (verdict.item !== 'recognition') {
+            assert.ok(verdict.needs && verdict.needs.length > 0, `${testCase.name}: a question names what to ask`);
+          }
           unknownInputs += 1;
         }
       }

@@ -1,7 +1,7 @@
 /**
  * Finder eval (plan W4.2): the source-first pipeline over a recorded Bachelorsportal sample.
  *
- * Twenty countries (the 12 with CountryRules plus 8 more), one recorded listing page each. The
+ * Twenty countries, every one with CountryRules, one recorded listing page each. The
  * real BP adapter maps the payload, the real engine merges, filters and orders; the one AI rank
  * call is disabled because this process has no key, so ranking falls back to its deterministic
  * order and the eval can assert it twice. Nothing here touches the network: `FixtureFetch` only
@@ -35,7 +35,7 @@ import { SAMPLE_COUNTRIES, SAMPLE_FIELD } from './fixtures/bp/sample';
 
 const FIXTURE_DIR = join(import.meta.dir, 'fixtures', 'bp');
 const NOW = Date.parse('2026-11-30T00:00:00.000Z');
-const COUNTRIES_WITH_RULES = 12;
+const COUNTRIES_WITH_RULES = 20;
 
 const PROFILE: Profile = {
   name: 'Ana',
@@ -148,9 +148,9 @@ async function main(): Promise<void> {
   });
   const engine = createSearchEngine({ deps: deps(), fetch: fetchPort, route: () => [adapter] });
 
-  assert.equal(SAMPLE_COUNTRIES.length, 20, 'the sample is 12 rule countries plus 8 more');
+  assert.equal(SAMPLE_COUNTRIES.length, 20, 'the sample is twenty Bachelorsportal countries');
   const withRules = SAMPLE_COUNTRIES.filter((country) => evaluateCountryRules(country, PROFILE) !== null);
-  assert.equal(withRules.length, COUNTRIES_WITH_RULES, 'the sample keeps the 12 CountryRules countries');
+  assert.equal(withRules.length, COUNTRIES_WITH_RULES, 'every sampled country has CountryRules');
 
   let totalRows = 0;
   let freeRows = 0;

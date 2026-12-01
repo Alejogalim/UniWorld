@@ -216,6 +216,42 @@ export const PROGRAMMES = {
     '2027-autumn',
     '2027-04-30',
   ),
+  dk: programme(
+    'Technical University of Denmark',
+    'DK',
+    'https://www.dtu.dk/english/education/bachelor/computer-science',
+    [requirement('IB', 'At least 34 points.', 'https://www.dtu.dk/english/education/bachelor/computer-science')],
+    [language('IELTS', 6.5, 'https://www.dtu.dk/english/education/bachelor/computer-science')],
+    '2027-autumn',
+    '2027-01-15',
+  ),
+  pl: programme(
+    'University of Warsaw',
+    'PL',
+    'https://www.uw.edu.pl/en/education/computer-science',
+    [requirement('IB', 'At least 32 points.', 'https://www.uw.edu.pl/en/education/computer-science')],
+    [language('IELTS', 6.0, 'https://www.uw.edu.pl/en/education/computer-science')],
+    '2027-autumn',
+    '2027-07-01',
+  ),
+  jp: programme(
+    'University of Tokyo',
+    'JP',
+    'https://www.u-tokyo.ac.jp/en/prospective-students/undergraduate.html',
+    [requirement('IB', 'At least 38 points.', 'https://www.u-tokyo.ac.jp/en/prospective-students/undergraduate.html')],
+    [language('IELTS', 7.0, 'https://www.u-tokyo.ac.jp/en/prospective-students/undergraduate.html')],
+    '2027-autumn',
+    '2027-01-10',
+  ),
+  kr: programme(
+    'Seoul National University',
+    'KR',
+    'https://en.snu.ac.kr/admission/undergraduate',
+    [requirement('IB', 'At least 36 points.', 'https://en.snu.ac.kr/admission/undergraduate')],
+    [language('IELTS', 6.5, 'https://en.snu.ac.kr/admission/undergraduate')],
+    '2027-spring',
+    '2027-01-05',
+  ),
 } satisfies Record<string, ProgrammeDetail>;
 
 const IB_DIPLOMA: Diploma = { kind: 'IB', country: 'CO', name: 'International Baccalaureate' };
