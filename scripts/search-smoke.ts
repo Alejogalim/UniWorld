@@ -4,9 +4,13 @@
  *   bun scripts/search-smoke.ts
  *   bun scripts/search-smoke.ts --json
  *
- * Six real queries with a test profile (Colombian, IB, English C1). For each it reports the time
- * to the first preview rows, the time to the ranked order, the row count, the sources used, the AI
- * calls and the estimated cost (monthly cap for a search: $0.03).
+ * Six countries, one field each, with a test profile (Colombian, IB, English C1). For each it
+ * reports the time to the first preview rows, the time to the ranked order, the row count, the
+ * sources used, the AI calls and the estimated cost (cap for a search: $0.03).
+ *
+ * The `plan`/`rank` jobs run on CommandCode; the run reads no OpenRouter key, so no paid web
+ * search can happen. CommandCode reports tokens, not dollars, so the cost is priced at the
+ * DeepSeek V4.1 Flash list price (`FALLBACK_PRICING`).
  */
 import type {
   FetchPort,
@@ -31,6 +35,7 @@ import { createStudyinfoAdapter } from '../src/core/sources/studyinfo';
 import { MemorySourceCache } from '../src/core/sources/cache';
 import { createSearchEngine } from '../src/core/search/index';
 import { readKeychainKey } from './eval/keys';
+import { FALLBACK_PRICING, UsageMeter } from './eval/budget';
 import type { TokenUsage } from '../src/core/ai/types';
 
 const COST_CAP_USD = 0.03;
@@ -85,19 +90,16 @@ const liveFetch: FetchPort = {
 };
 
 /**
- * Reads the real keys from the environment, including CommandCode; when a variable is absent the
- * app's keychain entry is read through `secret-tool` (never printed). Same order as detail-smoke.
+ * CommandCode only. The Finder here is source-first and its `plan`/`rank` jobs run on CommandCode,
+ * so this smoke never reads an OpenRouter key: the paid web search cannot run by accident (cost
+ * rule) and a run that needed it would fail visibly instead of spending money.
  */
 const secrets: SecretStore = {
   async get(provider: Provider): Promise<string | null> {
-    const fromEnv =
-      provider === 'openrouter'
-        ? process.env.OPENROUTER_API_KEY
-        : provider === 'commandcode'
-          ? process.env.COMMANDCODE_API_KEY
-          : process.env.OPENCODE_API_KEY;
+    if (provider !== 'commandcode') return null;
+    const fromEnv = process.env.COMMANDCODE_API_KEY;
     if (fromEnv?.trim()) return fromEnv.trim();
-    return readKeychainKey(provider) || null;
+    return readKeychainKey('commandcode') || null;
   },
 };
 
@@ -153,8 +155,8 @@ const QUERIES: Query[] = [
     input: { careers: ['Nursing'], scope: { kind: 'countries', codes: ['AU'] }, filters: baseFilters },
   },
   {
-    name: 'Business / Europe',
-    input: { careers: ['Business'], scope: { kind: 'continent', continent: 'Europe' }, filters: baseFilters },
+    name: 'Business / Netherlands',
+    input: { careers: ['Business'], scope: { kind: 'countries', codes: ['NL'] }, filters: baseFilters },
   },
   {
     name: 'Psychology / US, free only',
@@ -174,6 +176,8 @@ interface Result {
   rows: number;
   sources: string[];
   aiCalls: number;
+  promptTokens: number;
+  completionTokens: number;
   costUsd: number;
   examples: string[];
   error: string | null;
@@ -188,7 +192,9 @@ async function runQuery(query: Query): Promise<Result> {
   let ranked: RankedProgramme[] = [];
   let usage: { sources: number; rows: number; aiCalls: number; ms: number } | undefined;
   let error: string | null = null;
-  let costUsd = 0;
+  /** One meter per query: CommandCode repeats a cumulative usage object in every chunk. */
+  const meter = new UsageMeter();
+  let providerCostUsd = 0;
   const table = adapters();
 
   const deps: CoreDeps = {
@@ -203,7 +209,8 @@ async function runQuery(query: Query): Promise<Result> {
     fetch: liveFetch,
     route: (code) => (COUNTRY_ROUTES[code] ?? ['bachelorsportal']).map((id) => table[id]).filter((a): a is SourceAdapter => Boolean(a)),
     onAiUsage: (value: TokenUsage) => {
-      costUsd += value.costUsd ?? 0;
+      meter.add(value);
+      providerCostUsd += value.costUsd ?? 0;
     },
   });
 
@@ -232,7 +239,10 @@ async function runQuery(query: Query): Promise<Result> {
     rows: usage?.rows ?? ranked.length,
     sources: sources.length > 0 ? sources : [],
     aiCalls: usage?.aiCalls ?? 0,
-    costUsd,
+    promptTokens: meter.promptTokens,
+    completionTokens: meter.completionTokens,
+    // A gateway that reports no cost is priced from its tokens at the list price.
+    costUsd: providerCostUsd > 0 ? providerCostUsd : meter.usd(FALLBACK_PRICING),
     examples: ranked.slice(0, 3).map(
       (entry) =>
         `${entry.row.university.name} — ${entry.row.title}\n      why: ${entry.whyFits}` +
@@ -255,7 +265,8 @@ async function main(): Promise<void> {
       `  first rows ${result.firstRowsMs ?? '—'} ms · first ranked ${result.firstRankedMs ?? '—'} ms · ` +
         `final ranked ${result.rankedMs ?? '—'} ms · ` +
         `${result.rows} rows · ${result.sources.length} sources · ${result.aiCalls} AI calls · ` +
-        `$${result.costUsd.toFixed(4)}${withinCap ? '' : ' OVER CAP'}${ok ? '' : ' NO ROWS'}`,
+        `${result.promptTokens}+${result.completionTokens} tokens · ` +
+        `$${result.costUsd.toFixed(5)}${withinCap ? '' : ' OVER CAP'}${ok ? '' : ' NO ROWS'}`,
     );
     if (result.error) console.error(`  error: ${result.error}`);
     for (const example of result.examples) console.error(`  · ${example}`);

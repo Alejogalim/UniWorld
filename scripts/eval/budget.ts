@@ -1,4 +1,5 @@
 import type { HttpClient } from '../../src/core/ports';
+import type { TokenUsage } from '../../src/core/ai/types';
 import { OPENROUTER_BASE_URL } from '../../src/core/config';
 
 /** Per-token prices in USD, from OpenRouter's public catalogue. */
@@ -12,6 +13,52 @@ export interface Pricing {
  * price, so the estimate stays in the right order of magnitude.
  */
 export const FALLBACK_PRICING: Pricing = { promptPerToken: 0.000000051, completionPerToken: 0.000000567 };
+
+/**
+ * CommandCode reports one cumulative `usage` object in *every* stream chunk. Counting each report
+ * would multiply a call's cost by its chunk count, so a call counts once, as its last report, and a
+ * new call is recognised by its totals dropping back to the start.
+ */
+export class UsageMeter {
+  private committedPrompt = 0;
+  private committedCompletion = 0;
+  private callPrompt = 0;
+  private callCompletion = 0;
+  private seenTotal = -1;
+
+  add(usage: TokenUsage): void {
+    const prompt = usage.promptTokens ?? 0;
+    const completion = usage.completionTokens ?? 0;
+    const total = prompt + completion;
+    if (this.seenTotal >= 0 && total < this.seenTotal) {
+      this.committedPrompt += this.callPrompt;
+      this.committedCompletion += this.callCompletion;
+    }
+    this.callPrompt = prompt;
+    this.callCompletion = completion;
+    this.seenTotal = total;
+  }
+
+  get promptTokens(): number {
+    return this.committedPrompt + this.callPrompt;
+  }
+
+  get completionTokens(): number {
+    return this.committedCompletion + this.callCompletion;
+  }
+
+  usd(pricing: Pricing = FALLBACK_PRICING): number {
+    return this.promptTokens * pricing.promptPerToken + this.completionTokens * pricing.completionPerToken;
+  }
+
+  reset(): void {
+    this.committedPrompt = 0;
+    this.committedCompletion = 0;
+    this.callPrompt = 0;
+    this.callCompletion = 0;
+    this.seenTotal = -1;
+  }
+}
 
 /** Rough token count for text the provider client does not measure. */
 export function estimateTokens(chars: number): number {

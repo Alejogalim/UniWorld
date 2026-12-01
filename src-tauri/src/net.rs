@@ -470,6 +470,60 @@ impl Utf8Chunker {
     }
 }
 
+/// The streaming loop shared by `net_stream` and its tests: execute the request, emit the head,
+/// forward the body chunk by chunk (UTF-8 boundaries respected) and finish with `Done`. A 4xx/5xx
+/// is not an error here: the status goes out on the head and the provider's error body follows as
+/// chunks, which is what the SSE reader needs to build a readable failure.
+async fn stream_events(
+    client: &reqwest::Client,
+    request: reqwest::Request,
+    cancel: Option<Arc<AtomicBool>>,
+    send: &(dyn Fn(StreamEvent) + Send + Sync),
+) -> Result<(), String> {
+    let mut response = match &cancel {
+        Some(flag) => {
+            tokio::select! {
+                biased;
+                _ = cancelled(flag) => return Err("cancelled".to_string()),
+                r = client.execute(request) => r.map_err(|e| format!("request: {e}"))?,
+            }
+        }
+        None => client.execute(request).await.map_err(|e| format!("request: {e}"))?,
+    };
+    send(StreamEvent::Head {
+        status: response.status().as_u16(),
+        url: response.url().to_string(),
+    });
+    let mut chunker = Utf8Chunker::new();
+    loop {
+        let next = match &cancel {
+            Some(flag) => {
+                tokio::select! {
+                    biased;
+                    _ = cancelled(flag) => return Err("cancelled".to_string()),
+                    c = response.chunk() => c.map_err(|e| format!("read: {e}"))?,
+                }
+            }
+            None => response.chunk().await.map_err(|e| format!("read: {e}"))?,
+        };
+        match next {
+            Some(bytes) => {
+                let text = chunker.push(&bytes);
+                if !text.is_empty() {
+                    send(StreamEvent::Chunk { data: text });
+                }
+            }
+            None => break,
+        }
+    }
+    let tail = chunker.finish();
+    if !tail.is_empty() {
+        send(StreamEvent::Chunk { data: tail });
+    }
+    send(StreamEvent::Done);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn net_stream(
     state: State<'_, NetState>,
@@ -490,48 +544,10 @@ pub async fn net_stream(
         let request = build(&state.client, &req, stream_timeout_of(req.timeout_ms))?
             .build()
             .map_err(|e| format!("request: {e}"))?;
-        let mut response = match &cancel {
-            Some(flag) => {
-                tokio::select! {
-                    biased;
-                    _ = cancelled(flag) => return Err("cancelled".to_string()),
-                    r = state.client.execute(request) => r.map_err(|e| format!("request: {e}"))?,
-                }
-            }
-            None => state.client.execute(request).await.map_err(|e| format!("request: {e}"))?,
-        };
-        let _ = channel.send(StreamEvent::Head {
-            status: response.status().as_u16(),
-            url: response.url().to_string(),
-        });
-        let mut chunker = Utf8Chunker::new();
-        loop {
-            let next = match &cancel {
-                Some(flag) => {
-                    tokio::select! {
-                        biased;
-                        _ = cancelled(flag) => return Err("cancelled".to_string()),
-                        c = response.chunk() => c.map_err(|e| format!("read: {e}"))?,
-                    }
-                }
-                None => response.chunk().await.map_err(|e| format!("read: {e}"))?,
-            };
-            match next {
-                Some(bytes) => {
-                    let text = chunker.push(&bytes);
-                    if !text.is_empty() {
-                        let _ = channel.send(StreamEvent::Chunk { data: text });
-                    }
-                }
-                None => break,
-            }
-        }
-        let tail = chunker.finish();
-        if !tail.is_empty() {
-            let _ = channel.send(StreamEvent::Chunk { data: tail });
-        }
-        let _ = channel.send(StreamEvent::Done);
-        Ok(())
+        stream_events(&state.client, request, cancel.clone(), &|event| {
+            let _ = channel.send(event);
+        })
+        .await
     }
     .await;
     state.unregister(req.id.as_deref());
@@ -698,6 +714,181 @@ mod tests {
         // of the chunk emitted; the old code held the whole chunk back.
         assert_eq!(chunker.push(&[0xff, b'a', b'b']), "\u{fffd}ab");
         assert!(chunker.pending.is_empty());
+    }
+
+    /// A one-shot HTTP/1.1 server on the loopback interface, returning its URL. The stream tests
+    /// drive `stream_events` directly, so the URL policy (`checked_url`, which refuses loopback by
+    /// design) is not in the path: they cover the wire handling — chunk framing, UTF-8 boundaries,
+    /// cancellation and a provider error body.
+    fn serve_once(respond: impl FnOnce(&mut std::net::TcpStream) + Send + 'static) -> String {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
+        let port = listener.local_addr().expect("local addr").port();
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                // Drain the request head; these tests send no body worth parsing.
+                let mut head = Vec::new();
+                let mut byte = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") {
+                    match stream.read(&mut byte) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => head.push(byte[0]),
+                    }
+                }
+                let _ = respond(&mut stream);
+                let _ = stream.flush();
+            }
+        });
+        format!("http://127.0.0.1:{port}/stream")
+    }
+
+    fn send_head(stream: &mut std::net::TcpStream, status: &str, extra: &str) {
+        use std::io::Write;
+        write!(stream, "HTTP/1.1 {status}\r\nconnection: close\r\n{extra}\r\n").expect("head");
+        stream.flush().expect("flush head");
+    }
+
+    fn send_chunk(stream: &mut std::net::TcpStream, data: &[u8]) {
+        use std::io::Write;
+        write!(stream, "{:x}\r\n", data.len()).expect("chunk size");
+        stream.write_all(data).expect("chunk");
+        stream.write_all(b"\r\n").expect("chunk end");
+        stream.flush().expect("flush chunk");
+    }
+
+    fn collect(events: &Arc<Mutex<Vec<StreamEvent>>>) -> Vec<StreamEvent> {
+        std::mem::take(&mut *events.lock().expect("events"))
+    }
+
+    #[tokio::test]
+    async fn stream_forwards_chunks_and_holds_utf8_boundaries() {
+        let url = serve_once(|stream| {
+            send_head(
+                stream,
+                "200 OK",
+                "content-type: text/event-stream\r\ntransfer-encoding: chunked\r\n",
+            );
+            send_chunk(stream, b"data: {\"delta\":\"h");
+            // `é` split across two TCP chunks: the reader must hold the lead byte, not replace it.
+            send_chunk(stream, &[0xc3]);
+            send_chunk(stream, &[0xa9, b'"', b'}', b'\n', b'\n']);
+            send_chunk(stream, b"data: [DONE]\n\n");
+            use std::io::Write;
+            stream.write_all(b"0\r\n\r\n").expect("last chunk");
+        });
+
+        let state = NetState::new(Pacing::default()).expect("state");
+        let request = state.client.get(&url).build().expect("request");
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let sink = events.clone();
+        stream_events(&state.client, request, None, &move |event| {
+            sink.lock().expect("events").push(event)
+        })
+        .await
+        .expect("stream completes");
+
+        let events = collect(&events);
+        let heads: Vec<_> = events.iter().filter(|e| matches!(e, StreamEvent::Head { .. })).collect();
+        assert_eq!(heads.len(), 1, "exactly one head");
+        assert!(
+            matches!(heads[0], StreamEvent::Head { status: 200, .. }),
+            "the provider status goes out on the head"
+        );
+        assert!(matches!(events.last(), Some(StreamEvent::Done)), "stream ends with Done");
+        let text: String = events
+            .iter()
+            .filter_map(|event| match event {
+                StreamEvent::Chunk { data } => Some(data.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(text, "data: {\"delta\":\"hé\"}\n\ndata: [DONE]\n\n");
+        assert!(!text.contains('\u{fffd}'), "no replacement character at a chunk boundary");
+    }
+
+    #[tokio::test]
+    async fn cancel_mid_stream_stops_the_read() {
+        let url = serve_once(|stream| {
+            use std::io::Write;
+            // Only the first event arrives; the rest would come seconds later.
+            send_head(stream, "200 OK", "content-type: text/event-stream\r\ncontent-length: 100000\r\n");
+            stream.write_all(b"data: first\n\n").expect("first event");
+            stream.flush().expect("flush first event");
+            std::thread::sleep(Duration::from_secs(5));
+            let _ = stream.write_all(b"data: never\n\n");
+        });
+
+        let state = NetState::new(Pacing::default()).expect("state");
+        let request = state.client.get(&url).build().expect("request");
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let flag = Arc::new(AtomicBool::new(false));
+        let sink = events.clone();
+        let cancel_on_first_chunk = flag.clone();
+        let outcome = stream_events(&state.client, request, Some(flag), &move |event| {
+            if matches!(event, StreamEvent::Chunk { .. }) {
+                cancel_on_first_chunk.store(true, Ordering::Relaxed);
+            }
+            sink.lock().expect("events").push(event)
+        })
+        .await;
+
+        assert_eq!(outcome.unwrap_err(), "cancelled", "the read stops when the flag flips");
+        let events = collect(&events);
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, StreamEvent::Chunk { data } if data == "data: first\n\n")),
+            "what arrived before the cancel is still delivered"
+        );
+        assert!(
+            !events.iter().any(|event| matches!(event, StreamEvent::Done)),
+            "a cancelled stream is not reported as done"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_provider_error_body_is_streamed_after_its_status() {
+        const BODY: &str = "{\"error\":{\"message\":\"rate limited\"}}";
+        let url = serve_once(|stream| {
+            use std::io::Write;
+            send_head(
+                stream,
+                "429 Too Many Requests",
+                &format!("content-type: application/json\r\ncontent-length: {}\r\n", BODY.len()),
+            );
+            stream.write_all(BODY.as_bytes()).expect("error body");
+        });
+
+        let state = NetState::new(Pacing::default()).expect("state");
+        let request = state.client.get(&url).build().expect("request");
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let sink = events.clone();
+        stream_events(&state.client, request, None, &move |event| {
+            sink.lock().expect("events").push(event)
+        })
+        .await
+        .expect("a non-2xx is delivered, not raised");
+
+        let events = collect(&events);
+        assert!(
+            matches!(events.first(), Some(StreamEvent::Head { status: 429, .. })),
+            "the SSE reader needs the provider status to build its error"
+        );
+        let text: String = events
+            .iter()
+            .filter_map(|event| match event {
+                StreamEvent::Chunk { data } => Some(data.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(text, BODY, "the error body follows the head as ordinary chunks");
+        assert!(matches!(events.last(), Some(StreamEvent::Done)));
+        assert!(
+            !events.iter().any(|event| matches!(event, StreamEvent::Error { .. })),
+            "no synthetic error: the body is the error"
+        );
     }
 
     #[test]

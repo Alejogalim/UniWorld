@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { ProgrammeRow } from '../contracts';
 import type { UniversityRecord } from '../grounding/types';
-import type { CoreDeps, HttpResponseLike } from '../ports';
+import type { CoreDeps, HttpResponseLike, HttpRequestInit } from '../ports';
 import { discoverPages, officialDomainsFor } from './pages';
 
 const ROW: ProgrammeRow = {
@@ -40,7 +40,9 @@ function response(html: string): HttpResponseLike {
   return { ok: true, status: 200, text: async () => html, json: async () => ({}) };
 }
 
-function depsWith(fetch: (url: string) => Promise<HttpResponseLike>): CoreDeps {
+function depsWith(
+  fetch: (url: string, init?: HttpRequestInit) => Promise<HttpResponseLike>,
+): CoreDeps {
   return {
     http: { fetch },
     secrets: { get: async () => null },
@@ -155,6 +157,31 @@ describe('listing-provided programme links', () => {
     expect(discovery.searches).toBe(0);
     expect(searches).toBe(0);
     expect(requested).toContain(DAAD_ROW.sourceUrl);
+  });
+
+  test('the DAAD listing is read without a browser user agent, which its WAF refuses', async () => {
+    const agents: (string | undefined)[] = [];
+    const discovery = await discoverPages(DAAD_ROW, {
+      deps: depsWith(async (url, init) => {
+        const agent = init?.headers?.['User-Agent'];
+        agents.push(agent);
+        if (url === DAAD_ROW.sourceUrl) {
+          // Measured 2026-12-01: the browser string gets 403 on DAAD's own programme pages, the
+          // app's own user agent gets the page. A 403 here costs the open its official link.
+          return /Mozilla/.test(agent ?? '')
+            ? { ok: false, status: 403, text: async () => '', json: async () => ({}) }
+            : response(DAAD_HTML);
+        }
+        if (url === PROGRAMME_URL) return response(COURSE_HTML);
+        return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+      }),
+      lookup: { match: async () => null },
+      maxPages: 5,
+    });
+    expect(agents[0]).toBeUndefined();
+    expect(discovery.officialDomains).toEqual(['srh-university.de']);
+    expect(discovery.officialUrl).toBe(PROGRAMME_URL);
+    expect(discovery.hits[0]?.url).toBe(PROGRAMME_URL);
   });
 
   test('a listing page with no contact links leaves discovery without a search', async () => {

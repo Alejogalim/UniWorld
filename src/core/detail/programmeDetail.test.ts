@@ -11,7 +11,7 @@ import type { RorStore } from '../grounding/rorStore';
 import type { CoreDeps } from '../ports';
 import type { CachedProgrammeDetail, ProgrammeDetailCache } from './cache';
 import { createProgrammeDetail, verifiedFactCount, type ProgrammeDetailOptions } from './index';
-import { completedSections, withRawDefaults } from './extraction';
+import { completedSections, detailExtractionSchema, withRawDefaults } from './extraction';
 import {
   AU_HOME_FEE_QUOTE,
   AU_PAGES,
@@ -591,5 +591,154 @@ describe('streamed extraction sections', () => {
     expect(raw.fees).toEqual([]);
     expect(raw.route.name).toBeNull();
     expect(raw.applyUrl.value).toBeNull();
+  });
+});
+
+describe('programme detail — the paid search is the last resort', () => {
+  /** `deps.http` that answers nothing useful and records the hosts discovery contacted. */
+  function recordingDeps(key: string | null): { hosts: string[]; deps: CoreDeps } {
+    const hosts: string[] = [];
+    return {
+      hosts,
+      deps: {
+        http: {
+          fetch: async (url: string) => {
+            hosts.push(new URL(url).host);
+            return {
+              ok: false,
+              status: 404,
+              text: async () => '',
+              json: async () => ({}),
+              body: null,
+              url,
+            };
+          },
+        },
+        secrets: { get: async () => key },
+        profile: { get: async () => null },
+      },
+    };
+  }
+
+  const UNIVERSITY = {
+    ror_id: 'https://ror.org/02kkv7225',
+    name: 'Technical University of Munich',
+    aliases: [],
+    acronyms: [],
+    country_code: 'DE',
+    country_name: 'Germany',
+    continent: 'Europe' as const,
+    city: 'Munich',
+    lat: null,
+    lng: null,
+    website: 'https://www.tum.de',
+    domains: ['tum.de'],
+  };
+
+  async function open(key: string | null) {
+    const { hosts, deps } = recordingDeps(key);
+    const events: DetailEvent[] = [];
+    const detail = await createProgrammeDetail({
+      deps,
+      ror: null as unknown as RorStore,
+      lookup: { match: async () => UNIVERSITY },
+      profile: async () => null,
+    }).programme(DE_ROW, (event) => events.push(event));
+    const done = events.find((event) => event.type === 'done');
+    return { detail, hosts, usage: done?.type === 'done' ? done.usage : undefined };
+  }
+
+  test('no OpenRouter key: the crawler runs and no search request is made', async () => {
+    const { hosts, usage, detail } = await open(null);
+    // The crawler did walk the official site, so discovery really ran.
+    expect(hosts).toContain('www.tum.de');
+    expect(hosts.some((host) => host.endsWith('openrouter.ai'))).toBe(false);
+    // A search that never left the device is not a paid search.
+    expect(usage?.searches).toBe(0);
+    expect(detail.title).toBe(DE_ROW.title);
+  });
+
+  test('an OpenRouter key: the paid search is attempted after the crawler found nothing', async () => {
+    const { hosts, usage } = await open('sk-or-test');
+    const searchAt = hosts.findIndex((host) => host.endsWith('openrouter.ai'));
+    expect(searchAt).toBeGreaterThan(-1);
+    expect(hosts.slice(0, searchAt)).toContain('www.tum.de');
+    // The request 404s in this test, so the search fails; the count is not what is under test here.
+    expect(usage?.aiCalls).toBe(0);
+  });
+});
+
+describe('extraction reply shapes', () => {
+  // A real CommandCode reply (Rosenheim, 2026-12-01): `json_object` enforces no schema, so the
+  // bare value arrives where the schema describes a fact object. It must validate, not cost a retry.
+  test('a bare value stands for a fact object and null for "not published"', () => {
+    const parsed = detailExtractionSchema.safeParse({
+      overview: 'Applied Artificial Intelligence is about machine learning in engineering.',
+      durationMonths: null,
+      languages: ['German', 'English'],
+      startDates: null,
+      fees: [],
+      deadlines: [
+        {
+          intake: '2027-summer',
+          label: 'Application period',
+          date: '2027-02-15',
+          sourceUrl: 'https://www.th-rosenheim.de/programme',
+          quote: 'Application period 15 February 2027 - 15 July 2027',
+        },
+      ],
+      route: 'uni-assist',
+      requirements: [],
+      languageTests: [],
+      scholarships: null,
+      applyUrl: null,
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.overview.value).toContain('Applied Artificial Intelligence');
+    expect(parsed.data.overview.sourceUrl).toBeNull();
+    expect(parsed.data.durationMonths.value).toBeNull();
+    expect(parsed.data.languages.value).toEqual(['German', 'English']);
+    expect(parsed.data.startDates.value).toBeNull();
+    expect(parsed.data.route.name).toBe('uni-assist');
+    expect(parsed.data.deadlines).toHaveLength(1);
+  });
+
+  test('a missing or unreadable fact becomes "not published" instead of failing the reply', () => {
+    const parsed = detailExtractionSchema.safeParse({
+      overview: { value: 42, sourceUrl: null, quote: null },
+      durationMonths: 'three years',
+      languages: 'English',
+      startDates: {},
+      route: null,
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.overview.value).toBeNull();
+    expect(parsed.data.durationMonths.value).toBeNull();
+    expect(parsed.data.languages.value).toBeNull();
+    expect(parsed.data.startDates.value).toBeNull();
+    expect(parsed.data.route.name).toBeNull();
+    expect(parsed.data.fees).toEqual([]);
+  });
+});
+
+describe('extraction reply keys', () => {
+  // The same provider reply after the prompt names the keys: `test`/`score`/`value` still work,
+  // so a model that renames them costs no retry and no fact.
+  test('the model\'s own key names stand for kind, min, text and amount', () => {
+    const parsed = detailExtractionSchema.safeParse({
+      requirements: [{ diploma: 'International Baccalaureate Diploma Programme', value: 'German at level A', sourceUrl: null, quote: null }],
+      fees: [{ status: 'international', value: '1500', currency: 'EUR', period: 'semester', sourceUrl: null, quote: null }],
+      deadlines: [],
+      route: { name: 'uni-assist' },
+      languageTests: [{ test: 'IELTS', score: '6.5', lang: 'en', sourceUrl: null, quote: null }],
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.requirements[0]?.text).toBe('German at level A');
+    expect(parsed.data.fees[0]?.amount).toBe(1500);
+    expect(parsed.data.languageTests[0]?.kind).toBe('IELTS');
+    expect(parsed.data.languageTests[0]?.min).toBe(6.5);
   });
 });
