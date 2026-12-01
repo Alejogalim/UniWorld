@@ -68,3 +68,8 @@ jobs:
       - name: Cargo check
         run: cargo check
         working-directory: src-tauri
+
+      # Unit tests plus the IPC integration tests: the mock runtime needs no display, no network
+      # and no secret service (the keychain round-trip is `#[ignore]`d for headless runners).
+      - name: Cargo test
+        run: cargo test --manifest-path src-tauri/Cargo.toml
