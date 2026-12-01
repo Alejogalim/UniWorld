@@ -96,10 +96,10 @@ Nationalities (can be more than one), residence country + years there, diploma t
 
 - [x] **W0.1** Contracts: `Fact` with `status`, `candidates` (for Conflicting), official link on Not published; `Money {amount, currency, forStatus}`; `ProgrammeDetail` sections (fees by status, deadlines by intake, route, requirements by diploma, language tests, visa); `PersonalVerdict`; profile additions; `signal` on `finder.detail`.
 - [x] **W0.3** Quick fixes: self-grounding hole, page cache (F1), `allowedDomains` (F9), cancel on leave.
-- [x] **W2.D** `CountryRules` table + anabin snapshot importer + yearly refresh script, for every country in coverage order: DE → NL, UK, IE, SE, FI → FR, ES, IT → US, CA, AU → rest of BP countries with route + visa basics. Each rule cited. Human spot-check per country. — partial: the 12 named countries are in (`src/core/rules/*`); the rest of the BP countries (route + visa basics) are not.
+- [x] **W2.D** `CountryRules` table + anabin snapshot importer + yearly refresh script, for every country in coverage order: DE → NL, UK, IE, SE, FI → FR, ES, IT → US, CA, AU → rest of BP countries with route + visa basics. Each rule cited. Human spot-check per country. — partial: 20 countries are in (`src/core/rules/*`, incl. AT, CH, DK, NO, BE, PL, CZ, PT); the remaining BP countries (route + visa basics) are not.
 - [x] **W2.D** Profile additions in onboarding (minimal) + inline "one more answer" questions.
 - [x] **W3.B** Detail rebuild: layers 0–4, crawler-first page finding, streamed extraction, Conflicting resolution, per-programme shared cache, per-stage UI.
-- [ ] **W4.2** Detail evals: fixed set of programmes per country × student personas (IB Colombian, US AP, EU national, non-EU A-levels…) with hand-checked answers; gate on 0 wrong eligibility claims. — partial: unit fixtures cover DE/FR/AU × 4 personas with a no-wrong-claim check; no per-country set and no gate.
+- [x] **W4.2** Detail evals: fixed set of programmes per country × student personas (IB Colombian, US AP, EU national, non-EU A-levels…) with hand-checked answers; gate on 0 wrong eligibility claims. — `eval:detail` runs 39 cases / 203 verdicts on recorded pages and fails on a wrong claim; it gates `pr.yml`. Live gap: FR/AU official sites are JS front-ends, so 4 of 8 opens had ≥3 Verified facts.
 
 ## Honest limits
 

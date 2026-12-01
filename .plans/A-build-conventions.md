@@ -14,10 +14,10 @@ Source of truth: `Design.md` (product), `DESIGN.md` (visual system: "The Ember C
 ## How the UI reaches data
 - Core API: `import { useCore } from '@/app/useCore'` (returns the real `CoreApi` from B). Errors from it are real `Error`s; show `error.message` in a designed error note, never swallow.
 - `import { MissingKeyError, FINDER_NEEDS_OPENROUTER } from '@/core'` for the "missing key" states (Design §5.1).
-- SQLite: `import { getDb } from '@/db/client'` (tauri-plugin-sql `Database`: `db.select<T[]>(sql, params)`, `db.execute(sql, params)`, params are `$1, $2…`).
-- B's stores may be *used* (not edited): e.g. `new SqlCounselorStore(sqlClient)` from `@/store/counselor`, with `createTauriSqlClient()` from `@/core/adapters/tauri`.
+- SQLite: the webview has no SQL client. Every store calls a typed Rust command with `invoke` from `@tauri-apps/api/core` — `invoke<string | null>('db_setting_get', { key })` — with arguments exactly as the Rust command names them (camelCase, Tauri's default; the SQL itself never crosses into TS). New store = new command in `src-tauri/src/store.rs`, registered in the shared `generate_handler![…]` list in `src-tauri/src/lib.rs`, plus a test in `src-tauri/src/ipc_tests.rs` when it is not trivial.
+- `bun run check:ipc` must pass: it reads every `invoke('…')` in `src/**` and fails when a name is not registered or an argument key does not match the Rust parameter list.
+- B's stores may be *used* (not edited): e.g. `@/store/settings` (`getSetting`/`setSetting`/`deleteSetting`), `@/store/profile` (`useProfile`), `@/store/secrets`.
 - Keys: `@/store/secrets` (`getSecret/setSecret/deleteSecret`). Never write a key to SQLite, logs, or state that is persisted.
-- Profile: `useProfile` from `@/store/profile`.
 
 ## Visual system (DESIGN.md is binding)
 - Use the CSS tokens defined in `src/index.css` via Tailwind classes (`bg-background`, `text-foreground`, `border-hairline`, `text-chart-grey`, `bg-shoal`, `bg-signal`, `text-evidence`, `rounded-pill`, `rounded-card`, `rounded-control`, `rounded-popover`). **Never hard-code an oklch/hex color in a component**; dark mode depends on tokens.
@@ -40,8 +40,10 @@ Source of truth: `Design.md` (product), `DESIGN.md` (visual system: "The Ember C
 ```bash
 bun run build
 bun run check:i18n
+bun run check:ipc              # every invoke() name and argument matches a Rust command
 bun test                      # B's 126 tests must still pass
 (cd src-tauri && cargo check)
+(cd src-tauri && cargo test)  # the db_/net_/secret_/registry_ commands through real IPC
 WEBKIT_DISABLE_DMABUF_RENDERER=1 timeout 90 bun tauri dev   # must stay up, no panic, no red errors in the log
 ```
 Paste short results in your plan's "Builder notes".

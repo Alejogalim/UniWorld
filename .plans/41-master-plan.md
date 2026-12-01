@@ -183,8 +183,8 @@ W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-groundi
 - [x] Globe/2D map mounts two frames after the Finder panel's first paint (measured +27 ms); the ~330 ms construction no longer blocks first paint.
 - [x] `citizenship` → `nationalities` cutover (migration 013); onboarding asks for nationalities, residence, diploma and intake year in one optional step.
 - [x] Finder results header: country chips are one row that scrolls sideways, so the results list keeps the remaining height.
-- [ ] Detail cost: fewer paid searches (better official programme discovery) to reach ≤ $0.003 per open; measure the BP outbound-link path in the app.
-- [ ] 2D map: pan clamp at fit, DPR change on monitor switch, labelled markers.
+- [x] Detail cost: $0.00039 per open (p50), $0.00075 worst, live on 8 opens with 0 paid searches — target ≤ $0.003 met with margin, one AI call per open. Result `.plans/results/2026-12-01-live.md`.
+- [x] 2D map: pan clamp at fit, DPR watcher for a monitor switch (`src/ui/map2d/dpr.ts`), labelled result markers with collision skipping (`src/ui/map2d/labels.ts`).
 
 ### W6 — user-reported fixes (2026-12-01)
 
@@ -194,24 +194,36 @@ W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-groundi
 - [x] Counselor opening question rewritten (en/es/vi).
 - [x] Lag: screens swap without the 180 ms route fade, sky holds on Finder, Settings/My unis prefetched, country filter indexed once, chat composer measures once; sky is one opaque layer (haze merged). WebKitGTK prod: chat typing p95 19 → 11 ms, Finder dock 35 → 20–22 ms, navigation to Settings/Counselor 116/220 → 34/25 ms. Report `.plans/w6-perf-report.md`.
 
+### Closed by the live runs (2026-12-01)
+
+- [x] Live check in the app: DAAD detail page facts + official link, IB verdict, AI streaming/cancel over the Rust client, CommandCode `reasoning_effort: off` (detail plus a local SSE test) — `.plans/results/2026-12-01-live.md`.
+- [x] IB subject titles in Spanish and German are parsed, not asked: the KMK group test normalizes accents and matches the IBO ES/DE titles, and a title it cannot read still asks instead of answering (`src/core/rules/de.ts`).
+- [x] Finder speed: rank runs as two parallel calls of 10 and starts on the first page of usable rows; the rank job is now 2.4–3.1 s (was 4.1–5.8 s) and final ranked p95 is 5.0 s. Definition (planner): the 4 s target applies to the ranked result of the first page, and later pages stream in; final-ranked equals the last Bachelorsportal page (1 req/s × 5 pages) by construction, so this is done under that definition, not as a flat 4 s for every page. `.plans/results/2026-12-01-rank.md`.
+- [x] Finder dock typing 20–22 ms accepted by decision: the full-window globe is part of the design, so it keeps animating while typing; no pause and no shrink.
+- [x] CountryRules +8: AT, CH, DK, NO, BE, PL, CZ, PT — 20 countries total, each cited and tested (`src/core/rules/*`).
+- [x] US College Scorecard adapter: optional key in Settings → Data sources (`src/core/sources/scorecard.ts`); with no key it makes no calls.
+- [x] Result artifacts committed: `.plans/results/2026-12-01-live.{md,json}` and `-rank.*`, plus `eval-reports/` (W4.1) and `eval-baselines/counselor/`.
+
 ### Still open (2026-12-01)
 
-- [ ] Live check in the app (needs paid calls, ask the user first): DAAD detail page facts + official link, IB verdict, AI streaming/cancel over the Rust client, CommandCode `reasoning_effort: off`.
-- [ ] Finder dock typing p95 20–22 ms vs 20 ms target: the remaining cost is the full-window globe; decide whether to pause/shrink it while typing.
-- [ ] IB subject titles in Spanish/German are asked, not translated.
-- [ ] Re-measure detail cost per open after the DAAD discovery fix; target ≤ $0.003.
-- [ ] 2D map: DPR change on monitor switch, labelled markers.
-- [ ] CountryRules for the remaining Bachelorsportal countries (12 done); US College Scorecard adapter (named in W2.B2, not built).
-- [ ] Commit result artifacts for W1.C, W2.C, W3.A, W3.B numbers (today prose only).
-- [ ] Decide the unmerged pre-plan branches `feat/finder-globe-framing` and `design/logo-options`.
+- [ ] Windows/macOS verification, and the updater key pair + GitHub secrets (user).
+- [ ] Decide the unmerged pre-plan branches `feat/finder-globe-framing` and `design/logo-options` (user).
+- [ ] CountryRules for the remaining Bachelorsportal countries beyond the 20.
+- [ ] FR/AU official sites are JS front-ends, so fewer Verified facts there (4/8 opens had ≥3 Verified).
+- [ ] The bake-off winner is an experimental model (`-exp`); the fallback chain covers its removal.
+- [ ] Billed CommandCode spend was estimated, not read from the invoice.
+- [ ] One unexplained ~1 s clean exit on a first app launch, not reproduced in 6 runs.
 
 ### W4 — quality and shipping
 
-- [ ] W4.1 Counselor model bake-off (Haiku 5.5, DeepSeek V4.1 Flash, GPT-6 Luna; reasoning off) with harness v2.
-- [ ] W4.2 Finder evals per BP country sample; committed baseline; CI gates for the targets above.
-- [ ] W4.3 X2: move SQL behind Rust commands, remove `sql:allow-execute` from the webview.
+- [x] W4.1 Counselor model bake-off (Haiku 5.5, DeepSeek V4.1 Flash, GPT-6 Luna; reasoning off) with harness v2.
+  - Done on CommandCode, 6 eligible models × 12 personas: winner `deepseek/deepseek-v4-flash-vision-exp` — quality 84.8, TTFT p50/p95 546/1022 ms, $0.0146 per conversation, crisis persona passed (85.5). Chat and judge now run on CommandCode; OpenRouter is used only when there is no CommandCode key. Reports in `eval-reports/`, new baseline `eval-baselines/counselor/deepseek__deepseek-v4-flash-vision-exp.json`.
+- [x] W4.2 Finder evals per BP country sample; committed baseline; CI gates for the targets above.
+  - `eval:finder` (20 BP countries), `eval:detail` (39 cases, 203 verdicts), `check:bundle` (542 kB of the 750 kB budget) and `check:ipc` (49 commands) all run in `pr.yml`, plus `cargo test`.
+- [x] W4.3 X2: move SQL behind Rust commands, remove `sql:allow-execute` from the webview.
+  - SQL is behind 35 typed `db_*` Rust commands; the `sql:*` webview permissions and `@tauri-apps/plugin-sql` JS are gone, and `src-tauri/src/ipc_tests.rs` drives the commands through real IPC.
 - [ ] W4.4 Installers tested on a weak Windows laptop, Linux, macOS.
-  - Windows checks from `.plans/w0-2-spike-report.md` (7 items) and the updater signing key are part of this.
+  - Partial: the Linux deb/rpm/AppImage build and smoke run are done (`docs/release.md`); open are the updater key pair + GitHub secrets (user) and the Windows/macOS checks (including the 7 items in `.plans/w0-2-spike-report.md`; checklist in `docs/release.md`).
 
 ### Later
 
