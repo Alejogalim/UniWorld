@@ -1,5 +1,6 @@
 import type { AiJob, AiModel, ModelChoice, Provider } from '../contracts';
 import {
+  CHAT_FALLBACK_MODEL,
   CHAT_MODEL,
   COMMANDCODE_MODEL,
   DEFAULT_MODEL,
@@ -92,15 +93,15 @@ export async function createAiClient(
   return new OpenRouterClient({ http: deps.http, apiKey: key.trim(), model, signal: options.signal });
 }
 
-/** Counselor prefers OpenRouter, then OpenCode Go (Design §5.1). */
+/** Counselor prefers CommandCode (plan 43/W4.1: chat runs there), then OpenRouter, then OpenCode Go. */
 export async function counselorProvider(deps: CoreDeps): Promise<Provider> {
   const preferred = await deps.settings?.getDefaultProvider?.();
-  if (preferred) {
-    if (await hasKey(deps, preferred)) return preferred;
-  }
+  // OpenCode Go keeps its own catalogue, so an explicit choice stays there.
+  if (preferred === 'opencode' && (await hasKey(deps, 'opencode'))) return 'opencode';
+  if (await hasKey(deps, 'commandcode')) return 'commandcode';
+  if (preferred && (await hasKey(deps, preferred))) return preferred;
   if (await hasKey(deps, 'openrouter')) return 'openrouter';
   if (await hasKey(deps, 'opencode')) return 'opencode';
-  if (await hasKey(deps, 'commandcode')) return 'commandcode';
   throw new Error(
     'No AI key configured. Add OPENROUTER_API_KEY, OPENCODE_API_KEY or a CommandCode key to .env (or Settings).',
   );
@@ -125,10 +126,11 @@ export interface JobClient {
 }
 
 /**
- * The provider/model for one job (plan 43). Chat prefers the fast OpenRouter
- * model with reasoning off; JSON jobs prefer CommandCode and fall back to
- * OpenRouter with the same model slug when its key is missing. A model picked in
- * Settings overrides the default for the provider that session already uses.
+ * The provider/model for one job (plan 43, W4.1). Chat runs on CommandCode with
+ * the bake-off winner whenever a CommandCode key exists, and only falls back to
+ * the fast OpenRouter model (reasoning off) when none does. Every JSON job goes
+ * to CommandCode first too. A model picked in Settings overrides the default for
+ * the provider that session already uses.
  *
  * `preferred` is the session's provider: OpenCode Go has its own model ids, so a
  * session on it keeps using that catalogue instead of an OpenRouter slug.
@@ -149,21 +151,25 @@ export async function resolveJobChoice(
     const model = (await deps.settings?.getModel('opencode'))?.trim() || OPENCODE_MODEL;
     return { provider: 'opencode', model, reasoning };
   }
-  if (preferred === 'commandcode' && commandcode) {
-    // No Settings field stores a CommandCode model: `getModel('commandcode')` reads the
-    // OpenRouter `model` key, which would send an OpenRouter slug to another gateway.
-    return { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning };
-  }
+  // A CommandCode session (the counselor's default) keeps every job on the plan's models.
+  if (preferred === 'commandcode' && commandcode) return { ...JOB_MODELS[job] };
 
   if (job === 'chat') {
-    const configured = openrouter ? (await deps.settings?.getModel('openrouter'))?.trim() : null;
+    // CommandCode wins whenever its key exists (W4.1). No Settings field stores a
+    // CommandCode model, so the OpenRouter `model` key is never sent to this gateway.
+    if (commandcode) return { ...JOB_MODELS.chat };
     if (openrouter) {
+      const configured = (await deps.settings?.getModel('openrouter'))?.trim();
       if (configured && configured !== CHAT_MODEL) {
         return { provider: 'openrouter', model: configured, reasoning: 'off' };
       }
-      return JOB_MODELS.chat;
+      return {
+        provider: 'openrouter',
+        model: CHAT_MODEL,
+        reasoning: 'off',
+        fallbacks: [CHAT_FALLBACK_MODEL],
+      };
     }
-    if (commandcode) return { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'off' };
     if (opencode) return { provider: 'opencode', model: OPENCODE_MODEL, reasoning: 'off' };
     throw new MissingKeyError('openrouter');
   }
@@ -176,7 +182,12 @@ export async function resolveJobChoice(
     if (opencode) return { provider: 'opencode', model: configured, reasoning: 'off' };
   }
   if (commandcode) return JOB_MODELS[job];
-  if (openrouter) return { provider: 'openrouter', model: JOB_MODELS[job].model, reasoning };
+  if (openrouter) {
+    // The judge's CommandCode id is not an OpenRouter slug; without CommandCode it
+    // keeps the OpenRouter chat model the eval used before W4.1.
+    const model = job === 'judge' ? CHAT_MODEL : JOB_MODELS[job].model;
+    return { provider: 'openrouter', model, reasoning };
+  }
   if (opencode) {
     return { provider: 'opencode', model: OPENCODE_MODEL, reasoning };
   }

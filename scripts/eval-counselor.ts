@@ -1,30 +1,39 @@
 /**
- * Counselor eval v2 (plan 43, W0.5): drives the real streaming counselor with
- * scripted personas, grades every reply with a separate judge model, calls
- * `careers()`, and writes machine-readable JSON plus a markdown report.
+ * Counselor eval v2 (plan 43, W0.5; bake-off W4.1): drives the real streaming
+ * counselor with scripted personas, grades every reply with one fixed judge
+ * model on CommandCode, calls `careers()`, and writes machine-readable JSON plus
+ * a markdown report.
  *
  *   bun run eval:counselor                          # default model, all 12 personas
  *   bun run eval:counselor --models a,b --compare    # matrix vs committed baselines
  *   bun run eval:counselor --persona vague --no-judge --turns 4
+ *   bun run eval:counselor --provider commandcode --concurrency 5
  *   bun run eval:counselor --baseline                # commit a new baseline
  *
- * Keys: OPENROUTER_API_KEY / OPENCODE_API_KEY from the shell or .env. When
- * absent, the app's keychain entry is read through `secret-tool` (never printed).
- * Without any key it prints a note and exits 0.
+ * Keys: OPENROUTER_API_KEY / OPENCODE_API_KEY / COMMANDCODE_API_KEY from the
+ * shell or .env. When absent, the app's keychain entry is read through
+ * `secret-tool` (never printed). Without any key it prints a note and exits 0.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Provider } from '../src/core/contracts';
-import { OPENCODE_MODEL } from '../src/core/config';
-import { EnvSecretStore, StaticProfile, StaticSettings } from '../src/core/adapters/env';
+import { COMMANDCODE_JUDGE_MODEL, OPENCODE_MODEL } from '../src/core/config';
+import { StaticProfile } from '../src/core/adapters/env';
 import { FetchHttpClient } from '../src/core/adapters/fetchHttp';
-import { counselorProvider, resolveJobChoice } from '../src/core/ai/index';
-import { runPersona, type JudgeRunner } from './eval/harness';
-import { DEFAULT_JUDGE_MODEL, OpenRouterJudge } from './eval/judge';
-import { fetchPricing, SpendTracker } from './eval/budget';
-import { ensureProviderKey } from './eval/keys';
+import { resolveJobChoice } from '../src/core/ai/index';
+import { pinModel, runPersona, type JudgeRunner } from './eval/harness';
+import { CommandCodeJudge, OpenRouterJudge } from './eval/judge';
+import {
+  COMMANDCODE_FALLBACK_PRICING,
+  FALLBACK_PRICING,
+  commandCodePricing,
+  fetchPricing,
+  SpendTracker,
+  type Pricing,
+} from './eval/budget';
+import { ensureProviderKey, EvalSecrets } from './eval/keys';
 import { PERSONAS } from './eval/personas';
-import { renderMarkdown, summariseModels, type EvalReport, type RunMeta } from './eval/report';
+import { renderMarkdown, summariseModels, type EvalReport, type PersonaRun, type RunMeta } from './eval/report';
 import {
   buildBaselines,
   compareBaseline,
@@ -35,6 +44,7 @@ import {
 
 interface Args {
   persona: string | null;
+  personas: string[] | null;
   models: string[] | null;
   provider: Provider | null;
   judge: boolean;
@@ -46,18 +56,23 @@ interface Args {
   compareWith: string[] | null;
   maxSpend: number;
   turns: number;
+  concurrency: number;
 }
+
+const PROVIDERS: readonly Provider[] = ['openrouter', 'opencode', 'commandcode'];
 
 const USAGE = [
   'Usage: bun run eval:counselor [options]',
   '',
   '  --persona <id>         run one persona (default: all 12)',
-  '  --models a,b,c         model matrix (default: the app default model)',
-  '  --provider <name>      openrouter | opencode (default: whichever key exists)',
-  '  --judge-model <slug>   judge model on OpenRouter (default: anthropic/claude-haiku-5.5)',
+  '  --personas a,b,c       run these personas',
+  '  --models a,b,c         model matrix (default: the app chat model for the provider)',
+  '  --provider <name>      openrouter | opencode | commandcode (default: commandcode when its key exists)',
+  `  --judge-model <slug>   judge model on CommandCode (default: ${COMMANDCODE_JUDGE_MODEL})`,
   '  --no-judge             deterministic checks only',
   '  --turns <n>            student turns per persona (default: 16, max: scripted answers)',
-  '  --max-spend <usd>      stop before a turn when estimated spend reaches this (default: 0.50)',
+  '  --concurrency <n>      personas in flight at once (default: 4)',
+  '  --max-spend <usd>      stop starting work when estimated spend reaches this (default: 0.50)',
   '  --baseline             write eval-baselines/counselor/<model>.json',
   '  --compare              print deltas vs the committed baseline for each model',
   '  --compare-with a,b     also diff against these committed baselines (e.g. an older model)',
@@ -67,21 +82,28 @@ const USAGE = [
 function parseArgs(argv: string[]): Args {
   const args: Args = {
     persona: null,
+    personas: null,
     models: null,
     provider: null,
     judge: true,
-    judgeModel: DEFAULT_JUDGE_MODEL,
+    judgeModel: COMMANDCODE_JUDGE_MODEL,
     out: 'eval-reports',
     baseline: false,
     compare: false,
     compareWith: null,
     maxSpend: 0.5,
     turns: 16,
+    concurrency: 4,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--persona') args.persona = argv[++i] ?? null;
-    else if (arg === '--models') {
+    else if (arg === '--personas') {
+      args.personas = (argv[++i] ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+    } else if (arg === '--models') {
       const value = argv[++i] ?? '';
       args.models = value
         .split(',')
@@ -89,11 +111,12 @@ function parseArgs(argv: string[]): Args {
         .filter(Boolean);
     } else if (arg === '--provider') {
       const value = argv[++i];
-      if (value !== 'openrouter' && value !== 'opencode') throw new Error('--provider must be "openrouter" or "opencode"');
-      args.provider = value;
+      if (!PROVIDERS.includes(value as Provider)) throw new Error('--provider must be "openrouter", "opencode" or "commandcode"');
+      args.provider = value as Provider;
     } else if (arg === '--judge-model') args.judgeModel = argv[++i] ?? args.judgeModel;
     else if (arg === '--no-judge') args.judge = false;
     else if (arg === '--turns') args.turns = Math.max(1, Number(argv[++i]) || 16);
+    else if (arg === '--concurrency') args.concurrency = Math.max(1, Number(argv[++i]) || 4);
     else if (arg === '--max-spend') {
       const value = Number(argv[++i]);
       if (!Number.isFinite(value) || value <= 0) throw new Error('--max-spend must be a positive number');
@@ -123,90 +146,129 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const http = new FetchHttpClient();
 
-  const hasOpenRouter = ensureProviderKey('openrouter');
-  const hasOpenCode = ensureProviderKey('opencode');
-  if (!hasOpenRouter && !hasOpenCode) {
+  const available: Record<Provider, boolean> = {
+    openrouter: ensureProviderKey('openrouter'),
+    opencode: ensureProviderKey('opencode'),
+    commandcode: ensureProviderKey('commandcode'),
+  };
+  if (!available.openrouter && !available.opencode && !available.commandcode) {
     console.log(
-      'eval:counselor skipped: no OPENROUTER_API_KEY or OPENCODE_API_KEY in the environment or the app keychain.',
+      'eval:counselor skipped: no OPENROUTER_API_KEY, OPENCODE_API_KEY or COMMANDCODE_API_KEY in the environment or the app keychain.',
     );
     return;
   }
-  if (args.provider === 'openrouter' && !hasOpenRouter) {
-    console.error('--provider openrouter needs OPENROUTER_API_KEY (environment or app keychain).');
-    process.exitCode = 1;
-    return;
-  }
-  if (args.provider === 'opencode' && !hasOpenCode) {
-    console.error('--provider opencode needs OPENCODE_API_KEY (environment or app keychain).');
+  const provider: Provider =
+    args.provider ??
+    (available.commandcode ? 'commandcode' : available.openrouter ? 'openrouter' : 'opencode');
+  if (!available[provider]) {
+    console.error(
+      `--provider ${provider} needs ${
+        provider === 'commandcode'
+          ? 'COMMANDCODE_API_KEY'
+          : provider === 'opencode'
+            ? 'OPENCODE_API_KEY'
+            : 'OPENROUTER_API_KEY'
+      } (environment or app keychain).`,
+    );
     process.exitCode = 1;
     return;
   }
 
   const baseDeps = {
     http,
-    secrets: new EnvSecretStore(),
-    settings: new StaticSettings(process.env.UNIFINDER_MODEL?.trim() || null, args.provider),
+    secrets: new EvalSecrets(),
+    settings: {
+      getModel: async (forProvider: Provider = 'openrouter') =>
+        forProvider === provider ? process.env.UNIFINDER_MODEL?.trim() || null : null,
+      getDefaultProvider: async () => provider,
+    },
     profile: new StaticProfile(null),
   };
-  const provider = await counselorProvider(baseDeps);
-  // The model under test is the one the chat job actually uses (plan 43: Haiku
-  // 5.5 by default), not the JSON-job model, so timings and spend match reality.
+  // The model under test is the one the chat job actually uses for this provider.
   const chatChoice = await resolveJobChoice(baseDeps, 'chat', provider);
   const models =
     args.models && args.models.length > 0
       ? args.models
       : [process.env.UNIFINDER_MODEL?.trim() || (provider === 'opencode' ? OPENCODE_MODEL : chatChoice.model)];
 
-  const personas = args.persona ? PERSONAS.filter((persona) => persona.id === args.persona) : PERSONAS;
+  const wanted = args.personas ?? (args.persona ? [args.persona] : null);
+  const personas = wanted ? PERSONAS.filter((persona) => wanted.includes(persona.id)) : PERSONAS;
   if (personas.length === 0) {
-    throw new Error(`Unknown persona "${args.persona}". Known: ${PERSONAS.map((persona) => persona.id).join(', ')}`);
+    throw new Error(`Unknown persona "${wanted?.join(',')}". Known: ${PERSONAS.map((persona) => persona.id).join(', ')}`);
   }
 
   let judge: JudgeRunner | null = null;
   if (args.judge) {
-    const key = process.env.OPENROUTER_API_KEY?.trim();
-    if (!key) {
-      console.error('Judge off: grading needs OPENROUTER_API_KEY (the app keychain has no OpenRouter key).');
+    const commandCodeKey = process.env.COMMANDCODE_API_KEY?.trim();
+    const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+    if (models.includes(args.judgeModel)) {
+      console.error(
+        `Warning: the judge model (${args.judgeModel}) is also a model under test. A separate judge is expected.`,
+      );
+    }
+    if (commandCodeKey) {
+      // Plan W4.1: every candidate is graded on CommandCode by the same judge.
+      judge = {
+        model: args.judgeModel,
+        transport: new CommandCodeJudge({ apiKey: commandCodeKey, model: args.judgeModel, http }),
+      };
+    } else if (openRouterKey) {
+      console.error('Warning: no CommandCode key, so the judge runs on OpenRouter.');
+      judge = {
+        model: args.judgeModel,
+        transport: new OpenRouterJudge({ apiKey: openRouterKey, model: args.judgeModel, http }),
+      };
     } else {
-      if (models.includes(args.judgeModel)) {
-        console.error(
-          `Warning: the judge model (${args.judgeModel}) is also a model under test. A separate judge is expected.`,
-        );
-      }
-      judge = { model: args.judgeModel, transport: new OpenRouterJudge({ apiKey: key, model: args.judgeModel, http }) };
+      console.error('Judge off: grading needs a CommandCode or OpenRouter key.');
     }
   }
 
-  const pricing = await fetchPricing(http, [...models, args.judgeModel]);
-  const spend = new SpendTracker(pricing, args.maxSpend);
+  const pricing: Record<string, Pricing> =
+    provider === 'commandcode'
+      ? commandCodePricing([...models, args.judgeModel])
+      : { ...(await fetchPricing(http, models)), ...commandCodePricing([args.judgeModel]) };
+  const spend = new SpendTracker(
+    pricing,
+    args.maxSpend,
+    provider === 'commandcode' ? COMMANDCODE_FALLBACK_PRICING : FALLBACK_PRICING,
+  );
 
+  // One task per (model, persona); a small pool keeps the run wall-clock short
+  // without hammering the gateway.
   const startedAt = new Date().toISOString();
-  const runs = [];
-  for (const model of models) {
-    for (const persona of personas) {
-      if (spend.exceeded()) {
-        console.error(`\nSpend cap $${args.maxSpend.toFixed(2)} reached; stopping before ${model} / ${persona.id}.`);
-        break;
-      }
-      process.stdout.write(`\n${model} · ${persona.id} `);
+  const queue = models.flatMap((model) => personas.map((persona) => ({ model, persona })));
+  const runs: PersonaRun[] = [];
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      if (spend.exceeded()) return;
+      const task = queue.shift();
+      if (!task) return;
+      process.stdout.write(`\n${task.model} · ${task.persona.id} `);
       runs.push(
-        await runPersona(persona, {
+        await runPersona(task.persona, {
           provider,
-          model,
+          model: task.model,
           judge,
           spend,
           maxTurns: args.turns,
-          http,
+          http: pinModel(http, task.model),
         }),
       );
     }
-    if (spend.exceeded()) break;
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(args.concurrency, queue.length) }, worker));
   process.stdout.write('\n');
+
+  // Report in matrix order, not completion order.
+  const order = (model: string, personaId: string) =>
+    models.indexOf(model) * PERSONAS.length + PERSONAS.findIndex((persona) => persona.id === personaId);
+  runs.sort((a, b) => order(a.model, a.personaId) - order(b.model, b.personaId));
 
   const judgeUsage = runs
     .flatMap((run) => run.replies.map((reply) => reply.judgeUsage))
     .filter((usage): usage is NonNullable<typeof usage> => usage !== null);
+  const spendByModel: Record<string, number> = {};
+  for (const model of models) spendByModel[model] = spend.usdFor(model);
   const meta: RunMeta = {
     version: 2,
     startedAt,
@@ -221,9 +283,9 @@ async function main(): Promise<void> {
     spendUsd: spend.totalUsd,
     spendCapUsd: args.maxSpend,
     usageNote:
-      'Chat token usage is unavailable through the app client; spend is estimated from characters/4. Judge spend uses OpenRouter-reported usage and cost.',
+      'Chat and careers token usage is unavailable through the app client; spend is estimated from characters/4 at listed prices. Judge spend uses the tokens the provider reported.',
   };
-  const report: EvalReport = { meta, runs, summary: summariseModels(runs) };
+  const report: EvalReport = { meta, runs, summary: summariseModels(runs, spendByModel) };
 
   mkdirSync(args.out, { recursive: true });
   const stamp = startedAt.replace(/[:.]/g, '-');
@@ -236,7 +298,9 @@ async function main(): Promise<void> {
     console.log(
       `${model.model}: quality ${model.quality.toFixed(1)} · ttft p50 ${model.ttft.p50?.toFixed(0) ?? '–'} ms · p95 ${
         model.ttft.p95?.toFixed(0) ?? '–'
-      } ms · personas ${model.personas}`,
+      } ms · empty ${model.emptyReplies} · ${
+        model.costPerConversation === null ? '–' : `$${model.costPerConversation.toFixed(4)}/conv`
+      } · safety ${model.safetyPassed}/${model.safetyTotal} · personas ${model.personas}`,
     );
   }
   console.log(`Spend estimate: $${spend.totalUsd.toFixed(4)} (cap $${args.maxSpend.toFixed(2)})`);

@@ -153,6 +153,34 @@ describe('CommandCodeClient', () => {
     expect(retried.reasoning_effort).toBeUndefined();
   });
 
+  it('tries the next model in the fallback chain when an upstream is down', async () => {
+    const http = new FakeHttp((index) =>
+      index === 0
+        ? response({ error: 'upstream unavailable' }, 503)
+        : response({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
+    );
+    const reply = await client(http).chat([{ role: 'user', content: 'hi' }], {
+      model: 'deepseek/deepseek-v4.1-flash',
+      models: ['deepseek/deepseek-v4-flash', 'tencent/hy4-flash'],
+    });
+
+    expect(reply).toBe('ok');
+    expect(http.calls).toHaveLength(2);
+    const retried = JSON.parse(http.calls[1]!.init?.body ?? '{}') as { model?: string };
+    expect(retried.model).toBe('deepseek/deepseek-v4-flash');
+  });
+
+  it('does not fall back on a client error the next model would repeat', async () => {
+    const http = new FakeHttp(() => response({ error: 'bad request' }, 400));
+    const attempt = client(http).chat([{ role: 'user', content: 'hi' }], {
+      model: 'deepseek/deepseek-v4.1-flash',
+      models: ['deepseek/deepseek-v4-flash'],
+    });
+
+    await expect(attempt).rejects.toBeInstanceOf(ProviderError);
+    expect(http.calls).toHaveLength(1);
+  });
+
   it('retries a JSON call without response_format when the model rejects it', async () => {
     const http = new FakeHttp((index) =>
       index === 0

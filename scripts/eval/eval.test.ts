@@ -19,10 +19,29 @@ import {
 } from './checks';
 import { PERSONAS } from './personas';
 import { renderMarkdown, summariseModels, type PersonaRun, type ReplyRun, type RunMeta } from './report';
-import { estimateTokens, pricingFromCatalogue, SpendTracker } from './budget';
-import type { HttpClient } from '../../src/core/ports';
+import {
+  COMMANDCODE_FALLBACK_PRICING,
+  COMMANDCODE_PRICING,
+  commandCodePricing,
+  estimateTokens,
+  pricingFromCatalogue,
+  SpendTracker,
+  UsageMeter,
+} from './budget';
+import type { HttpClient, HttpRequestInit } from '../../src/core/ports';
 import { keychainKeyFor, parseKeychainSearch } from './keys';
-import { judgeMean, judgePrompt, judgeReply, judgeSchema, OpenRouterJudge, type JudgeTransport, type JudgeScore, type JudgeUsage } from './judge';
+import {
+  CommandCodeJudge,
+  judgeMean,
+  judgePrompt,
+  judgeReply,
+  judgeSchema,
+  OpenRouterJudge,
+  type JudgeTransport,
+  type JudgeScore,
+  type JudgeUsage,
+} from './judge';
+import { pinModel } from './harness';
 import { percentile, qualityScore, summarise } from './metrics';
 import {
   baselinePath,
@@ -347,6 +366,103 @@ describe('judge', () => {
   });
 });
 
+describe('CommandCode judge transport', () => {
+  it('posts the Anthropic message shape and reads its usage', async () => {
+    const calls: { url: string; init?: HttpRequestInit }[] = [];
+    const http: HttpClient = {
+      async fetch(url, init) {
+        calls.push({ url, init });
+        return {
+          ok: true,
+          status: 200,
+          text: async () => '',
+          json: async () => ({
+            content: [{ type: 'text', text: '{"grounded":4}' }],
+            stop_reason: 'end_turn',
+            usage: { input_tokens: 900, output_tokens: 120 },
+          }),
+        };
+      },
+    };
+    const judge = new CommandCodeJudge({ apiKey: 'cc-key', model: 'claude-haiku-5-5', http });
+    const completion = await judge.complete(
+      [
+        { role: 'system', content: 'rubric' },
+        { role: 'user', content: 'grade this' },
+      ],
+      { maxTokens: 800, json: true },
+    );
+
+    expect(calls[0]?.url).toBe('https://api.commandcode.ai/provider/v1/messages');
+    expect(calls[0]?.init?.headers?.Authorization).toBe('Bearer cc-key');
+    const body = JSON.parse(calls[0]?.init?.body ?? '{}') as {
+      model?: string;
+      system?: string;
+      messages?: { role: string }[];
+      temperature?: unknown;
+    };
+    expect(body.model).toBe('claude-haiku-5-5');
+    expect(body.system).toBe('rubric');
+    expect(body.messages?.map((message) => message.role)).toEqual(['user']);
+    // Claude Haiku 5.5 rejects `temperature` as deprecated on CommandCode.
+    expect(body.temperature).toBeUndefined();
+    expect(completion.content).toBe('{"grounded":4}');
+    expect(completion.usage).toMatchObject({ promptTokens: 900, completionTokens: 120, totalTokens: 1020 });
+  });
+});
+
+describe('bake-off plumbing', () => {
+  it('pins chat-completions requests to the candidate model', async () => {
+    const bodies: string[] = [];
+    const http: HttpClient = {
+      async fetch(_url, init) {
+        bodies.push(init?.body ?? '');
+        return { ok: true, status: 200, text: async () => '{}', json: async () => ({}) };
+      },
+    };
+    await pinModel(http, 'deepseek/deepseek-v4-flash').fetch('https://api.commandcode.ai/provider/v1/chat/completions', {
+      method: 'POST',
+      body: JSON.stringify({ model: 'deepseek/deepseek-v4.1-flash', messages: [] }),
+    });
+    expect(JSON.parse(bodies[0] ?? '{}')).toMatchObject({ model: 'deepseek/deepseek-v4-flash' });
+  });
+
+  it('leaves requests without a chat body alone', async () => {
+    const bodies: string[] = [];
+    const http: HttpClient = {
+      async fetch(_url, init) {
+        bodies.push(init?.body ?? 'label');
+        return { ok: true, status: 200, text: async () => '{}', json: async () => ({}) };
+      },
+    };
+    const pinned = pinModel(http, 'deepseek/deepseek-v4-flash');
+    await pinned.fetch('https://api.commandcode.ai/provider/v1/models', { method: 'GET' });
+    await pinned.fetch('https://api.commandcode.ai/provider/v1/messages', {
+      method: 'POST',
+      body: JSON.stringify({ model: 'claude-haiku-5-5' }),
+    });
+    expect(bodies).toEqual(['label', JSON.stringify({ model: 'claude-haiku-5-5' })]);
+  });
+});
+
+describe('UsageMeter', () => {
+  it('counts a CommandCode call once even though every chunk repeats its usage', () => {
+    const meter = new UsageMeter();
+    for (const prompt of [900, 900, 900]) meter.add({ promptTokens: prompt, completionTokens: 40 });
+    expect(meter.promptTokens).toBe(900);
+    expect(meter.completionTokens).toBe(40);
+
+    // A second call starts its counts again from a smaller total.
+    meter.add({ promptTokens: 300, completionTokens: 10 });
+    expect(meter.promptTokens).toBe(1200);
+    expect(meter.completionTokens).toBe(50);
+    expect(meter.usd(COMMANDCODE_PRICING['deepseek/deepseek-v4.1-flash'])).toBeCloseTo(
+      1200 * 0.00000015 + 50 * 0.0000006,
+      9,
+    );
+  });
+});
+
 describe('budget', () => {
   it('estimates tokens and reads pricing from the catalogue', () => {
     expect(estimateTokens(400)).toBe(100);
@@ -363,6 +479,22 @@ describe('budget', () => {
     tracker.add({ model: 'judge/model', kind: 'judge', promptChars: 200000, completionChars: 400 });
     expect(tracker.exceeded()).toBe(true);
     expect(tracker.lines[1]?.priced).toBe(false);
+  });
+
+  it('prices CommandCode models from its own table, and unknown ids at its fallback rate', () => {
+    const pricing = commandCodePricing(['deepseek/deepseek-v4.1-flash', 'mystery/model']);
+    expect(pricing['deepseek/deepseek-v4.1-flash']).toEqual({ promptPerToken: 0.00000015, completionPerToken: 0.0000006 });
+    expect(pricing['mystery/model']).toEqual(COMMANDCODE_FALLBACK_PRICING);
+  });
+
+  it('reports what each model cost on its own calls', () => {
+    const tracker = new SpendTracker(commandCodePricing(['a/b']), 1, COMMANDCODE_FALLBACK_PRICING);
+    tracker.add({ model: 'a/b', kind: 'chat', promptTokens: 1_000_000, completionTokens: 0 });
+    tracker.add({ model: 'judge/model', kind: 'judge', promptTokens: 1_000_000, completionTokens: 0 });
+    const fallbackUsd = COMMANDCODE_FALLBACK_PRICING.promptPerToken * 1_000_000;
+    expect(tracker.usdFor('a/b')).toBeCloseTo(fallbackUsd, 6);
+    expect(tracker.usdFor('judge/model')).toBeCloseTo(fallbackUsd, 6);
+    expect(tracker.totalUsd).toBeCloseTo(fallbackUsd * 2, 6);
   });
 });
 

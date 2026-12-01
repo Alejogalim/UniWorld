@@ -9,8 +9,8 @@
  * sources used, the AI calls and the estimated cost (cap for a search: $0.03).
  *
  * The `plan`/`rank` jobs run on CommandCode; the run reads no OpenRouter key, so no paid web
- * search can happen. CommandCode reports tokens, not dollars, so the cost is priced at the
- * DeepSeek V4.1 Flash list price (`FALLBACK_PRICING`).
+ * search can happen. CommandCode reports tokens, not dollars, so the cost is priced from the
+ * listed CommandCode rates for the ranking model (`COMMANDCODE_PRICING`).
  */
 import type {
   FetchPort,
@@ -35,10 +35,14 @@ import { createStudyinfoAdapter } from '../src/core/sources/studyinfo';
 import { MemorySourceCache } from '../src/core/sources/cache';
 import { createSearchEngine } from '../src/core/search/index';
 import { readKeychainKey } from './eval/keys';
-import { FALLBACK_PRICING, UsageMeter } from './eval/budget';
+import { commandCodePricing, UsageMeter } from './eval/budget';
+import { JOB_MODELS } from '../src/core/config';
 import type { TokenUsage } from '../src/core/ai/types';
 
 const COST_CAP_USD = 0.03;
+
+/** `plan` and `rank` share the CommandCode JSON model; its listed rate prices the AI calls. */
+const AI_PRICING = commandCodePricing([JOB_MODELS.rank.model])[JOB_MODELS.rank.model];
 
 /**
  * The app paces every request per host in Rust (`src-tauri/src/net.rs`); a Bun script bypasses
@@ -242,7 +246,7 @@ async function runQuery(query: Query): Promise<Result> {
     promptTokens: meter.promptTokens,
     completionTokens: meter.completionTokens,
     // A gateway that reports no cost is priced from its tokens at the list price.
-    costUsd: providerCostUsd > 0 ? providerCostUsd : meter.usd(FALLBACK_PRICING),
+    costUsd: providerCostUsd > 0 ? providerCostUsd : meter.usd(AI_PRICING),
     examples: ranked.slice(0, 3).map(
       (entry) =>
         `${entry.row.university.name} — ${entry.row.title}\n      why: ${entry.whyFits}` +

@@ -60,6 +60,28 @@ export class UsageMeter {
   }
 }
 
+/**
+ * CommandCode listed prices, USD per token, from
+ * `commandcode.ai/docs/resources/pricing-limits` (2026-12-01). CommandCode bills
+ * the underlying API rates with no markup, so these are the real rates. The
+ * DeepSeek chat models are shown at their off-peak rate (17 h/day, the rate the
+ * bake-off ran at): peak, 01–04 and 06–10 UTC Mon–Fri, doubles input and output.
+ */
+export const COMMANDCODE_PRICING: Record<string, Pricing> = {
+  'deepseek/deepseek-v4-pro': { promptPerToken: 0.00000066, completionPerToken: 0.00000198 },
+  'deepseek/deepseek-v4-flash': { promptPerToken: 0.00000015, completionPerToken: 0.0000006 },
+  'deepseek/deepseek-v4-flash-vision-exp': { promptPerToken: 0.00000015, completionPerToken: 0.0000006 },
+  'deepseek/deepseek-v4-flash-fast': { promptPerToken: 0.00000028, completionPerToken: 0.00000056 },
+  'deepseek/deepseek-v4.1-flash': { promptPerToken: 0.00000015, completionPerToken: 0.0000006 },
+  'deepseek/deepseek-v4.1-flash-fast': { promptPerToken: 0.00000016, completionPerToken: 0.00000058 },
+  'deepseek/deepseek-v4.1-flash-ultrafast': { promptPerToken: 0.0000024, completionPerToken: 0.0000096 },
+  'tencent/hy4-flash': { promptPerToken: 0.00000007, completionPerToken: 0.000000281 },
+  'claude-haiku-5-5': { promptPerToken: 0.0000001, completionPerToken: 0.0000005 },
+};
+
+/** Budget line for a CommandCode call whose model is not in the table above. */
+export const COMMANDCODE_FALLBACK_PRICING: Pricing = { promptPerToken: 0.00000015, completionPerToken: 0.0000006 };
+
 /** Rough token count for text the provider client does not measure. */
 export function estimateTokens(chars: number): number {
   return Math.ceil(Math.max(0, chars) / 4);
@@ -96,6 +118,18 @@ export async function fetchPricing(http: HttpClient, models: readonly string[]):
   return result;
 }
 
+/**
+ * CommandCode prices for the given models. A model the table does not know is
+ * priced at the CommandCode fallback rate, never at an OpenRouter rate.
+ */
+export function commandCodePricing(models: readonly string[]): Record<string, Pricing> {
+  const result: Record<string, Pricing> = {};
+  for (const model of models) {
+    result[model] = COMMANDCODE_PRICING[model] ?? COMMANDCODE_FALLBACK_PRICING;
+  }
+  return result;
+}
+
 export type SpendKind = 'chat' | 'notes' | 'careers' | 'judge';
 
 export interface SpendLine {
@@ -113,10 +147,17 @@ export class SpendTracker {
   constructor(
     private readonly pricing: Record<string, Pricing>,
     readonly capUsd: number,
+    /** Price for a model missing from `pricing` (the provider's own fallback rate). */
+    private readonly fallback: Pricing = FALLBACK_PRICING,
   ) {}
 
   get totalUsd(): number {
     return this.lines.reduce((sum, line) => sum + line.usd, 0);
+  }
+
+  /** What this model's own calls cost (the judge is charged to its model, not to a candidate). */
+  usdFor(model: string): number {
+    return this.lines.filter((line) => line.model === model).reduce((sum, line) => sum + line.usd, 0);
   }
 
   /** Adds a call. `costUsd` wins when the provider reported an exact cost. */
@@ -129,7 +170,7 @@ export class SpendTracker {
     completionTokens?: number;
     costUsd?: number | null;
   }): SpendLine {
-    const pricing = this.pricing[input.model] ?? FALLBACK_PRICING;
+    const pricing = this.pricing[input.model] ?? this.fallback;
     const priced = this.pricing[input.model] !== undefined || input.costUsd != null;
     const promptTokens = input.promptTokens ?? estimateTokens(input.promptChars ?? 0);
     const completionTokens = input.completionTokens ?? estimateTokens(input.completionChars ?? 0);

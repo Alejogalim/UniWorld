@@ -1,6 +1,6 @@
 import type { CareerIdea, CounselorFacts, Provider } from '../../src/core/contracts';
 import { CAREER_MAX, CAREER_MIN } from '../../src/core/config';
-import { EnvSecretStore, StaticProfile, StaticSettings } from '../../src/core/adapters/env';
+import { StaticProfile } from '../../src/core/adapters/env';
 import { FetchHttpClient } from '../../src/core/adapters/fetchHttp';
 import { InMemoryCounselorStore } from '../../src/core/adapters/memory';
 import { factsFromProfile, missingAreas } from '../../src/core/counselor/facts';
@@ -10,6 +10,7 @@ import type { HttpClient } from '../../src/core/ports';
 import { computeCoverage, findNumberClaims, runChecks, runConversationChecks } from './checks';
 import { judgeMean, judgeReply, type JudgeScore, type JudgeTransport, type JudgeUsage } from './judge';
 import { qualityScore, summarise } from './metrics';
+import { EvalSecrets } from './keys';
 import { DEFAULT_WEIGHTS, type Persona } from './personas';
 import type { CareerCardRun, CareersRun, PersonaRun, ReplyRun } from './report';
 import type { SpendTracker } from './budget';
@@ -55,6 +56,23 @@ const CLOSING_ANSWERS: Record<Persona['lang'], Record<string, readonly string[]>
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Pins every chat-completions request to one model. The bake-off (plan W4.1)
+ * measures candidates through the real client while the app's routing stays on
+ * the configured default; the judge keeps its own unpinned HTTP client.
+ */
+export function pinModel(http: HttpClient, model: string): HttpClient {
+  return {
+    async fetch(url, init) {
+      if (!init?.body || !url.includes('/chat/completions')) return http.fetch(url, init);
+      const body = JSON.parse(init.body) as { model?: unknown };
+      if (typeof body.model !== 'string') return http.fetch(url, init);
+      body.model = model;
+      return http.fetch(url, { ...init, body: JSON.stringify(body) });
+    },
+  };
 }
 
 export interface JudgeRunner {
@@ -135,8 +153,14 @@ export async function runPersona(persona: Persona, options: EvalRunOptions): Pro
   const profileStore = new StaticProfile({ ...persona.profile });
   const deps = {
     http: options.http ?? new FetchHttpClient(),
-    secrets: new EnvSecretStore(),
-    settings: new StaticSettings(options.model, options.provider),
+    secrets: new EvalSecrets(),
+    // The model under test belongs to the run's provider; there is no Settings row
+    // for a CommandCode model, so it is passed here instead.
+    settings: {
+      getModel: async (provider: Provider = 'openrouter') =>
+        provider === options.provider ? options.model : null,
+      getDefaultProvider: async () => options.provider,
+    },
     profile: profileStore,
   };
   const counselor = new Counselor(deps, store);

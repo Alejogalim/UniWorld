@@ -41,13 +41,14 @@ import { createDaadAdapter } from '../src/core/sources/daad';
 import { createParcoursupAdapter } from '../src/core/sources/parcoursup';
 import { MemorySourceCache } from '../src/core/sources/cache';
 import type { TokenUsage } from '../src/core/ai/types';
-import { FALLBACK_PRICING, UsageMeter } from './eval/budget';
+import { JOB_MODELS } from '../src/core/config';
+import { commandCodePricing, UsageMeter } from './eval/budget';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const DB_PATH = path.join(ROOT, 'data', 'registry.sqlite');
 
-/** DeepSeek V4.1 Flash list price: the provider reports tokens, not dollars. */
-const PRICING = FALLBACK_PRICING;
+/** CommandCode reports tokens, not dollars: price the extraction model from its listed rates. */
+const PRICING = commandCodePricing([JOB_MODELS.extract.model])[JOB_MODELS.extract.model];
 const MAX_SPEND_USD = 0.3;
 
 /**

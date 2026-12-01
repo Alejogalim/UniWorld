@@ -13,33 +13,50 @@ export const COMMANDCODE_MODELS_URL = `${COMMANDCODE_BASE_URL}/models`;
 export const COMMANDCODE_MODEL = 'deepseek/deepseek-v4.1-flash';
 export const COMMANDCODE_USER_AGENT = 'unifinder/1.0';
 
-/** Chat model (plan 43): fast, reasoning off; DeepSeek is the fallback chain. */
+/**
+ * Chat model on OpenRouter (plan 43). CommandCode is the chat path whenever its
+ * key is configured; this is the model the chat uses when only an OpenRouter key
+ * exists.
+ */
 export const CHAT_MODEL = 'anthropic/claude-haiku-5.5';
 export const CHAT_FALLBACK_MODEL = 'deepseek/deepseek-v4.1-flash';
+/**
+ * Counselor chat and judge on CommandCode (plan W4.1, bake-off 2026-12-01).
+ * Every listed chat model that can run with reasoning off and a ZDR upstream was
+ * measured on 12 personas; this is the winner. Reasoning must be off: a model
+ * whose thinking cannot be turned off never sits on the chat path.
+ * Reported in `eval-reports/w4-1-counselor-bakeoff.md`.
+ */
+export const COMMANDCODE_CHAT_MODEL = 'deepseek/deepseek-v4-flash-vision-exp';
+/** Fallback chain when the chat model fails: next-best from the same bake-off. */
+export const COMMANDCODE_CHAT_FALLBACKS = ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4.1-flash'];
+/** One fixed judge for every eval candidate and the app's judge job. */
+export const COMMANDCODE_JUDGE_MODEL = 'claude-haiku-5-5';
 /** The counselor's answer budget: three short sentences, capped well below a runaway reply. */
 export const CHAT_MAX_TOKENS = 800;
 /** A stream that sends nothing for this long is dead; the caller gets an error instead of a hang. */
 export const STREAM_IDLE_TIMEOUT_MS = 20_000;
 
 /**
- * Per-job model defaults (plan 43). Chat goes to the fast OpenRouter model with
- * reasoning off and a fallback chain; every JSON job goes to CommandCode when a
- * key exists (see `resolveJobChoice`) and to OpenRouter with the same model when
- * it does not. GLM-5.3 Flash is never a chat model: its thinking is mandatory.
+ * Per-job model defaults (plan 43, W4.1). Chat and the judge run on CommandCode
+ * with the bake-off winner and a fallback chain; every JSON job goes to
+ * CommandCode with `COMMANDCODE_MODEL`. When no CommandCode key exists (see
+ * `resolveJobChoice`), chat falls back to OpenRouter with `CHAT_MODEL`. GLM-5.3
+ * Flash is never a chat model: its thinking is mandatory.
  */
 export const JOB_MODELS: Record<AiJob, ModelChoice> = {
   chat: {
-    provider: 'openrouter',
-    model: CHAT_MODEL,
+    provider: 'commandcode',
+    model: COMMANDCODE_CHAT_MODEL,
     reasoning: 'off',
-    fallbacks: [CHAT_FALLBACK_MODEL],
+    fallbacks: COMMANDCODE_CHAT_FALLBACKS,
   },
   careers: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'low' },
   notes: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'off' },
   plan: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'low' },
   rank: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'off' },
   extract: { provider: 'commandcode', model: COMMANDCODE_MODEL, reasoning: 'off' },
-  judge: { provider: 'openrouter', model: CHAT_MODEL, reasoning: 'off' },
+  judge: { provider: 'commandcode', model: COMMANDCODE_JUDGE_MODEL, reasoning: 'off' },
 };
 
 /**
