@@ -5,6 +5,14 @@
  */
 import type { CountryRulesResult, Profile } from '../contracts';
 import { evaluateAustralia, type AustraliaContext } from './au';
+import { evaluateAustria, type AustriaContext } from './at';
+import { evaluateBelgium } from './be';
+import { evaluateCzechia } from './cz';
+import { evaluateDenmark, type DenmarkContext } from './dk';
+import { evaluateNorway, type NorwayContext } from './no';
+import { evaluatePoland } from './pl';
+import { evaluatePortugal } from './pt';
+import { evaluateSwitzerland } from './ch';
 import { evaluateCanada, type CanadaContext } from './ca';
 import { evaluateGermany, type GermanyContext } from './de';
 import { evaluateFrance } from './fr';
@@ -18,6 +26,9 @@ import { evaluateUnitedKingdom, type UnitedKingdomContext } from './uk';
 import { evaluateUnitedStates, type UnitedStatesContext } from './us';
 
 export type { AustraliaContext } from './au';
+export type { AustriaContext } from './at';
+export type { DenmarkContext } from './dk';
+export type { NorwayContext } from './no';
 export type { CanadaContext } from './ca';
 export type { GermanyContext } from './de';
 export type { FinlandContext } from './fi';
@@ -30,6 +41,14 @@ export type { SwedenContext } from './se';
 export type { UnitedKingdomContext } from './uk';
 export type { UnitedStatesContext } from './us';
 export { evaluateAustralia } from './au';
+export { evaluateAustria } from './at';
+export { evaluateBelgium } from './be';
+export { evaluateCzechia } from './cz';
+export { evaluateDenmark } from './dk';
+export { evaluateNorway } from './no';
+export { evaluatePoland } from './pl';
+export { evaluatePortugal } from './pt';
+export { evaluateSwitzerland } from './ch';
 export { evaluateCanada } from './ca';
 export { GERMANY_DATA, evaluateGermany } from './de';
 export { evaluateFinland } from './fi';
@@ -50,6 +69,9 @@ export { evaluateUnitedStates } from './us';
  */
 export interface CountryRulesContext
   extends AustraliaContext,
+    AustriaContext,
+    DenmarkContext,
+    NorwayContext,
     CanadaContext,
     GermanyContext,
     IrelandContext,
@@ -123,6 +145,36 @@ export function evaluateCountryRules(
   }
   if (code === 'AU' || code === 'AUS' || code === 'AUSTRALIA') {
     return evaluateAustralia(profile, ctx);
+  }
+  if (code === 'AT' || code === 'AUT' || code === 'AUSTRIA' || code === 'ÖSTERREICH') {
+    return evaluateAustria(profile, ctx);
+  }
+  if (code === 'CH' || code === 'CHE' || code === 'SWITZERLAND' || code === 'SCHWEIZ') {
+    return evaluateSwitzerland(profile);
+  }
+  if (code === 'DK' || code === 'DNK' || code === 'DENMARK' || code === 'DANMARK') {
+    return evaluateDenmark(profile, ctx);
+  }
+  if (code === 'NO' || code === 'NOR' || code === 'NORWAY' || code === 'NORGE') {
+    return evaluateNorway(profile, ctx);
+  }
+  if (code === 'BE' || code === 'BEL' || code === 'BELGIUM' || code === 'BELGIË' || code === 'BELGIQUE') {
+    return evaluateBelgium(profile);
+  }
+  if (code === 'PL' || code === 'POL' || code === 'POLAND' || code === 'POLSKA') {
+    return evaluatePoland(profile);
+  }
+  if (
+    code === 'CZ' ||
+    code === 'CZE' ||
+    code === 'CZECHIA' ||
+    code === 'CZECH REPUBLIC' ||
+    code === 'ČESKO'
+  ) {
+    return evaluateCzechia(profile);
+  }
+  if (code === 'PT' || code === 'PRT' || code === 'PORTUGAL') {
+    return evaluatePortugal(profile);
   }
   return null;
 }

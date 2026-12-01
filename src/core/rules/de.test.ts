@@ -361,6 +361,110 @@ describe('German recognition', () => {
     expect(result.recognition.value).toBe('direct');
   });
 
+  it('reads Spanish IB titles as their KMK subject groups', () => {
+    const subjects = [
+      { name: 'Español A: Literatura', level: 'HL' as const, score: 5 },
+      { name: 'Inglés B', level: 'SL' as const, score: 5 },
+      { name: 'Matemáticas: Análisis y Enfoques', level: 'HL' as const, score: 6 },
+      { name: 'Biología', level: 'HL' as const, score: 5 },
+      { name: 'Historia', level: 'SL' as const, score: 5 },
+      { name: 'Artes Visuales', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+    expect(result.recognition.reason).toContain('KMK');
+  });
+
+  it('counts Spanish individuals-and-societies titles as the social science', () => {
+    const subjects = [
+      { name: 'Español A: Lengua y Literatura', level: 'HL' as const, score: 5 },
+      { name: 'Inglés B', level: 'SL' as const, score: 5 },
+      { name: 'Matemáticas: Aplicaciones e Interpretación', level: 'HL' as const, score: 6 },
+      { name: 'Química', level: 'HL' as const, score: 5 },
+      { name: 'Antropología Social y Cultural', level: 'SL' as const, score: 5 },
+      { name: 'Gestión Empresarial', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+  });
+
+  it('reads German IB titles as their KMK subject groups', () => {
+    const subjects = [
+      { name: 'Deutsch A: Literatur', level: 'HL' as const, score: 5 },
+      { name: 'Englisch B', level: 'SL' as const, score: 5 },
+      { name: 'Mathematik: Analysis und Ansätze', level: 'HL' as const, score: 6 },
+      { name: 'Biologie', level: 'HL' as const, score: 5 },
+      { name: 'Geschichte', level: 'SL' as const, score: 5 },
+      { name: 'Musik', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+    expect(result.recognition.reason).toContain('KMK');
+  });
+
+  it('counts German social-science and advanced-language titles', () => {
+    const subjects = [
+      { name: 'Deutsch A: Literatur', level: 'SL' as const, score: 5 },
+      { name: 'Englisch B', level: 'HL' as const, score: 5 },
+      { name: 'Mathematik: Analysis und Ansätze', level: 'HL' as const, score: 6 },
+      { name: 'Physik', level: 'HL' as const, score: 5 },
+      { name: 'Wirtschaft', level: 'SL' as const, score: 5 },
+      { name: 'Bildende Kunst', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
+  });
+
+  it('still asks when a Spanish title is not an IB subject name', () => {
+    const subjects = [
+      { name: 'Español A: Literatura', level: 'HL' as const, score: 5 },
+      { name: 'Inglés B', level: 'SL' as const, score: 5 },
+      { name: 'Matemáticas: Análisis y Enfoques', level: 'HL' as const, score: 6 },
+      { name: 'Biología', level: 'HL' as const, score: 5 },
+      { name: 'Ciencias Sociales', level: 'SL' as const, score: 5 },
+      { name: 'Música', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('unknown');
+    expect(result.recognition.needs).toContain('subjects');
+    expect(result.recognition.reason).toContain('Ciencias Sociales');
+  });
+
   it('asks for IB subjects when grades are missing', () => {
     const result = evaluateGermany(
       student({

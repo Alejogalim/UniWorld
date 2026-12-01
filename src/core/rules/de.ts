@@ -270,45 +270,96 @@ function unknownRecognition(reason: string, needs: ProfileField[]): RuleVerdict<
 }
 
 /**
- * IB's own title tells us whether a language subject is Language A or B. The
- * subject can name any language ("Dutch B", "Swahili A"), so the group is read
- * from the A/B marker or the word "language", not from a list of languages.
+ * Language names as IB writes them in a DP subject title. Schools write the
+ * title in their own language — "English A: Literature" (IBO English), "Español
+ * A: Literatura" and "Lengua A: Literatura" (IBO Spanish curriculum),
+ * "Deutsch A: Literatur" (KMK GIB decision names Deutsch, Geschichte, Biologie,
+ * Chemie and Mathematik). normalizeText strips the accents, so "Español" arrives
+ * as "espanol".
  */
-const LANGUAGE_WORDS =
-  /\b(language|english|spanish|french|german|italian|japanese|chinese|russian|arabic|portuguese|korean|hindi|dutch|swedish|danish|norwegian|finnish|polish|greek|hebrew|turkish|czech|ukrainian|persian|thai|vietnamese|indonesian|malay)\b/;
+const LANGUAGE_NAMES = [
+  // IB English titles
+  'language', 'english', 'spanish', 'french', 'german', 'italian', 'japanese', 'chinese',
+  'russian', 'arabic', 'portuguese', 'korean', 'hindi', 'dutch', 'swedish', 'danish',
+  'norwegian', 'finnish', 'polish', 'greek', 'hebrew', 'turkish', 'czech', 'ukrainian',
+  'persian', 'thai', 'vietnamese', 'indonesian', 'malay', 'latin',
+  // IBO Spanish titles
+  'lengua', 'ingles', 'espanol', 'frances', 'aleman', 'italiano', 'japones', 'chino', 'ruso',
+  'arabe', 'portugues', 'coreano', 'neerlandes', 'sueco', 'danes', 'noruego', 'finlandes',
+  'polaco', 'griego', 'hebreo', 'turco', 'checo', 'ucraniano', 'persa', 'tailandes',
+  'vietnamita', 'indonesio', 'malayo',
+  // IBO German titles
+  'sprache', 'englisch', 'deutsch', 'franzosisch', 'spanisch', 'italienisch', 'japanisch',
+  'chinesisch', 'russisch', 'arabisch', 'portugiesisch', 'koreanisch', 'niederlandisch',
+  'schwedisch', 'danisch', 'norwegisch', 'finnisch', 'polnisch', 'griechisch', 'hebraisch',
+  'turkisch', 'tschechisch', 'ukrainisch', 'persisch', 'thailandisch', 'vietnamesisch',
+  'indonesisch', 'malaiisch', 'latein',
+];
+
+const LANGUAGE_ALTERNATION = [...new Set(LANGUAGE_NAMES)].join('|');
+
+/** Any language name on its own ("Spanish", "Español", "Deutsch"). */
+const LANGUAGE_WORDS = new RegExp(`\\b(?:${LANGUAGE_ALTERNATION})\\b`);
+
+/**
+ * A language name followed by the IB's own A/B marker: "English A", "Español
+ * A: Literatura", "Deutsch B". The marker is the same letter in every language.
+ */
+const LANGUAGE_WITH_KIND = new RegExp(`\\b(?:${LANGUAGE_ALTERNATION})\\s+([ab])\\b`);
 
 function ibLanguageKind(name: string): 'A' | 'B' | null {
   const value = normalizeText(name);
   const words = value.split(' ').filter(Boolean);
   const last = words[words.length - 1];
-  const explicitA = /\blanguage a\b/.test(value) || /\ba (language|literature)\b/.test(value);
-  const explicitB = /\blanguage b\b/.test(value) || /\bb (language|literature)\b/.test(value);
+  // "Language A: literature", "Lengua A: Literatura", "Sprache A: Literatur";
+  // the group-1 word order also appears as "A: language and literature".
+  const explicitA =
+    /\b(language|lengua|sprache)\s+a\b/.test(value) || /\ba (language|literature)\b/.test(value);
+  const explicitB =
+    /\b(language|lengua|sprache)\s+b\b/.test(value) || /\bb (language|literature)\b/.test(value);
   const abInitio = /\bab initio\b/.test(value);
+  const named = value.match(LANGUAGE_WITH_KIND)?.[1];
   const trailing = words.length > 1 && (last === 'a' || last === 'b') ? last : null;
   // The §1a sixth-subject list (Classical Greek, Computer Science, ...) never
   // makes a language group, whatever its name mentions.
   if (!explicitA && !explicitB && !abInitio && OPTIONAL_SUBJECT.test(value)) return null;
-  if (!explicitA && !explicitB && !abInitio && !trailing && !LANGUAGE_WORDS.test(value)) return null;
   if (abInitio) return 'B';
   if (explicitA) return 'A';
   if (explicitB) return 'B';
+  if (named) return named === 'a' ? 'A' : 'B';
   if (trailing) return trailing === 'a' ? 'A' : 'B';
-  // A named language with no A/B marker ("Spanish") is a Language B study.
+  if (!LANGUAGE_WORDS.test(value)) return null;
+  // A named language with no A/B marker ("Spanish", "Español") is a Language B study.
   return 'B';
 }
 
-const MATH_SUBJECT = /\bmath/i;
+/** Mathematics in English, Spanish ("Matemáticas") and German ("Mathematik"). */
+const MATH_SUBJECT = /\b(math|matemat|mathemat)/i;
 /** KMK §1a lists exactly Biology, Chemistry and Physics as the natural science. */
-const SCIENCE_SUBJECT = /\b(biology|chemistry|physics)\b/i;
+const SCIENCE_SUBJECT = /\b(biology|chemistry|physics|biologia|quimica|fisica|biologie|chemie|physik)\b/i;
 /** KMK §1a social sciences; the IB titles differ slightly from the KMK wording. */
 const SOCIAL_SUBJECT =
-  /\b(history|geography|economics|psychology|philosophy|social( and cultural)? anthropology|business( and)? management|global politics)\b/i;
+  /\b(history|geography|economics|psychology|philosophy|social( and cultural)? anthropology|business( and)? management|global politics|historia|geografia|economia|psicologia|filosofia|antropologia social y cultural|gestion empresarial|politica global|geschichte|geografie|geographie|wirtschaft|wirtschaftswissenschaften|volkswirtschaftslehre|betriebswirtschaftslehre|psychologie|philosophie|sozialanthropologie|kulturanthropologie|politik|globale politik)\b/i;
 /**
  * KMK §1a lets the sixth subject be one of these instead; they satisfy no
  * subject group, so an unlisted name here is not one the rules could not read.
+ * Environmental Systems, Computer Science, Sports Science and Design Technology
+ * stay here even though the IB files them under Sciences or Individuals and
+ * Societies: KMK §1a accepts only Biology, Chemistry and Physics as the
+ * natural science and only History…Global Politics as the social science.
  */
 const OPTIONAL_SUBJECT =
-  /\b(art|arts|design|music|theatre arts|theater arts|film|literature and performance|latin|classical greek|general chemistry|applied chemistry|environmental systems|computer science|design technology|world religions|sports? exercise and health science|digital society)\b/i;
+  /\b(art|arts|artes visuales|bildende kunst|kunst|design|music|musica|musik|theatre arts|theater arts|teatro|theater|film|cine|tanz|danza|literature and performance|literatura y representacion teatral|literatur und auffuhrung|latin|latein|classical greek|general chemistry|applied chemistry|environmental systems|sistemas ambientales|umweltsysteme|computer science|informatica|informatik|design technology|tecnologia del diseno|world religions|religiones del mundo|weltreligionen|sports? exercise and health science|ciencias del deporte|digital society|sociedad digital|tecnologia de la informacion)\b/i;
+
+/**
+ * The group tests run on the normalized title: a Spanish or German name keeps
+ * its accent in the profile ("Biología", "Matemáticas", "Wirtschaft"), so the
+ * raw string would hide the group it belongs to.
+ */
+const isMathSubject = (name: string): boolean => MATH_SUBJECT.test(normalizeText(name));
+const isScienceSubject = (name: string): boolean => SCIENCE_SUBJECT.test(normalizeText(name));
+const isSocialSubject = (name: string): boolean => SOCIAL_SUBJECT.test(normalizeText(name));
+const isOptionalSubject = (name: string): boolean => OPTIONAL_SUBJECT.test(normalizeText(name));
 
 function isLanguageSubject(name: string): boolean {
   return ibLanguageKind(name) !== null;
@@ -329,19 +380,19 @@ function ibRecognition(
   const rules = DATA.curated.ib;
   const languageSubjects = subjects.filter((subject) => isLanguageSubject(subject.name));
   const languages = languageSubjects.length;
-  const maths = subjects.filter((subject) => MATH_SUBJECT.test(subject.name));
-  const sciences = subjects.filter((subject) => SCIENCE_SUBJECT.test(subject.name));
-  const social = subjects.filter((subject) => SOCIAL_SUBJECT.test(subject.name));
+  const maths = subjects.filter((subject) => isMathSubject(subject.name));
+  const sciences = subjects.filter((subject) => isScienceSubject(subject.name));
+  const social = subjects.filter((subject) => isSocialSubject(subject.name));
   const higherLevel = subjects.filter((subject) => subject.level === 'HL');
   // Names the rules cannot place in any subject group (another language's label,
   // a typo, a title written differently): the missing groups are then not proof.
   const unread = subjects.filter(
     (subject) =>
       ibLanguageKind(subject.name) === null &&
-      !MATH_SUBJECT.test(subject.name) &&
-      !SCIENCE_SUBJECT.test(subject.name) &&
-      !SOCIAL_SUBJECT.test(subject.name) &&
-      !OPTIONAL_SUBJECT.test(subject.name),
+      !isMathSubject(subject.name) &&
+      !isScienceSubject(subject.name) &&
+      !isSocialSubject(subject.name) &&
+      !isOptionalSubject(subject.name),
   );
   const advancedLanguage = languageSubjects.some(
     (subject) =>
@@ -385,7 +436,7 @@ function ibRecognition(
   // an unreadable name may be the very subject that group needs.
   if (groupMissing.length > 0 && unread.length > 0) {
     return unknownRecognition(
-      `I could not match ${unread.map((subject) => `"${subject.name}"`).join(', ')} to an IB subject group, so the KMK conditions cannot be checked. Check the subject names (for example "English A: Literature", "Spanish B", "Mathematics: Analysis and Approaches", "Biology", "History").`,
+      `I could not match ${unread.map((subject) => `"${subject.name}"`).join(', ')} to an IB subject group, so the KMK conditions cannot be checked. Check the subject names (for example "English A: Literature", "Spanish B", "Mathematics: Analysis and Approaches", "Biology", "History" — or in Spanish/German "Español A: Literatura", "Inglés B", "Matemáticas: Análisis y Enfoques", "Biología", "Historia"; "Deutsch A: Literatur", "Englisch B", "Mathematik: Analysis und Ansätze", "Biologie", "Geschichte").`,
       ['subjects'],
     );
   }
