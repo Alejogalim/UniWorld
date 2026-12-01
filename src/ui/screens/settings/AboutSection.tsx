@@ -20,6 +20,7 @@ const SOURCES = [
   { url: 'https://studyinfo.fi', name: 'about.studyinfoName', text: 'about.studyinfo' },
   { url: 'https://www2.daad.de/deutschland/studienangebote/international-programmes/en/', name: 'about.daadName', text: 'about.daad' },
   { url: 'https://www.discoveruni.gov.uk', name: 'about.discoveruniName', text: 'about.discoveruni' },
+  { url: 'https://collegescorecard.ed.gov', name: 'about.scorecardName', text: 'about.scorecard' },
   { url: 'https://ror.org', name: 'about.rorName', text: 'about.ror' },
   { url: 'https://github.com/Hipo/university-domains-list', name: 'about.domainsName', text: 'about.domains' },
   { url: 'https://www.naturalearthdata.com', name: 'about.naturalEarthName', text: 'about.naturalEarth' },
