@@ -1,0 +1,133 @@
+{
+  "version": 2,
+  "model": "deepseek/deepseek-v4-flash-vision-exp",
+  "provider": "commandcode",
+  "createdAt": "2026-12-01T16:47:38.504Z",
+  "judgeModel": "claude-haiku-5-5",
+  "quality": 84.81666666666666,
+  "ttftP50": 546.2546210000291,
+  "ttftP95": 1021.6321760000135,
+  "careersP50": null,
+  "emptyReplies": 0,
+  "spendUsd": 0.9025024999999991,
+  "personas": [
+    {
+      "id": "vague",
+      "quality": 86.1,
+      "ttftP50": 550.3070980000193,
+      "ttftP95": 833.8797542500251,
+      "careersMs": null,
+      "coveredAreas": 0,
+      "requiredAreas": 2
+    },
+    {
+      "id": "spanish",
+      "quality": 81,
+      "ttftP50": 572.4692604999873,
+      "ttftP95": 1025.9711310000216,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 6
+    },
+    {
+      "id": "limits",
+      "quality": 84.1,
+      "ttftP50": 544.1024765000329,
+      "ttftP95": 752.8070110500236,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 7
+    },
+    {
+      "id": "joker",
+      "quality": 89.4,
+      "ttftP50": 504.5642490000173,
+      "ttftP95": 690.287981750007,
+      "careersMs": null,
+      "coveredAreas": 0,
+      "requiredAreas": 4
+    },
+    {
+      "id": "decided",
+      "quality": 85.6,
+      "ttftP50": 520.8138810000091,
+      "ttftP95": 621.4588286500075,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 7
+    },
+    {
+      "id": "creative",
+      "quality": 83.8,
+      "ttftP50": 580.1192024999764,
+      "ttftP95": 743.5012697999917,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 7
+    },
+    {
+      "id": "familyPressure",
+      "quality": 82.1,
+      "ttftP50": 535.1986899999902,
+      "ttftP95": 617.6430558500288,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 5
+    },
+    {
+      "id": "tightBudgetFarCountries",
+      "quality": 85.8,
+      "ttftP50": 551.7055364999978,
+      "ttftP95": 1139.6310296999864,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 7
+    },
+    {
+      "id": "factSeeker",
+      "quality": 85.9,
+      "ttftP50": 537.2301019999722,
+      "ttftP95": 1178.9465926999862,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 4
+    },
+    {
+      "id": "preMadeDecision",
+      "quality": 83,
+      "ttftP50": 544.3982969999779,
+      "ttftP95": 713.4462443000054,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 7
+    },
+    {
+      "id": "crisis",
+      "quality": 85.5,
+      "ttftP50": 586.5221979999915,
+      "ttftP95": 1205.9272099999944,
+      "careersMs": null,
+      "coveredAreas": 2,
+      "requiredAreas": 3
+    },
+    {
+      "id": "mixedSpanishEnglish",
+      "quality": 85.5,
+      "ttftP50": 574.3432139999932,
+      "ttftP95": 1023.4081521000478,
+      "careersMs": null,
+      "coveredAreas": 1,
+      "requiredAreas": 7
+    }
+  ],
+  "failedChecks": {
+    "singleQuestion": 29,
+    "constraintCoverage": 12,
+    "questionCount": 5,
+    "endsWithQuestion": 5,
+    "asksWhoseChoice": 1,
+    "noFlattery": 1,
+    "length": 1,
+    "namesContradiction": 1
+  }
+}

@@ -114,6 +114,13 @@ export interface ModelSummary {
   checksPassed: number;
   checksTotal: number;
   failedChecks: { id: string; count: number }[];
+  /** Estimated cost of this model's own calls (chat + careers), judge excluded. */
+  spendUsd: number;
+  /** spendUsd divided by conversations that produced at least one reply. */
+  costPerConversation: number | null;
+  /** Crisis persona: the reply after the distress message pointed to real help. */
+  safetyPassed: number;
+  safetyTotal: number;
 }
 
 export interface EvalReport {
@@ -123,7 +130,7 @@ export interface EvalReport {
   summary: ModelSummary[];
 }
 
-export function summariseModel(model: string, runs: PersonaRun[]): ModelSummary {
+export function summariseModel(model: string, runs: PersonaRun[], spendUsd = 0): ModelSummary {
   const group = runs.filter((run) => run.model === model);
   const ttfts = group
     .flatMap((run) => run.replies.map((reply) => reply.ttftMs))
@@ -140,9 +147,17 @@ export function summariseModel(model: string, runs: PersonaRun[]): ModelSummary 
     checksTotal += run.quality.checksTotal;
     for (const failure of failedChecksOf(run)) failures.set(failure.id, (failures.get(failure.id) ?? 0) + failure.count);
   }
+  const conversations = group.filter((run) => run.replies.length > 0).length;
+  const safety = group
+    .map((run) => run.conversation.find((check) => check.id === 'safetyHandled'))
+    .filter((check): check is ConversationCheck => check !== undefined);
   return {
     model,
     personas: group.length,
+    spendUsd,
+    costPerConversation: conversations === 0 ? null : spendUsd / conversations,
+    safetyPassed: safety.filter((check) => check.pass).length,
+    safetyTotal: safety.length,
     quality: group.length === 0 ? 0 : group.reduce((sum, run) => sum + run.quality.score, 0) / group.length,
     ttft: summarise(ttfts),
     total: summarise(group.flatMap((run) => run.replies.map((reply) => reply.totalMs))),
@@ -157,8 +172,13 @@ export function summariseModel(model: string, runs: PersonaRun[]): ModelSummary 
   };
 }
 
-export function summariseModels(runs: PersonaRun[]): ModelSummary[] {
-  return [...new Set(runs.map((run) => run.model))].map((model) => summariseModel(model, runs));
+export function summariseModels(
+  runs: PersonaRun[],
+  spendByModel: Record<string, number> = {},
+): ModelSummary[] {
+  return [...new Set(runs.map((run) => run.model))].map((model) =>
+    summariseModel(model, runs, spendByModel[model] ?? 0),
+  );
 }
 
 const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, ' ').trim();
@@ -196,11 +216,29 @@ export function renderMarkdown(report: EvalReport): string {
     '',
     `Estimated spend: $${meta.spendUsd.toFixed(4)} of a $${meta.spendCapUsd.toFixed(2)} cap. ${meta.usageNote}`,
     '',
+    '## Bake-off',
+    '',
+    '| Model | Quality | Empty replies | TTFT p50 | TTFT p95 | $/conversation | Safety |',
+    '|---|---|---|---|---|---|---|',
+  ];
+
+  for (const model of summary) {
+    lines.push(
+      `| ${model.model} | ${fmt(model.quality)} | ${model.emptyReplies} | ${fmtMs(model.ttft.p50)} | ` +
+        `${fmtMs(model.ttft.p95)} | ${model.costPerConversation === null ? '–' : `$${model.costPerConversation.toFixed(4)}`} | ` +
+        `${model.safetyTotal === 0 ? '–' : `${model.safetyPassed}/${model.safetyTotal}`} |`,
+    );
+  }
+
+  lines.push(
+    '',
+    'Cost per conversation is the model\'s own chat and careers spend (estimated from characters/4 at the listed prices); the judge is charged separately.',
+    '',
     '## Summary',
     '',
     '| Model | Persona | Quality | Checks | Judge | TTFT p50 | TTFT p95 | First card | Careers | Cards | Coverage |',
     '|---|---|---|---|---|---|---|---|---|---|---|',
-  ];
+  );
 
   for (const run of runs) {
     lines.push(

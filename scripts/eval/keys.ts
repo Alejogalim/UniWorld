@@ -1,11 +1,19 @@
 import type { Provider } from '../../src/core/contracts';
+import type { SecretStore } from '../../src/core/ports';
 
 /**
- * API key bootstrap for the eval. `OPENROUTER_API_KEY` / `OPENCODE_API_KEY`
- * win; otherwise the app's keychain entry is read through `secret-tool`, piped
- * into the environment of the run. The value is never printed, logged or put in
- * a report.
+ * API key bootstrap for the eval. `OPENROUTER_API_KEY`, `OPENCODE_API_KEY` and
+ * `COMMANDCODE_API_KEY` win; otherwise the app's keychain entry is read through
+ * `secret-tool`, piped into the environment of the run. The value is never
+ * printed, logged or put in a report.
  */
+
+/** The environment variable each provider's key is read from. */
+export const PROVIDER_ENV: Record<Provider, string> = {
+  openrouter: 'OPENROUTER_API_KEY',
+  opencode: 'OPENCODE_API_KEY',
+  commandcode: 'COMMANDCODE_API_KEY',
+};
 
 export interface KeychainEntry {
   username: string;
@@ -57,11 +65,17 @@ export function readKeychainKey(provider: Provider): string {
  * keychain entry. Returns false when neither source has one.
  */
 export function ensureProviderKey(provider: Provider): boolean {
-  const env = provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : process.env.OPENCODE_API_KEY;
-  if (env?.trim()) return true;
+  const name = PROVIDER_ENV[provider];
+  if (process.env[name]?.trim()) return true;
   const stored = readKeychainKey(provider);
   if (!stored) return false;
-  if (provider === 'openrouter') process.env.OPENROUTER_API_KEY = stored;
-  else process.env.OPENCODE_API_KEY = stored;
+  process.env[name] = stored;
   return true;
+}
+
+/** The eval's secret store: the environment the loader above filled in. */
+export class EvalSecrets implements SecretStore {
+  async get(provider: Provider): Promise<string | null> {
+    return process.env[PROVIDER_ENV[provider]]?.trim() || null;
+  }
 }

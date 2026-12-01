@@ -1,15 +1,15 @@
 import { z } from 'zod';
 import type { HttpClient } from '../../src/core/ports';
 import type { ChatMessage } from '../../src/core/ai/types';
+import { COMMANDCODE_BASE_URL, COMMANDCODE_JUDGE_MODEL, COMMANDCODE_USER_AGENT } from '../../src/core/config';
 
 /**
- * Judge v2 (plan 43, W0.5): a different, strong model grades each reply on a
- * fixed rubric. It runs through its own OpenRouter transport so the harness can
- * turn reasoning off, raise the token budget on retry and record usage — none
- * of which the app client exposes.
+ * Judge v2 (plan 43, W0.5): one fixed, strong model grades each reply on a
+ * fixed rubric. Since W4.1 it runs on CommandCode (never OpenRouter) so every
+ * candidate in a bake-off is graded by the same judge on the same gateway.
  */
 
-export const DEFAULT_JUDGE_MODEL = 'deepseek/deepseek-v4.1-flash';
+export const DEFAULT_JUDGE_MODEL = COMMANDCODE_JUDGE_MODEL;
 const JUDGE_BASE_URL = 'https://openrouter.ai/api/v1';
 const JUDGE_INITIAL_TOKENS = 800;
 const JUDGE_MAX_TOKENS = 3200;
@@ -274,4 +274,86 @@ export class OpenRouterJudge implements JudgeTransport {
 /** Mean of the three 1–5 rubric scores, normalized to 0..1. */
 export function judgeMean(score: JudgeScore): number {
   return (score.grounded + score.concrete + score.targetsGap) / 15;
+}
+
+interface CommandCodeJudgeOptions {
+  apiKey: string;
+  model?: string;
+  http: HttpClient;
+}
+
+interface RawAnthropicResponse {
+  content?: { type?: string; text?: string }[];
+  stop_reason?: string | null;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+  };
+}
+
+/**
+ * CommandCode's Anthropic-compatible endpoint (`/v1/messages`): the judge model
+ * there is a Claude, and Anthropic models are zero-retention at the account
+ * level, so the call carries the same ZDR header for parity.
+ */
+export class CommandCodeJudge implements JudgeTransport {
+  readonly model: string;
+  private readonly apiKey: string;
+  private readonly http: HttpClient;
+
+  constructor(options: CommandCodeJudgeOptions) {
+    this.apiKey = options.apiKey;
+    this.model = options.model ?? DEFAULT_JUDGE_MODEL;
+    this.http = options.http;
+  }
+
+  async complete(
+    messages: ChatMessage[],
+    options: { maxTokens: number; json: boolean },
+  ): Promise<JudgeCompletion> {
+    const system = messages
+      .filter((message) => message.role === 'system')
+      .map((message) => message.content)
+      .join('\n\n');
+    const body: Record<string, unknown> = {
+      model: this.model,
+      messages: messages
+        .filter((message) => message.role !== 'system')
+        .map((message) => ({ role: message.role, content: message.content })),
+      // No temperature: Claude Haiku 5.5 on CommandCode rejects it as deprecated,
+      // and every candidate is graded by this same model at its default.
+      max_tokens: options.maxTokens,
+    };
+    if (system) body.system = system;
+
+    const response = await this.http.fetch(`${COMMANDCODE_BASE_URL}/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        'Content-Type': 'application/json',
+        'anthropic-version': '2023-06-01',
+        'x-cmd-zdr': '1',
+        'User-Agent': COMMANDCODE_USER_AGENT,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 300);
+      throw new Error(`judge call failed (HTTP ${response.status}): ${detail}`);
+    }
+    const payload = (await response.json()) as RawAnthropicResponse;
+    const content = (payload.content ?? [])
+      .filter((part) => part.type === 'text' && typeof part.text === 'string')
+      .map((part) => part.text)
+      .join('');
+    const usage = payload.usage
+      ? {
+          promptTokens: payload.usage.input_tokens ?? 0,
+          completionTokens: payload.usage.output_tokens ?? 0,
+          totalTokens: (payload.usage.input_tokens ?? 0) + (payload.usage.output_tokens ?? 0),
+          costUsd: null,
+        }
+      : null;
+    return { content, finishReason: payload.stop_reason ?? null, usage };
+  }
 }

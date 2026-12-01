@@ -89,24 +89,35 @@ export class CommandCodeClient implements AiClient {
   async chat(messages: ChatMessage[], options: ChatOptions = {}): Promise<string> {
     if (options.onToken) return this.stream(messages, options);
 
-    const body = this.body(messages, options, false);
-    let response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
-    // Not every model behind the gateway accepts a reasoning level or response_format (a model
-    // that cannot stop thinking refuses `off` with 400); drop one optional field and retry.
-    while (!response.ok && response.status === 400) {
-      if (body.reasoning_effort !== undefined) delete body.reasoning_effort;
-      else if (body.response_format) delete body.response_format;
-      else break;
-      response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
-    }
-    if (!response.ok) throw new ProviderError(await readError(response), response.status);
+    const primary = options.model ?? this.model;
+    const models = [primary, ...(options.models ?? []).filter((model) => model && model !== primary)];
+    let lastError: ProviderError | null = null;
+    for (const model of models) {
+      const body = this.body(messages, { ...options, model }, false);
+      let response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
+      // Not every model behind the gateway accepts a reasoning level or response_format (a model
+      // that cannot stop thinking refuses `off` with 400); drop one optional field and retry.
+      while (!response.ok && response.status === 400) {
+        if (body.reasoning_effort !== undefined) delete body.reasoning_effort;
+        else if (body.response_format) delete body.response_format;
+        else break;
+        response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
+      }
+      if (!response.ok) {
+        lastError = new ProviderError(await readError(response), response.status);
+        // A dead upstream or a rate limit may belong to this model alone: try the next one.
+        if (response.status === 404 || response.status === 429 || response.status >= 500) continue;
+        throw lastError;
+      }
 
-    const payload: unknown = await response.json();
-    const extracted = extractContent(payload);
-    const usage = extractUsage(payload);
-    if (usage) options.onUsage?.(usage);
-    options.onFinish?.({ finishReason: extracted.finishReason, usage });
-    return extracted.content;
+      const payload: unknown = await response.json();
+      const extracted = extractContent(payload);
+      const usage = extractUsage(payload);
+      if (usage) options.onUsage?.(usage);
+      options.onFinish?.({ finishReason: extracted.finishReason, usage });
+      return extracted.content;
+    }
+    throw lastError ?? new ProviderError('CommandCode returned no response', 502);
   }
 
   async stream(messages: ChatMessage[], options: ChatOptions = {}): Promise<string> {
@@ -116,8 +127,18 @@ export class CommandCodeClient implements AiClient {
       return this.chat(messages, rest);
     }
 
-    const body = this.body(messages, options, true);
-    const response = await this.post(body, options.signal ?? this.signal);
+    const primary = options.model ?? this.model;
+    const models = [primary, ...(options.models ?? []).filter((model) => model && model !== primary)];
+    // Nothing has streamed yet when the response status is an error, so the next
+    // model in the chain can answer instead (plan W4.1).
+    let body = this.body(messages, options, true);
+    let response = await this.post(body, options.signal ?? this.signal);
+    for (const model of models.slice(1)) {
+      if (response.ok) break;
+      if (response.status !== 404 && response.status !== 429 && response.status < 500) break;
+      body = this.body(messages, { ...options, model }, true);
+      response = await this.post(body, options.signal ?? this.signal);
+    }
     if (!response.ok) throw new ProviderError(await readError(response), response.status);
     const completion = await consumeSseDetailed(response, {
       onToken,
