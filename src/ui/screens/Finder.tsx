@@ -90,6 +90,8 @@ export function FinderScreen() {
   const [focusIso, setFocusIso] = useState<string | null>(null);
   const [tab, setTab] = useState<FinderTab>(() => (phase === 'idle' ? 'careers' : 'search'));
   const [open, setOpen] = useState(false);
+  // The WebGL scene is built one frame after the Finder's own first paint (see the effect below).
+  const [mapMounted, setMapMounted] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   // The working column: the globe (full window) keeps its sphere centred here.
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -141,6 +143,21 @@ export function FinderScreen() {
   // Remember the chosen map mode; first run stays in 3D.
   useEffect(() => {
     void initMapMode();
+  }, []);
+
+  // The globe's construction (renderer, 267 country caps, first draw) is ~330–390 ms of main-thread
+  // and GPU work. Mount it one frame after the Finder has painted, so the dock, the rail and the text
+  // are on screen first and the map's construction no longer blocks that first frame. The placeholder
+  // fills the same `fixed inset-0` box, so the swap cannot shift any layout.
+  useEffect(() => {
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setMapMounted(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      if (second) cancelAnimationFrame(second);
+    };
   }, []);
 
   // The shortlist keys drive the bookmark state in the rows.
@@ -286,16 +303,17 @@ export function FinderScreen() {
     centerOn: sceneRef,
     theme,
   };
-  const map = (
-    <Suspense
-      fallback={
-        <div className="grid size-full place-items-center">
-          <Spinner label={t('common:loading')} />
-        </div>
-      }
-    >
+  const mapPlaceholder = (
+    <div className="grid size-full place-items-center">
+      <Spinner label={t('common:loading')} />
+    </div>
+  );
+  const map = mapMounted ? (
+    <Suspense fallback={mapPlaceholder}>
       {mapMode === '2d' ? <Map2DView {...mapProps} /> : <GlobeView {...mapProps} />}
     </Suspense>
+  ) : (
+    mapPlaceholder
   );
 
   const tabs: { id: FinderTab; icon: typeof Briefcase; label: string }[] = [
@@ -326,51 +344,62 @@ export function FinderScreen() {
 
   const resultsPanel = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3 @min-[480px]:p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-hairline pb-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="text-[1.0625rem] leading-[1.35] font-semibold text-foreground">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-hairline pb-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="shrink-0 text-[1.0625rem] leading-[1.35] font-semibold text-foreground">
             {t('sections.results')}
           </h2>
-          {scope.kind === 'countries' && <SelectedCountries compact />}
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <Button
-            variant="quiet"
-            size="sm"
-            disabled={phase === 'searching'}
-            onClick={() => {
-              setEditing(true);
-              setTab('search');
-            }}
-          >
-            {t('search.edit')}
-          </Button>
-          {phase === 'searching' ? (
-            <Button variant="quiet" size="sm" onClick={() => stop()}>
-              {t('search.stop')}
-            </Button>
-          ) : (
+          {/* Never beside the badges: this row carries the title and the actions. The actions give up
+              padding first (under 420px) so every label stays whole; they only take a second line when
+              the dock is narrower than the three labels (~306px dock at a 640px window). */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 @min-[420px]:gap-2">
             <Button
               variant="quiet"
               size="sm"
-              disabled={phase !== 'done'}
-              onClick={() => void search({ refresh: true })}
+              className="shrink @max-[419px]:px-2"
+              disabled={phase === 'searching'}
+              onClick={() => {
+                setEditing(true);
+                setTab('search');
+              }}
             >
-              {t('search.again')}
+              {t('search.edit')}
             </Button>
-          )}
-          <Button
-            variant="quiet"
-            size="sm"
-            disabled={phase === 'searching'}
-            onClick={() => {
-              reset();
-              setTab('careers');
-            }}
-          >
-            {t('search.newSearch')}
-          </Button>
+            {phase === 'searching' ? (
+              <Button
+                variant="quiet"
+                size="sm"
+                className="shrink @max-[419px]:px-2"
+                onClick={() => stop()}
+              >
+                {t('search.stop')}
+              </Button>
+            ) : (
+              <Button
+                variant="quiet"
+                size="sm"
+                className="shrink @max-[419px]:px-2"
+                disabled={phase !== 'done'}
+                onClick={() => void search({ refresh: true })}
+              >
+                {t('search.again')}
+              </Button>
+            )}
+            <Button
+              variant="quiet"
+              size="sm"
+              className="shrink @max-[419px]:px-2"
+              disabled={phase === 'searching'}
+              onClick={() => {
+                reset();
+                setTab('careers');
+              }}
+            >
+              {t('search.newSearch')}
+            </Button>
+          </div>
         </div>
+        {scope.kind === 'countries' && <SelectedCountries compact />}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pt-3 pr-1">
