@@ -21,6 +21,9 @@
     "eval:counselor": "bun run scripts/eval-counselor.ts",
     "eval:counselor:baseline": "bun run scripts/eval-counselor.ts --baseline",
     "eval:counselor:compare": "bun run scripts/eval-counselor.ts --compare",
+    "eval:finder": "bun scripts/eval/finderEval.ts",
+    "eval:detail": "bun scripts/eval/detailEval.ts",
+    "check:bundle": "bun scripts/eval/bundleCheck.ts",
     "build:globe": "bun run scripts/build-globe-data.ts"
   },
   "dependencies": {
