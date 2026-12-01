@@ -162,18 +162,41 @@ describe('aiRank streaming', () => {
     expect(result.rows.find((r) => r.row.sourceKey === 'b')!.fit.career).toBe(0.9);
   });
 
-  it('ranks at most 30 rows', async () => {
+  it('ranks the top 20 rows in two calls of ten', async () => {
     const seen: ChatMessage[] = [];
     const rows = Array.from({ length: 35 }, (_, index) => entry(`r${index}`, 0.5));
-    await aiRank(rows, {
+    const result = await aiRank(rows, {
       deps,
       profile,
       careers: [],
       fieldOfStudy: [],
       client: fakeClient({ chunks: [`{"items":[]}`] }, seen),
     });
-    const user = seen[1]!.content as string;
-    const payload = JSON.parse(user.slice(user.indexOf('['), user.lastIndexOf(']') + 1)) as unknown[];
-    expect(payload).toHaveLength(30);
+    expect(result.aiCalls).toBe(2);
+    expect(seen).toHaveLength(4); // system + user, twice
+    const sizes = [1, 3].map((index) => {
+      const user = seen[index]!.content as string;
+      return (JSON.parse(user.slice(user.indexOf('['), user.lastIndexOf(']') + 1)) as unknown[]).length;
+    });
+    expect(sizes).toEqual([10, 10]);
+  });
+
+  it('merges the items of every call into one deterministic order', async () => {
+    const rows = Array.from({ length: 12 }, (_, index) => entry(`r${index}`, 0.4));
+    let calls = 0;
+    const client = fakeClient({ chunks: [] });
+    client.stream = async (messages, streamOptions) => {
+      calls += 1;
+      const text =
+        calls === 1
+          ? `{"items":[{"id":"bachelorsportal:r0","career":0.3,"whyFits":"why r0"}]}`
+          : `{"items":[{"id":"bachelorsportal:r8","career":0.9,"whyFits":"why r8"}]}`;
+      streamOptions?.onToken?.(text);
+      return text;
+    };
+    const result = await aiRank(rows, { deps, profile, careers: [], fieldOfStudy: [], client });
+    expect(result.aiCalls).toBe(2);
+    expect(result.adjustments.size).toBe(2);
+    expect(result.rows[0]!.row.sourceKey).toBe('r8');
   });
 });

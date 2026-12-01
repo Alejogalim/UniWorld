@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-01",
+  "task": "W8.A rank latency: final ranked p95 7401 ms (target ≤ 4000 ms)",
+  "plan": ".plans/41-master-plan.md — W3.A follow-up",
+  "provider": {
+    "ranking": "commandcode / deepseek/deepseek-v4.1-flash, reasoning off (unchanged)",
+    "openrouterUsed": false,
+    "pricing": "DeepSeek V4.1 Flash list price, scripts/eval/budget.ts COMMANDCODE_PRICING: $0.15/M prompt, $0.60/M completion"
+  },
+  "spend": {
+    "capUsd": 0.5,
+    "estimatedTotalUsd": 0.041,
+    "runs": [
+      { "what": "instrumented baseline (old code)", "usd": 0.0067 },
+      { "what": "instrumented baseline with request capture", "usd": 0.0067 },
+      { "what": "replay variants on a captured payload (3x base, vision-exp, 15 rows)", "usd": 0.006 },
+      { "what": "chunked/slim variants on a captured payload (chunk3, chunk2, chunk3 slim, single 30)", "usd": 0.0055 },
+      { "what": "before: search-smoke, old code, all 6 queries", "usd": 0.0066 },
+      { "what": "after: instrumented smoke, new code", "usd": 0.0034 },
+      { "what": "after: search-smoke --json, new code", "usd": 0.0039 }
+    ]
+  },
+  "baseline": {
+    "source": ".plans/results/2026-12-01-live.json (recorded)",
+    "firstRowsP95": 554,
+    "firstRankedP95": 3485,
+    "finalRankedP95": 7401
+  },
+  "decomposition": {
+    "note": "Same 6 queries, same harness (scripts/search-smoke.ts pacing and profile), same session. Absolute ms from the search start. 'rank end' is when the last ranking reply closed; 'sources' is when the last source adapter returned. The final ranked event is emitted after both.",
+    "columns": [
+      "query",
+      "rows",
+      "firstRows",
+      "firstRanked",
+      "finalRanked",
+      "rankRequestStart",
+      "ttft",
+      "rankEnd",
+      "lastSourcePage",
+      "overlapAt10"
+    ],
+    "queries": [
+      { "query": "Computer Science / Germany", "rows": 185, "before": [337, 2973, 6335, 2223, 573, 6334, 4200], "after": [791, 2180, 4282, 1297, 745, 3861, 4276], "overlapAt10": "10/10" },
+      { "query": "Medicine / France", "rows": 244, "before": [485, 3009, 6937, 1152, 1486, 6936, 5100], "after": [1237, 2803, 6007, 2012, 541, 4452, 5998], "overlapAt10": "10/10" },
+      { "query": "Law / UK", "rows": 185, "before": [57, 1879, 5179, 647, 975, 5178, 4069], "after": [654, 2445, 5000, 1008, 1124, 3939, 4995], "overlapAt10": "10/10" },
+      { "query": "Nursing / Australia", "rows": 176, "before": [60, 2412, 6525, 1120, 949, 6524, 3065], "after": [281, 2925, 4160, 1052, 1566, 4159, 3996], "overlapAt10": "10/10" },
+      { "query": "Business / Netherlands", "rows": 98, "before": [61, 3428, 7270, 2076, 1016, 7269, 4098], "after": [858, 3007, 4855, 1849, 879, 4467, 4852], "overlapAt10": "10/10" },
+      { "query": "Psychology / US, free only", "rows": 0, "before": [null, 4066, 4066, null, null, null, 4066], "after": [null, 4983, 4983, null, null, null, 4983], "overlapAt10": "0/0 (no rows)" }
+    ],
+    "generation": {
+      "note": "Time from the first streamed token to the last one (rank end minus request start minus TTFT).",
+      "beforeMs": [3538, 4298, 3556, 4455, 4177],
+      "afterMs": [1819, 1899, 1807, 1541, 1739]
+    },
+    "parseMs": "The per-token JSON scan is a string walk (JsonArrayStream) and runs inside the token callbacks; the last item and the stream end land in the same millisecond, so parsing is under 10 ms per query."
+  },
+  "summary": {
+    "before": { "firstRowsP95": 485, "firstRankedP95": 3428, "finalRankedP95": 6937, "text": "old code, same session, one sample" },
+    "after": [
+      { "sample": "instrumented smoke", "firstRowsP95": 1237, "firstRankedP95": 3007, "finalRankedP95": 5000 },
+      { "sample": "search-smoke --json", "firstRowsP95": 1012, "firstRankedP95": 3397, "finalRankedP95": 5359 }
+    ],
+    "firstRowsNote": "First rows moved between runs only because source network time moved (the change touches no source code); both after-samples are within the ≤ 1500 ms target."
+  },
+  "blocker": {
+    "what": "The final ranked event is emitted after the last source adapter returns. Bachelorsportal delivers its first page at once and then pages at 1 request/s up to 5 pages / 100 rows (BP_MAX_PAGES), so its last page cannot arrive before ~4 s by construction. Measured last-page times in the after runs: 4276 (DE), 5998 (FR), 4995 (UK), 3996 (AU), 4852 (NL).",
+    "conclusion": "Ranking stopped being the tail: the rank job now ends 0.4-2.0 s before the last source page in 5 of 6 queries (AU: rank ended 163 ms after). final ranked == last source page in those 5. Reaching p95 ≤ 4000 ms needs the source side (page budget or pacing in src/core/sources/**, out of this task's scope), or emitting the ranked list before the last pages arrive, which would show an incomplete list.",
+    "rankContribution": { "beforeMs": [4111, 5784, 4531, 5404, 5193], "afterMs": [2564, 2440, 2931, 3107, 2618] }
+  },
+  "quality": {
+    "method": "Full final lists captured for both runs (all rows, all sources) and compared by programme id.",
+    "overlapAt10": { "Computer Science / Germany": 1.0, "Medicine / France": 1.0, "Law / UK": 1.0, "Nursing / Australia": 1.0, "Business / Netherlands": 1.0 },
+    "kendallTauTop10": 1.0,
+    "kendallTauWholeList": { "Computer Science / Germany": 1.0, "Medicine / France": 0.976, "Law / UK": 1.0, "Nursing / Australia": 1.0, "Business / Netherlands": 1.0 },
+    "note": "Zero top-10 change. One adjacent swap below rank 20 in Medicine/France (career 0.5 vs 0.6 on two rows). The model's career scores are near-binary on these queries (30 rows: all 1.0 except Medicine 28×0.5 / 2×0.6), so order is dominated by the deterministic fit that both versions keep."
+  },
+  "modelCheck": {
+    "candidate": "deepseek/deepseek-v4-flash-vision-exp",
+    "result": "JSON valid (30/30 items, 30/30 whyFits) but slower end to end on the same payload: TTFT 550 ms vs 611 ms, total 5140 ms vs 3741 ms (completion 1465 tokens). Not adopted; JOB_MODELS.rank stays on deepseek/deepseek-v4.1-flash."
+  },
+  "changes": [
+    "src/core/search/rank.ts: the top rows are ranked in parallel calls of RANK_CHUNK_ROWS (10) rows, merged into one adjustments map; RANK_TOP_ROWS 30 → 20; the payload drops city and durationMonths (unused by the prompt); one client for all calls; per-call failure keeps that call's arrived items.",
+    "src/core/search/index.ts: the ranking starts as soon as the first page of usable rows is on screen (the gate now uses RANK_TOP_ROWS = 20) instead of waiting for 30.",
+    "src/core/search/rank.test.ts: chunk sizes, two calls, and the deterministic merge of both calls' items."
+  ],
+  "promptText": "Unchanged. programmeRankPrompt and its instruction text are untouched; only the input payload (rows in each call, two fields dropped) and the reply size per call changed.",
+  "checks": {
+    "bun test": "994 pass, 0 fail (83 files)",
+    "bun test src/core/search": "25 pass, 0 fail",
+    "bun run typecheck": "clean",
+    "cargo": "not run: no Rust files changed",
+    "build": "not run: no UI files changed",
+    "i18n": "not run: no strings changed"
+  },
+  "costPerSearch": {
+    "note": "Two 10-row calls per search: about 2.1-2.3k prompt + 1.0-1.1k completion tokens, ≈ $0.001 at the listed rate, down from ~2.9-3.2k prompt + 1.3-1.6k completion for the single 30-row call. The smoke's own meter reads lower because two replies stream at once and UsageMeter assumes one in-flight call; the per-search figure here comes from the per-call token counts of the same payloads."
+  }
+}
