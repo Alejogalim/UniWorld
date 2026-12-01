@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import type { ProgrammeRow, SourceId } from '../contracts';
+import type { ProgrammeQuery, ProgrammeRow, SourceId } from '../contracts';
+import type { SecretStore } from '../ports';
 import { COUNTRY_ROUTES, mergeListings, programmeKey, sourcesFor } from './routing';
+import { scorecard as scriptScorecard } from './scorecard';
+import { StubFetch, jsonResult } from './testing';
 
 function row(
   source: SourceId,
@@ -46,6 +49,76 @@ describe('country routing', () => {
 
   it('routes the five national registers plus the portal only', () => {
     expect(Object.keys(COUNTRY_ROUTES).sort()).toEqual(['AU', 'DE', 'FI', 'FR', 'GB', 'US']);
+  });
+});
+
+describe('scorecard key wiring', () => {
+  const usQuery: ProgrammeQuery = {
+    scope: { kind: 'countries', codes: ['US'] },
+    fieldOfStudy: ['Nursing'],
+    degreeKeywords: [],
+    freeOnly: false,
+  };
+
+  function secretsWith(account: string | null, fail = false): SecretStore {
+    return {
+      async get() {
+        return null;
+      },
+      async getAccount(name) {
+        if (fail) throw new Error('keychain locked');
+        return name === 'scorecard' ? account : null;
+      },
+    };
+  }
+
+  function emptyPayload() {
+    return jsonResult({ metadata: { total: 0 }, results: [] });
+  }
+
+  it('asks the keychain account the Settings field writes', async () => {
+    const [scorecard] = sourcesFor('US', { secrets: secretsWith('keychain-key') });
+    const fetch = new StubFetch(emptyPayload);
+    await scorecard!.list(usQuery, fetch);
+    expect(fetch.calls[0]?.url).toContain('api_key=keychain-key');
+  });
+
+  it('falls back to the environment when the account is empty or the keychain refuses', async () => {
+    const before = process.env.SCORECARD_API_KEY;
+    process.env.SCORECARD_API_KEY = 'env-key';
+    try {
+      for (const secrets of [secretsWith(null), secretsWith(null, true)]) {
+        const [scorecard] = sourcesFor('US', { secrets });
+        const fetch = new StubFetch(emptyPayload);
+        await scorecard!.list(usQuery, fetch);
+        expect(fetch.calls[0]?.url).toContain('api_key=env-key');
+      }
+    } finally {
+      if (before === undefined) delete process.env.SCORECARD_API_KEY;
+      else process.env.SCORECARD_API_KEY = before;
+    }
+  });
+
+  it('keeps the missing-key reason when neither the keychain nor the environment has one', async () => {
+    const before = { scorecard: process.env.SCORECARD_API_KEY, dataGov: process.env.DATA_GOV_API_KEY };
+    delete process.env.SCORECARD_API_KEY;
+    delete process.env.DATA_GOV_API_KEY;
+    try {
+      const [scorecard] = sourcesFor('US', { secrets: secretsWith(null) });
+      await expect(scorecard!.list(usQuery, new StubFetch(emptyPayload))).rejects.toThrow(
+        /Settings → Data sources/,
+      );
+    } finally {
+      if (before.scorecard === undefined) delete process.env.SCORECARD_API_KEY;
+      else process.env.SCORECARD_API_KEY = before.scorecard;
+      if (before.dataGov === undefined) delete process.env.DATA_GOV_API_KEY;
+      else process.env.DATA_GOV_API_KEY = before.dataGov;
+    }
+  });
+
+  it('leaves the script route on the environment loader', () => {
+    // No keychain offered → the shared adapter, whose key loader is `scorecardKeyFromEnv`.
+    expect(sourcesFor('US')[0]).toBe(scriptScorecard);
   });
 });
 

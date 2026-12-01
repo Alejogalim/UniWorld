@@ -84,7 +84,7 @@
   "data": {
     "clear": "Delete all data",
     "delete": "Delete…",
-    "clearConfirm": "This deletes your profile, chats, careers, cached programme data, your university list and both AI keys from this computer.",
+    "clearConfirm": "This deletes your profile, chats, careers, cached programme data, your university list and the saved API keys from this computer.",
     "deleteEverything": "Delete everything",
     "deleting": "Deleting…",
     "deleteFailed": "Some data could not be deleted. {{error}} Try again.",
@@ -95,6 +95,27 @@
     "import": "Import",
     "importDone": "Data imported.",
     "importFailed": "The file could not be imported: {{error}}"
+  },
+  "dataSources": {
+    "title": "Data sources",
+    "scorecardLabel": "College Scorecard API key (free)",
+    "scorecardDescription": "Optional. Without it, U.S. results come from Bachelorsportal only.",
+    "keyInput": "API key",
+    "keyPlaceholder": "Paste the key from api.data.gov",
+    "save": "Save key",
+    "saving": "Saving…",
+    "remove": "Remove key",
+    "removeConfirm": "Remove the College Scorecard key from this computer?",
+    "removeYes": "Yes, remove key",
+    "cancel": "Cancel",
+    "saved": "Key saved in your keychain.",
+    "removed": "Key removed.",
+    "present": "Set",
+    "missing": "Not set",
+    "saveFailed": "The key could not be saved: {{error}}",
+    "deleteFailed": "The key could not be removed: {{error}}",
+    "loadFailed": "The saved key could not be read: {{error}}",
+    "getKey": "Get a free key"
   },
   "about": {
     "paragraph": "Every fact shows its source. When one is missing, UniWorld says so.",

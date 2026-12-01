@@ -84,7 +84,7 @@
   "data": {
     "clear": "Borrar todos los datos",
     "delete": "Borrar…",
-    "clearConfirm": "Esto borra tu perfil, conversaciones, carreras, datos de programas en caché, tu lista de universidades y ambas claves de IA de este equipo.",
+    "clearConfirm": "Esto borra tu perfil, tus chats, tus carreras, los datos de programas en caché, tu lista de universidades y las claves de API guardadas en este equipo.",
     "deleteEverything": "Borrar todo",
     "deleting": "Borrando…",
     "deleteFailed": "No se pudieron borrar algunos datos. {{error}} Inténtalo de nuevo.",
@@ -95,6 +95,27 @@
     "import": "Importar",
     "importDone": "Datos importados.",
     "importFailed": "No se pudo importar el archivo: {{error}}"
+  },
+  "dataSources": {
+    "title": "Fuentes de datos",
+    "scorecardLabel": "Clave de API de College Scorecard (gratis)",
+    "scorecardDescription": "Opcional. Sin ella, los resultados de EE. UU. vienen solo de Bachelorsportal.",
+    "keyInput": "Clave de API",
+    "keyPlaceholder": "Pega la clave de api.data.gov",
+    "save": "Guardar clave",
+    "saving": "Guardando…",
+    "remove": "Quitar clave",
+    "removeConfirm": "¿Quitar la clave de College Scorecard de este equipo?",
+    "removeYes": "Sí, quitar clave",
+    "cancel": "Cancelar",
+    "saved": "Clave guardada en tu llavero.",
+    "removed": "Clave eliminada.",
+    "present": "Configurada",
+    "missing": "Sin configurar",
+    "saveFailed": "No se pudo guardar la clave: {{error}}",
+    "deleteFailed": "No se pudo quitar la clave: {{error}}",
+    "loadFailed": "No se pudo leer la clave guardada: {{error}}",
+    "getKey": "Obtener una clave gratis"
   },
   "about": {
     "paragraph": "Cada dato muestra su fuente. Si falta alguno, UniWorld lo dice.",

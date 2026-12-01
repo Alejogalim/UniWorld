@@ -113,6 +113,8 @@ describe('data transfer through the Rust store', () => {
       'db_export',
       'secret_delete',
       'secret_delete',
+      'secret_delete',
+      'secret_delete',
       'db_delete_all',
     ]);
     // One command, one transaction in Rust: no per-table SQL leaves the webview.
