@@ -207,7 +207,7 @@ W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-groundi
 ### Still open (2026-12-01)
 
 - [ ] Windows/macOS verification, and the updater key pair + GitHub secrets (user).
-- [ ] Decide the unmerged pre-plan branches `feat/finder-globe-framing` and `design/logo-options` (user).
+- [x] Pre-plan branches: `design/logo-options` merged (logo explorations in `design/logo-options/`); `feat/finder-globe-framing` deleted (superseded by the plan-33 dock + `centerOn` globe framing).
 - [ ] CountryRules for the remaining Bachelorsportal countries beyond the 20.
 - [ ] FR/AU official sites are JS front-ends, so fewer Verified facts there (4/8 opens had ≥3 Verified).
 - [ ] The bake-off winner is an experimental model (`-exp`); the fallback chain covers its removal.
