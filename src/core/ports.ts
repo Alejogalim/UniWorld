@@ -38,6 +38,11 @@ export interface HttpClient {
 export interface SecretStore {
   /** Returns the API key for a provider, or null when not configured. */
   get(provider: Provider): Promise<string | null>;
+  /**
+   * A non-AI key stored in the same OS keychain under its own account name (today the College
+   * Scorecard key). Absent when a store only knows AI providers; callers fall back.
+   */
+  getAccount?(account: string): Promise<string | null>;
 }
 
 export interface SettingsStore {

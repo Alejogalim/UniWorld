@@ -3,6 +3,7 @@ import { Counselor } from './counselor/index';
 import { listProviderModels, testProviderConnection } from './ai/index';
 import { createProgrammeDetail, type ProgrammeDetailCache } from './detail/index';
 import { createSearchEngine } from './search/index';
+import { sourcesFor } from './sources/routing';
 import type { RorStore } from './grounding/rorStore';
 import type { CoreDeps } from './ports';
 
@@ -44,7 +45,13 @@ export function createCoreApi(options: CoreApiOptions): CoreApi {
     throw new Error('createCoreApi needs a counselor store');
   }
   const counselor = new Counselor(deps, counselorStore);
-  const finder = createSearchEngine({ deps, fetch: options.fetch, logger: deps.logger });
+  const finder = createSearchEngine({
+    deps,
+    fetch: options.fetch,
+    logger: deps.logger,
+    // The app wires its keychain in: the College Scorecard key comes from Settings → Data sources.
+    route: (code) => sourcesFor(code, { secrets: deps.secrets }),
+  });
 
   const programmeStore = options.programmeCache;
   const programmeDetail = createProgrammeDetail({

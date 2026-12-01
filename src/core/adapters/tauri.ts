@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { getSecret } from '@/store/secrets';
 import { getSetting } from '@/store/settings';
 import { useProfile } from '@/store/profile';
@@ -155,6 +156,10 @@ export class TauriHttpClient implements HttpClient {
 export const tauriSecrets: SecretStore = {
   get(provider: Provider): Promise<string | null> {
     return getSecret(provider);
+  },
+  /** Data-source keys (e.g. College Scorecard) use the same keychain, under their own account. */
+  getAccount(account: string): Promise<string | null> {
+    return invoke<string | null>('secret_get', { account });
   },
 };
 

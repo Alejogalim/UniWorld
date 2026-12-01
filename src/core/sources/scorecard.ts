@@ -19,10 +19,11 @@
  *
  * Key: api.data.gov requires one (`API_KEY_MISSING`, HTTP 403, without it). `DEMO_KEY` exists for
  * a handful of fixture-recording calls and is never sent by the app. The adapter takes an optional
- * key — a string or a loader — and `scorecardKeyFromEnv()` reads `SCORECARD_API_KEY` /
- * `DATA_GOV_API_KEY` the way the other optional keys are read from the environment. With no key
- * `list` throws `ScorecardKeyError` carrying `SCORECARD_KEY_REASON`; the Finder catches per-source
- * errors, so the U.S. search still returns Bachelorsportal rows and the reason reaches its log.
+ * key — a string or a loader. The app reads the keychain account `SCORECARD_KEY_ACCOUNT` set in
+ * Settings → Data sources (`routing.ts`); scripts fall back to `SCORECARD_API_KEY` /
+ * `DATA_GOV_API_KEY` through `scorecardKeyFromEnv()`. With no key, `list` throws
+ * `ScorecardKeyError` carrying `SCORECARD_KEY_REASON`; the Finder catches per-source errors, so the
+ * U.S. search still returns Bachelorsportal rows and the reason reaches its log.
  * Rate limit with a key: 1,000 requests/hour per IP; one search is at most three series × two
  * pages and the listing is cached for 7 days, so a warm search makes no request at all.
  *
@@ -78,8 +79,11 @@ export const SCORECARD_FIELDS = [
   'latest.programs.cip_4_digit.credential.title',
 ].join(',');
 
+/** Keychain account for the api.data.gov key (Settings → Data sources), not an AI provider. */
+export const SCORECARD_KEY_ACCOUNT = 'scorecard';
+
 export const SCORECARD_KEY_REASON =
-  'College Scorecard needs an api.data.gov API key (SCORECARD_API_KEY); U.S. programmes come from Bachelorsportal only.';
+  'College Scorecard needs an api.data.gov API key (Settings → Data sources); U.S. programmes come from Bachelorsportal only.';
 
 export class ScorecardKeyError extends Error {
   constructor() {

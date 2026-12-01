@@ -84,7 +84,7 @@
   "data": {
     "clear": "Xóa toàn bộ dữ liệu",
     "delete": "Xóa…",
-    "clearConfirm": "Thao tác này xóa hồ sơ, cuộc trò chuyện, nghề nghiệp, dữ liệu chương trình đã lưu đệm, danh sách trường và cả hai khóa AI khỏi máy này.",
+    "clearConfirm": "Thao tác này xóa hồ sơ, cuộc trò chuyện, nghề nghiệp, dữ liệu chương trình đã lưu, danh sách trường đại học và các khóa API đã lưu trên máy này.",
     "deleteEverything": "Xóa tất cả",
     "deleting": "Đang xóa…",
     "deleteFailed": "Một số dữ liệu chưa xóa được. {{error}} Hãy thử lại.",
@@ -95,6 +95,27 @@
     "import": "Nhập",
     "importDone": "Đã nhập dữ liệu.",
     "importFailed": "Không nhập được tệp: {{error}}"
+  },
+  "dataSources": {
+    "title": "Nguồn dữ liệu",
+    "scorecardLabel": "Khóa API College Scorecard (miễn phí)",
+    "scorecardDescription": "Tùy chọn. Không có khóa này, kết quả Hoa Kỳ chỉ đến từ Bachelorsportal.",
+    "keyInput": "Khóa API",
+    "keyPlaceholder": "Dán khóa từ api.data.gov",
+    "save": "Lưu khóa",
+    "saving": "Đang lưu…",
+    "remove": "Xóa khóa",
+    "removeConfirm": "Xóa khóa College Scorecard khỏi máy này?",
+    "removeYes": "Có, xóa khóa",
+    "cancel": "Hủy",
+    "saved": "Đã lưu khóa trong keychain.",
+    "removed": "Đã xóa khóa.",
+    "present": "Đã đặt",
+    "missing": "Chưa đặt",
+    "saveFailed": "Không thể lưu khóa: {{error}}",
+    "deleteFailed": "Không thể xóa khóa: {{error}}",
+    "loadFailed": "Không thể đọc khóa đã lưu: {{error}}",
+    "getKey": "Lấy khóa miễn phí"
   },
   "about": {
     "paragraph": "Mỗi thông tin đều ghi nguồn. Khi thiếu, UniWorld sẽ nói rõ.",

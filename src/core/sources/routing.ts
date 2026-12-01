@@ -26,13 +26,20 @@
  * only identity two registers share — neither publishes the other's ids.
  */
 import type { ProgrammeRow, SourceAdapter, SourceId } from '../contracts';
+import type { SecretStore } from '../ports';
 import { bachelorsportal } from './bachelorsportal';
+import { sqliteSourceCache } from './cache';
 import { cricos } from './cricos';
 import { daad } from './daad';
 import { discoveruni } from './discoveruni';
 import { normalizeName } from './disciplines';
 import { parcoursup } from './parcoursup';
-import { scorecard } from './scorecard';
+import {
+  SCORECARD_KEY_ACCOUNT,
+  createScorecardAdapter,
+  scorecard,
+  scorecardKeyFromEnv,
+} from './scorecard';
 import { studyinfo } from './studyinfo';
 
 export const COUNTRY_ROUTES: Record<string, SourceId[]> = {
@@ -55,10 +62,38 @@ const ADAPTERS: Partial<Record<SourceId, SourceAdapter>> = {
   scorecard,
 };
 
+export interface RouteOptions {
+  /** The app's keychain (AI providers plus data-source accounts); scripts omit it. */
+  secrets?: SecretStore;
+}
+
+/**
+ * The scorecard adapter for the app: the keychain account from Settings → Data sources first, the
+ * environment second (scripts). A keychain that refuses falls back too, and a missing key still
+ * throws `ScorecardKeyError`, so the U.S. route keeps answering from Bachelorsportal.
+ */
+function scorecardWithSecrets(secrets: SecretStore): SourceAdapter {
+  return createScorecardAdapter({
+    cache: sqliteSourceCache,
+    apiKey: async () => {
+      try {
+        const stored = await secrets.getAccount?.(SCORECARD_KEY_ACCOUNT);
+        if (stored?.trim()) return stored;
+      } catch {
+        // A locked or unavailable keychain must not cost the search its fallback.
+      }
+      return scorecardKeyFromEnv();
+    },
+  });
+}
+
 /** Adapters for one country in priority order; unknown countries fall back to Bachelorsportal. */
-export function sourcesFor(countryCode: string): SourceAdapter[] {
+export function sourcesFor(countryCode: string, options: RouteOptions = {}): SourceAdapter[] {
   const route = COUNTRY_ROUTES[countryCode.trim().toUpperCase()] ?? ['bachelorsportal'];
-  return route.map((id) => ADAPTERS[id] ?? bachelorsportal);
+  return route.map((id) => {
+    if (id === 'scorecard' && options.secrets) return scorecardWithSecrets(options.secrets);
+    return ADAPTERS[id] ?? bachelorsportal;
+  });
 }
 
 // ---------------------------------------------------------------- merging

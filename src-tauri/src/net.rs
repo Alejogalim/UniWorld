@@ -65,6 +65,9 @@ impl Default for Pacing {
         );
         // CRICOS register through the data.gov.au CKAN datastore SQL endpoint.
         rules.insert("data.gov.au".to_string(), Duration::from_millis(250));
+        // College Scorecard (U.S. Department of Education) through api.data.gov; a search pages at
+        // most six times and the key's limit is 1,000 requests/hour.
+        rules.insert("api.data.gov".to_string(), Duration::from_millis(250));
         // Studyinfo / Opintopolku Konfo search (Finnish National Agency for Education).
         rules.insert("opintopolku.fi".to_string(), Duration::from_millis(250));
         // DAAD International Programmes search.
@@ -665,6 +668,7 @@ mod tests {
         for host in [
             "data.education.gouv.fr",
             "data.gov.au",
+            "api.data.gov",
             "opintopolku.fi",
             "www2.daad.de",
             "search-api-v2-prod-hxhpghhdg3dqdhft.uksouth-01.azurewebsites.net",

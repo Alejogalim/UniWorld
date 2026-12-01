@@ -4,6 +4,7 @@ import { resetFinderState } from '@/ui/screens/finder/useFinder';
 import { useOnboardingDraft } from '@/ui/screens/onboarding/useOnboardingDraft';
 import i18n from '@/i18n';
 import { useTheme } from '@/app/theme';
+import { SCORECARD_KEY_ACCOUNT } from '@/core/sources/scorecard';
 import { deleteSecret } from '@/store/secrets';
 import { useTracked } from '@/store/tracked';
 import { useProfile } from '@/store/profile';
@@ -91,6 +92,8 @@ export async function deleteAllLocalData(): Promise<void> {
   // Keys first: if the keychain refuses, nothing else has been touched yet.
   await deleteSecret('openrouter');
   await deleteSecret('opencode');
+  await deleteSecret('commandcode');
+  await invoke<void>('secret_delete', { account: SCORECARD_KEY_ACCOUNT });
 
   try {
     // Written before the delete so the theme row is then removed with the rest of the settings.
