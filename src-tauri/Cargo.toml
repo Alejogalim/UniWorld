@@ -41,6 +41,11 @@ tokio = { version = "1", features = ["time", "sync", "macros"] }
 # tauri-plugin-sql already links, so only one SQLite is compiled into the binary.
 rusqlite = { version = "0.32", features = ["bundled"] }
 
+[dev-dependencies]
+# `tauri::test` (mock runtime, `get_ipc_response`, `InvokeRequest`) is behind this feature, so it
+# is compiled only for the test targets and never into the app. See src/ipc_tests.rs.
+tauri = { version = "2", features = ["test"] }
+
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

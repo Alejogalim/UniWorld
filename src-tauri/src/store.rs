@@ -30,7 +30,7 @@ fn err(error: impl std::fmt::Display) -> String {
 }
 
 /// The pool the SQL plugin opened at startup. Desktop-only state: the plugin owns the lifetime.
-async fn pool(app: &AppHandle) -> Result<SqlitePool, String> {
+async fn pool<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<SqlitePool, String> {
     let instances = app.state::<tauri_plugin_sql::DbInstances>();
     let pools = instances.0.read().await;
     let pool = match pools.get(DB_URL) {
@@ -1203,85 +1203,122 @@ pub async fn delete_all(pool: &SqlitePool) -> Result<(), String> {
 
 // ---------------------------------------------------------------- commands
 
+// Every command takes `AppHandle<R>` instead of the default `AppHandle` (= Wry) so the same list
+// also builds on `tauri::test::MockRuntime`; that is what lets `ipc_tests` send the webview's
+// real payloads through IPC.
+
 #[tauri::command]
-pub async fn db_setting_get(app: AppHandle, key: String) -> Result<Option<String>, String> {
+pub async fn db_setting_get<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    key: String,
+) -> Result<Option<String>, String> {
     setting_get(&pool(&app).await?, &key).await
 }
 
 #[tauri::command]
-pub async fn db_setting_set(app: AppHandle, key: String, value: String) -> Result<(), String> {
+pub async fn db_setting_set<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    key: String,
+    value: String,
+) -> Result<(), String> {
     setting_set(&pool(&app).await?, &key, &value).await
 }
 
 #[tauri::command]
-pub async fn db_setting_delete(app: AppHandle, key: String) -> Result<(), String> {
+pub async fn db_setting_delete<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    key: String,
+) -> Result<(), String> {
     setting_delete(&pool(&app).await?, &key).await
 }
 
 #[tauri::command]
-pub async fn db_profile_load(app: AppHandle) -> Result<ProfileDto, String> {
+pub async fn db_profile_load<R: tauri::Runtime>(app: AppHandle<R>) -> Result<ProfileDto, String> {
     profile_load(&pool(&app).await?).await
 }
 
 #[tauri::command]
-pub async fn db_profile_save(app: AppHandle, input: ProfileInput) -> Result<(), String> {
+pub async fn db_profile_save<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    input: ProfileInput,
+) -> Result<(), String> {
     profile_save(&pool(&app).await?, &input).await
 }
 
 #[tauri::command]
-pub async fn db_tracked_list(app: AppHandle) -> Result<Vec<TrackedRow>, String> {
+pub async fn db_tracked_list<R: tauri::Runtime>(
+    app: AppHandle<R>,
+) -> Result<Vec<TrackedRow>, String> {
     tracked_list(&pool(&app).await?).await
 }
 
 #[tauri::command]
-pub async fn db_tracked_add(
-    app: AppHandle,
+pub async fn db_tracked_add<R: tauri::Runtime>(
+    app: AppHandle<R>,
     input: TrackedAddInput,
 ) -> Result<Option<TrackedRow>, String> {
     tracked_add(&pool(&app).await?, &input).await
 }
 
 #[tauri::command]
-pub async fn db_tracked_update(app: AppHandle, input: TrackedUpdateInput) -> Result<(), String> {
+pub async fn db_tracked_update<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    input: TrackedUpdateInput,
+) -> Result<(), String> {
     tracked_update(&pool(&app).await?, &input).await
 }
 
 #[tauri::command]
-pub async fn db_tracked_delete(app: AppHandle, id: i64) -> Result<(), String> {
+pub async fn db_tracked_delete<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    id: i64,
+) -> Result<(), String> {
     tracked_delete(&pool(&app).await?, id).await
 }
 
 #[tauri::command]
-pub async fn db_tracked_deadlines(
-    app: AppHandle,
+pub async fn db_tracked_deadlines<R: tauri::Runtime>(
+    app: AppHandle<R>,
     statuses: Vec<String>,
 ) -> Result<Vec<DeadlineRow>, String> {
     tracked_deadlines(&pool(&app).await?, &statuses).await
 }
 
 #[tauri::command]
-pub async fn db_page_cache_get(app: AppHandle, url: String) -> Result<Option<PageRow>, String> {
+pub async fn db_page_cache_get<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    url: String,
+) -> Result<Option<PageRow>, String> {
     page_cache_get(&pool(&app).await?, &url).await
 }
 
 #[tauri::command]
-pub async fn db_page_cache_put(app: AppHandle, row: PageInput) -> Result<(), String> {
+pub async fn db_page_cache_put<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    row: PageInput,
+) -> Result<(), String> {
     page_cache_put(&pool(&app).await?, &row).await
 }
 
 #[tauri::command]
-pub async fn db_source_cache_get(app: AppHandle, key: String) -> Result<Option<SourceRow>, String> {
+pub async fn db_source_cache_get<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    key: String,
+) -> Result<Option<SourceRow>, String> {
     source_cache_get(&pool(&app).await?, &key).await
 }
 
 #[tauri::command]
-pub async fn db_source_cache_put(app: AppHandle, row: SourceInput) -> Result<(), String> {
+pub async fn db_source_cache_put<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    row: SourceInput,
+) -> Result<(), String> {
     source_cache_put(&pool(&app).await?, &row).await
 }
 
 #[tauri::command]
-pub async fn db_prune_caches(
-    app: AppHandle,
+pub async fn db_prune_caches<R: tauri::Runtime>(
+    app: AppHandle<R>,
     page_cutoff: String,
     source_cutoff: String,
 ) -> Result<(), String> {
@@ -1289,24 +1326,24 @@ pub async fn db_prune_caches(
 }
 
 #[tauri::command]
-pub async fn db_programme_detail_get(
-    app: AppHandle,
+pub async fn db_programme_detail_get<R: tauri::Runtime>(
+    app: AppHandle<R>,
     row_key: String,
 ) -> Result<Option<ProgrammeDetailRow>, String> {
     programme_detail_get(&pool(&app).await?, &row_key).await
 }
 
 #[tauri::command]
-pub async fn db_programme_detail_put(
-    app: AppHandle,
+pub async fn db_programme_detail_put<R: tauri::Runtime>(
+    app: AppHandle<R>,
     row: ProgrammeDetailInput,
 ) -> Result<(), String> {
     programme_detail_put(&pool(&app).await?, &row).await
 }
 
 #[tauri::command]
-pub async fn db_counselor_session_create(
-    app: AppHandle,
+pub async fn db_counselor_session_create<R: tauri::Runtime>(
+    app: AppHandle<R>,
     provider: String,
     weights_json: Option<String>,
     started_at: String,
@@ -1321,16 +1358,16 @@ pub async fn db_counselor_session_create(
 }
 
 #[tauri::command]
-pub async fn db_counselor_session_get(
-    app: AppHandle,
+pub async fn db_counselor_session_get<R: tauri::Runtime>(
+    app: AppHandle<R>,
     id: i64,
 ) -> Result<Option<SessionRow>, String> {
     session_get(&pool(&app).await?, id).await
 }
 
 #[tauri::command]
-pub async fn db_counselor_session_weights(
-    app: AppHandle,
+pub async fn db_counselor_session_weights<R: tauri::Runtime>(
+    app: AppHandle<R>,
     id: i64,
     weights_json: Option<String>,
 ) -> Result<(), String> {
@@ -1338,8 +1375,8 @@ pub async fn db_counselor_session_weights(
 }
 
 #[tauri::command]
-pub async fn db_counselor_session_provider(
-    app: AppHandle,
+pub async fn db_counselor_session_provider<R: tauri::Runtime>(
+    app: AppHandle<R>,
     id: i64,
     provider: String,
 ) -> Result<(), String> {
@@ -1347,8 +1384,8 @@ pub async fn db_counselor_session_provider(
 }
 
 #[tauri::command]
-pub async fn db_counselor_session_status(
-    app: AppHandle,
+pub async fn db_counselor_session_status<R: tauri::Runtime>(
+    app: AppHandle<R>,
     id: i64,
     status: String,
 ) -> Result<(), String> {
@@ -1356,13 +1393,15 @@ pub async fn db_counselor_session_status(
 }
 
 #[tauri::command]
-pub async fn db_counselor_active_session(app: AppHandle) -> Result<Option<i64>, String> {
+pub async fn db_counselor_active_session<R: tauri::Runtime>(
+    app: AppHandle<R>,
+) -> Result<Option<i64>, String> {
     active_session(&pool(&app).await?).await
 }
 
 #[tauri::command]
-pub async fn db_counselor_message_add(
-    app: AppHandle,
+pub async fn db_counselor_message_add<R: tauri::Runtime>(
+    app: AppHandle<R>,
     session_id: i64,
     role: String,
     content: String,
@@ -1379,29 +1418,32 @@ pub async fn db_counselor_message_add(
 }
 
 #[tauri::command]
-pub async fn db_counselor_messages(
-    app: AppHandle,
+pub async fn db_counselor_messages<R: tauri::Runtime>(
+    app: AppHandle<R>,
     session_id: i64,
 ) -> Result<Vec<MessageRow>, String> {
     messages(&pool(&app).await?, session_id).await
 }
 
 #[tauri::command]
-pub async fn db_counselor_last_message(
-    app: AppHandle,
+pub async fn db_counselor_last_message<R: tauri::Runtime>(
+    app: AppHandle<R>,
     session_id: i64,
 ) -> Result<Option<LastMessageRow>, String> {
     last_message(&pool(&app).await?, session_id).await
 }
 
 #[tauri::command]
-pub async fn db_counselor_message_delete(app: AppHandle, id: i64) -> Result<(), String> {
+pub async fn db_counselor_message_delete<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    id: i64,
+) -> Result<(), String> {
     message_delete(&pool(&app).await?, id).await
 }
 
 #[tauri::command]
-pub async fn db_career_add(
-    app: AppHandle,
+pub async fn db_career_add<R: tauri::Runtime>(
+    app: AppHandle<R>,
     session_id: i64,
     ideas: Vec<CareerInput>,
 ) -> Result<Vec<i64>, String> {
@@ -1409,23 +1451,32 @@ pub async fn db_career_add(
 }
 
 #[tauri::command]
-pub async fn db_career_list(app: AppHandle, session_id: i64) -> Result<Vec<CareerRow>, String> {
+pub async fn db_career_list<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    session_id: i64,
+) -> Result<Vec<CareerRow>, String> {
     career_list(&pool(&app).await?, session_id).await
 }
 
 #[tauri::command]
-pub async fn db_career_saved(app: AppHandle) -> Result<Vec<CareerRow>, String> {
+pub async fn db_career_saved<R: tauri::Runtime>(
+    app: AppHandle<R>,
+) -> Result<Vec<CareerRow>, String> {
     career_saved(&pool(&app).await?).await
 }
 
 #[tauri::command]
-pub async fn db_career_set_saved(app: AppHandle, id: i64, saved: bool) -> Result<(), String> {
+pub async fn db_career_set_saved<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    id: i64,
+    saved: bool,
+) -> Result<(), String> {
     career_set_saved(&pool(&app).await?, id, saved).await
 }
 
 #[tauri::command]
-pub async fn db_career_set_reaction(
-    app: AppHandle,
+pub async fn db_career_set_reaction<R: tauri::Runtime>(
+    app: AppHandle<R>,
     id: i64,
     reaction: Option<String>,
     why: Option<String>,
@@ -1440,17 +1491,23 @@ pub async fn db_career_set_reaction(
 }
 
 #[tauri::command]
-pub async fn db_export(app: AppHandle, exported_at: String) -> Result<JsonValue, String> {
+pub async fn db_export<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    exported_at: String,
+) -> Result<JsonValue, String> {
     export_all(&pool(&app).await?, &exported_at).await
 }
 
 #[tauri::command]
-pub async fn db_import(app: AppHandle, file: JsonValue) -> Result<(), String> {
+pub async fn db_import<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    file: JsonValue,
+) -> Result<(), String> {
     import_all(&pool(&app).await?, &file).await
 }
 
 #[tauri::command]
-pub async fn db_delete_all(app: AppHandle) -> Result<(), String> {
+pub async fn db_delete_all<R: tauri::Runtime>(app: AppHandle<R>) -> Result<(), String> {
     delete_all(&pool(&app).await?).await
 }
 
