@@ -54,6 +54,12 @@
     "whyYou": "Vì sao là bạn",
     "nextSteps": "Bước nhỏ tiếp theo",
     "field": "Ngành để tìm hiểu",
+    "facts": {
+      "tasks": "Công việc hằng ngày",
+      "entry": "Học vấn đầu vào",
+      "outlook": "Triển vọng",
+      "source": "Nguồn: {{sources}}"
+    },
     "overall": "phù hợp",
     "save": "Lưu",
     "saved": "Đã lưu",

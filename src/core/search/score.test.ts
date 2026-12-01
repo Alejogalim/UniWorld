@@ -27,15 +27,15 @@ const row: ProgrammeRow = {
 };
 
 describe('fieldsFromCareers', () => {
-  it('maps real career titles to broad English fields', () => {
-    expect(fieldsFromCareers(['Computer Science'])).toEqual(['Computer Science']);
-    expect(fieldsFromCareers(['Registered Nurse'])).toEqual(['Nursing']);
-    expect(fieldsFromCareers(['Lawyer'])).toEqual(['Law']);
-    expect(fieldsFromCareers(['Graphic Designer'])).toEqual(['Design']);
+  it('maps real career titles to broad English fields', async () => {
+    expect(await fieldsFromCareers(['Computer Science'])).toEqual(['Computer Science']);
+    expect(await fieldsFromCareers(['Registered Nurse'])).toEqual(['Nursing']);
+    expect(await fieldsFromCareers(['Lawyer'])).toEqual(['Law']);
+    expect(await fieldsFromCareers(['Graphic Designer'])).toEqual(['Design']);
   });
 
-  it('dedupes and caps the fields', () => {
-    const fields = fieldsFromCareers(['Software Engineer', 'Registered Nurse', 'Lawyer', 'Teacher']);
+  it('dedupes and caps the fields', async () => {
+    const fields = await fieldsFromCareers(['Software Engineer', 'Registered Nurse', 'Lawyer', 'Teacher']);
     expect(new Set(fields).size).toBe(fields.length);
     expect(fields.length).toBeLessThanOrEqual(3);
   });

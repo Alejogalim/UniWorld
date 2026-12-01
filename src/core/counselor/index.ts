@@ -21,7 +21,7 @@ import { CAREER_MAX, CAREER_MIN, CHAT_MAX_TOKENS } from '../config';
 import type { CoreDeps, CounselorPersistence } from '../ports';
 import { careerIdeaSchema, careerIdeasSchema, careerIdeasWireSchema } from '../schemas';
 import { CareerStream } from './careerStream';
-import { sortByOverall, toCareerIdea } from './careers';
+import { careerFactsForTitle, sortByOverall, toCareerIdea } from './careers';
 import {
   type AreaFacts,
   coverageComplete,
@@ -256,7 +256,9 @@ export class Counselor {
       if (titles.has(key)) return;
       titles.add(key);
       saving = saving.then(async () => {
-        const [card] = await this.store.saveCareerIdeas(sessionId, [idea]);
+        const [card] = await this.store.saveCareerIdeas(sessionId, [
+          { ...idea, facts: await careerFactsForTitle(idea.title, profile.uiLang) },
+        ]);
         if (!card) return;
         cards.push(card);
         opts.onIdea?.(card);

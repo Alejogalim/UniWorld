@@ -54,6 +54,12 @@
     "whyYou": "Por qué tú",
     "nextSteps": "Pequeños pasos",
     "field": "Campos que explorar",
+    "facts": {
+      "tasks": "Día a día",
+      "entry": "Formación de entrada",
+      "outlook": "Perspectivas",
+      "source": "Fuente: {{sources}}"
+    },
     "overall": "encaje",
     "save": "Guardar",
     "saved": "Guardada",

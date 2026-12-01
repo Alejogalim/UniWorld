@@ -54,6 +54,12 @@
     "whyYou": "Why you",
     "nextSteps": "Small next steps",
     "field": "Fields to explore",
+    "facts": {
+      "tasks": "Day to day",
+      "entry": "Entry education",
+      "outlook": "Outlook",
+      "source": "Source: {{sources}}"
+    },
     "overall": "fit",
     "save": "Save",
     "saved": "Saved",

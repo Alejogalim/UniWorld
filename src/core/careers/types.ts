@@ -64,6 +64,18 @@ export interface CareerDataFile {
   occupations: OccupationTuple[];
 }
 
+/**
+ * The table minus the occupations, written next to it as data/careers/meta.json
+ * by the build so the About screen can show the licences and counts without
+ * importing the 2.7 MB table.
+ */
+export interface CareerDataMeta {
+  v: number;
+  builtAt: string;
+  sources: CareerDataFile['sources'];
+  counts: CareerDataFile['counts'];
+}
+
 export interface CareerRecord {
   id: string;
   onet: string | null;
