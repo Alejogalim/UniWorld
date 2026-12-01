@@ -42,6 +42,10 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      # Every invoke() in src/ names a registered command with matching camelCase arguments.
+      - name: Check IPC contract
+        run: bun run check:ipc
+
       # Offline evals over committed fixtures: no keys, no network.
       - name: Finder eval
         run: bun run eval:finder

@@ -89,7 +89,7 @@ fn candidate_from_row(row: &Row<'_>) -> rusqlite::Result<RegistryCandidate> {
 
 /// Where the database lives: the bundled resource first, then the repository
 /// copy so `tauri dev` and `cargo test` work from a checkout.
-fn registry_path(app: Option<&AppHandle>) -> Result<PathBuf, String> {
+fn registry_path<R: tauri::Runtime>(app: Option<&AppHandle<R>>) -> Result<PathBuf, String> {
     if let Some(app) = app {
         if let Ok(dir) = app.path().resource_dir() {
             for candidate in [dir.join("registry.sqlite"), dir.join("data").join("registry.sqlite")] {
@@ -116,9 +116,9 @@ pub struct RegistryState {
 }
 
 impl RegistryState {
-    fn with_conn<T>(
+    fn with_conn<R: tauri::Runtime, T>(
         &self,
-        app: Option<&AppHandle>,
+        app: Option<&AppHandle<R>>,
         query: impl FnOnce(&Connection) -> Result<T, String>,
     ) -> Result<T, String> {
         let mut guard = self
@@ -147,9 +147,12 @@ fn placeholder_list(count: usize) -> String {
     std::iter::repeat("?").take(count).collect::<Vec<_>>().join(",")
 }
 
+// The registry commands take `AppHandle<R>` instead of the default `AppHandle` (= Wry) for the
+// same reason as `store::db_*`: the mock-runtime IPC tests register them too.
+
 #[tauri::command]
-pub async fn registry_size(
-    app: AppHandle,
+pub async fn registry_size<R: tauri::Runtime>(
+    app: AppHandle<R>,
     state: State<'_, RegistryState>,
 ) -> Result<i64, String> {
     state.with_conn(Some(&app), |conn| {
@@ -159,8 +162,8 @@ pub async fn registry_size(
 }
 
 #[tauri::command]
-pub async fn registry_by_ror_id(
-    app: AppHandle,
+pub async fn registry_by_ror_id<R: tauri::Runtime>(
+    app: AppHandle<R>,
     state: State<'_, RegistryState>,
     ror_id: String,
 ) -> Result<Option<RegistryRecord>, String> {
@@ -181,8 +184,8 @@ pub async fn registry_by_ror_id(
 }
 
 #[tauri::command]
-pub async fn registry_name_entries(
-    app: AppHandle,
+pub async fn registry_name_entries<R: tauri::Runtime>(
+    app: AppHandle<R>,
     state: State<'_, RegistryState>,
     key: String,
     full: bool,
@@ -215,8 +218,8 @@ pub async fn registry_name_entries(
 }
 
 #[tauri::command]
-pub async fn registry_domain_records(
-    app: AppHandle,
+pub async fn registry_domain_records<R: tauri::Runtime>(
+    app: AppHandle<R>,
     state: State<'_, RegistryState>,
     candidates: Vec<String>,
 ) -> Result<Vec<RegistryCandidate>, String> {
@@ -241,8 +244,8 @@ pub async fn registry_domain_records(
 }
 
 #[tauri::command]
-pub async fn registry_token_records(
-    app: AppHandle,
+pub async fn registry_token_records<R: tauri::Runtime>(
+    app: AppHandle<R>,
     state: State<'_, RegistryState>,
     tokens: Vec<String>,
 ) -> Result<Vec<RegistryCandidate>, String> {
@@ -267,8 +270,8 @@ pub async fn registry_token_records(
 }
 
 #[tauri::command]
-pub async fn registry_country_records(
-    app: AppHandle,
+pub async fn registry_country_records<R: tauri::Runtime>(
+    app: AppHandle<R>,
     state: State<'_, RegistryState>,
     code: String,
 ) -> Result<Vec<RegistryCandidate>, String> {
@@ -300,7 +303,7 @@ mod tests {
         let state = dev_state();
         let started = std::time::Instant::now();
         let size = state
-            .with_conn(None, |conn| {
+            .with_conn(None::<&AppHandle<tauri::Wry>>, |conn| {
                 conn.query_row("SELECT COUNT(*) FROM institution", [], |row| row.get::<_, i64>(0))
                     .map_err(|error| error.to_string())
             })
@@ -309,7 +312,7 @@ mod tests {
         assert!(size > 30_000, "expected the full registry, got {size}");
 
         let by_id = state
-            .with_conn(None, |conn| {
+            .with_conn(None::<&AppHandle<tauri::Wry>>, |conn| {
                 let mut statement = conn
                     .prepare_cached(&format!(
                         "SELECT {RECORD_COLUMNS} FROM institution i WHERE i.ror_id = ?1"
@@ -323,7 +326,7 @@ mod tests {
         assert_eq!(by_id.name, "All India Institute of Ayurveda, New Delhi");
 
         let entries = state
-            .with_conn(None, |conn| {
+            .with_conn(None::<&AppHandle<tauri::Wry>>, |conn| {
                 let mut statement = conn
                     .prepare_cached(&format!(
                         "SELECT {RECORD_COLUMNS}, k.kind_norm AS kind FROM name_key k \
