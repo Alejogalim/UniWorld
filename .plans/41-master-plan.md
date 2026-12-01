@@ -158,7 +158,7 @@ W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-groundi
 - [x] W1.B Fetch layer + Bachelorsportal source (rules agreed 2026-11-30: search-only, ≤ 5 pages, 1 req/s, 7-day cache, EUR normalization, credit once per page).
 - [x] W1.B done: BP Germany + Computer Science → 98 rows, first 20 in ~0.3 s, all in ~4.2 s, cached repeat 0 ms. Rust net layer blocks private/loopback hosts.
 - [x] W1.C AI plumbing + counselor speed: chat on Haiku 5.5 → TTFT p50 577 ms / p95 729 ms, 0 empty replies, quality 83.8 (3 personas), careers 4.4–5.7 s.
-- [ ] W1.C2 follow-ups (needs the user's CommandCode key): AI transport onto the Rust shared client (`net_stream`, with a body cap), CommandCode reasoning really off/low (verify live), finder plan/rank/extract on `JOB_MODELS`, `jobClients` cleared on reset.
+- [x] W1.C2 follow-ups: AI transport on the Rust shared client (`net_fetch`/`net_stream`, plugin-http removed), CommandCode sends `reasoning_effort` (not verified live), plan/rank/extract on `JOB_MODELS`, `jobClients` cleared when the provider, model or key changes.
 
 ### W2 — three parallel tracks
 
@@ -177,10 +177,12 @@ W0.3 is limited to fixes that survive the rewrite: page cache (F1), self-groundi
 
 ### Leftovers found during W1–W3
 
-- [ ] W1.C2 (needs CommandCode key): AI transport on the Rust shared client, CommandCode reasoning off verified live, `jobClients` cleanup.
-- [ ] Career facts into career cards: map each `CareerIdea` to an occupation (`findOccupations` candidates → model picks id) and fill `facts`; today `facts` is null.
-- [ ] Careers dataset (2.6 MB) is in a JS chunk every screen loads via the `@/core` barrel: load it lazily (JSON asset or Rust/SQLite).
-- [ ] Globe scene construction (~390 ms) after first paint so Finder first frame ≤ 400 ms reliably.
+- [x] W1.C2: see W1. Still open: a live check that CommandCode reasoning is really off (needs a key).
+- [x] Career facts into career cards: deterministic table match on the card title (score ≥ 0.9, else `facts` null, no model call); cards show tasks, entry education, outlook, source credit.
+- [x] Careers dataset loads lazily (`loadCareerTable()`, its own async chunk of 2.68 MB); the shared `Input` chunk dropped from 3,361 kB to 682 kB. About uses `data/careers/meta.json`.
+- [x] Globe/2D map mounts two frames after the Finder panel's first paint (measured +27 ms); the ~330 ms construction no longer blocks first paint.
+- [x] `citizenship` → `nationalities` cutover (migration 013); onboarding asks for nationalities, residence, diploma and intake year in one optional step.
+- [x] Finder results header: country chips are one row that scrolls sideways, so the results list keeps the remaining height.
 - [ ] Detail cost: fewer paid searches (better official programme discovery) to reach ≤ $0.003 per open; measure the BP outbound-link path in the app.
 - [ ] 2D map: pan clamp at fit, DPR change on monitor switch, labelled markers.
 
