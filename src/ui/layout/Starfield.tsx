@@ -3,10 +3,15 @@ import { useReducedMotion } from 'framer-motion';
 import { useTheme } from '@/app/theme';
 
 /*
- * Still sky: one static canvas of stars behind everything, drawn once on mount and again after a resize or a theme
- * change. On top of it sit about ten CSS opacity twinkles and a rare shooting star. Nothing drifts, so a full-window
- * repaint never happens on a timer. Both themes: white stars on the night sky, warm specks and ember sparks on paper
- * (colours, alpha scale and density come from the --star-* tokens). Reduced motion keeps the static canvas only.
+ * Still sky: one opaque canvas behind everything — its CSS background is the ground and the ember haze, its pixels are
+ * the stars — drawn once on mount and again after a resize or a theme change. On top of it sits one fixed wrapper with
+ * about ten CSS opacity twinkles and a rare shooting star. Nothing drifts, so a full-window repaint never happens on a
+ * timer. Both themes: white stars on the night sky, warm specks and ember sparks on paper (colours, alpha scale and
+ * density come from the --star-* tokens). Reduced motion keeps the static canvas only.
+ *
+ * One canvas instead of three stacked full-window layers is a measured choice: on software WebKitGTK every translucent
+ * full-window layer under the content is blended again on each repaint, and a keystroke in the counselor cost 19 ms of
+ * which the background stack was 15 ms (see .plans/w6-perf-report.md).
  */
 
 interface LayerSpec {
@@ -55,6 +60,8 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number) {
   const warm = styles.getPropertyValue('--star-warm').trim() || '#fff4ea';
   const alphaScale = tokenNumber(styles, '--star-alpha');
   const density = tokenNumber(styles, '--star-density');
+  // Stars only: the ground and the ember haze are this element's CSS background (.star-field), which
+  // keeps them in the same layer — and keeps the glow byte-identical to the layer it replaces.
   ctx.clearRect(0, 0, width, height);
   const total = Math.round(((width * height) / PX_PER_STAR) * density);
   for (let i = 0; i < total; i += 1) {

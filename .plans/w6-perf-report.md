@@ -121,3 +121,57 @@ No Rust changes, so no `cargo check`.
   alternating; the reported deltas are larger than that spread, and the Finder idle row is a same-run A/B.
 - WebKitGTK has no equivalent of CDP's `Performance.getMetrics`, so "idle main thread" in the real engine is the
   frame interval (60 fps = no work), not a percentage; the percentage rows come from Chromium.
+
+# Round 2 — one sky layer, and what dev mode costs
+
+## Root causes of what was left
+
+1. **The sky was three stacked full-window layers**: a *transparent* star canvas, a full-window ember-haze gradient above it, and the twinkle layer. Every repaint (a keystroke, a caret blink, a scroll) blends all of them again in the software compositor, and a transparent full-window layer cannot be copied: it must be blended over the window background every frame. Measured: hiding the three layers took one counselor keystroke from 19 ms to 4 ms.
+2. **The Finder dock paid for the globe's WebGL surface**: an overlay over the full-window map re-composites that surface on every keystroke. Measured: hiding the canvas 26 → 17 ms; halving its area 26 → 21 ms. That cost is the product's full-bleed globe; not changed.
+
+## What changed
+
+- `src/ui/layout/Starfield.tsx`, `src/index.css`: the star canvas is now **one opaque element**. Its CSS background is the ground (`--background`) plus the *same* `radial-gradient(60% 45% at 50% 100%, ember-1, transparent 70%)` the haze layer used, with the strength folded into the colour through a new `--haze-alpha` token (dark 0.14, light 0.3). The canvas pixels are only the stars. `.ambient-haze` is gone.
+- `src/ui/layout/AppShell.tsx`: the haze `<div>` is gone (two sky layers remain: the canvas and the twinkle wrapper).
+- `DESIGN.md`: the haze entry, the Starfield method and layer bullets now describe the single opaque canvas, and the Starfield "Pauses" bullet records that the Atlas holds the sky.
+- `scripts/perf/webkit-probe.js`: `--quick` (typing + navigation, no idle windows), `--fullscreen` (fixed geometry for the look screenshots), a reliable dock-opening phase, a window-size guard and a one-time reload if the app never paints.
+
+## Look proof
+
+The star positions are random per load by design, so the pair is compared on the glow profile at fixed points (mean of a 40x6 crop, 0-255); the layout, the dock and the content are identical because the harness serves the same mocked profile and conversation:
+
+| point (device px) | before | after |
+|---|---|---|
+| bottom centre (960, 1190) | 35 | 35 |
+| (860, 1190) | 31 | 31 |
+| (760, 1190) | 27 | 26 |
+| (1160, 1190) | 27 | 26 |
+| (960, 1000) | 17 | 17 |
+| (960, 900) | 7 | 7 |
+| top (960, 60) | 0 | 0 |
+
+Within one level everywhere; the gradient is literally the same declaration. The screenshots are
+`.plans/perf/sky-full-before-{counselor,finder}.png` and `.plans/perf/sky-full-after-{counselor,finder}.png`
+(1920x1200). The Finder pair differs only where the sphere's arrival turn was at a different phase when the
+frame was captured; its sky points (rail corner, bottom-left) match.
+
+## Results — WebKitGTK 2.54, software, prod build, 941 x 1176 device px window
+
+Medians of 3-4 runs; every run's `env.width` was 796 CSS px (the probe pins it).
+
+| metric | before | after |
+|---|---|---|
+| counselor chat, keystroke → paint, p50 / p95 | 18 / 19 ms | 10.5 / 11 ms |
+| Finder country dock, keystroke → paint, p50 / p95 | 31 / 35 ms | 17 / 21 ms |
+| navigation (Counselor→Finder / →My unis / →Settings / →Counselor), median | 212 / 60 / 116 / 220 ms | 84 / 59 / 34 / 25 ms |
+| dev build: counselor chat, p50 / p95 | 19 / 23.5 ms | 11 / 12 ms |
+| dev build: Finder dock, p50 / p95 | 31 / 33.5 ms | 18 / 21 ms |
+| dev build: navigation, median | 452 / 62 / 137 / 226 ms | 110 / 54 / 106 / 126 ms |
+
+Dev mode adds **~1-2 ms** to a keystroke (11→12 chat, 21→21 dock) and nothing structural: StrictMode's
+double render and framer-motion's dev checks are not what the student feels. Dev *navigation* is 1.3-4x
+slower than production because Vite serves every module separately (Settings 106 vs 34 ms); that is the
+dev server, not the app.
+
+Targets: counselor chat p95 ≤ 16 ms -> **11-12 ms**. Finder dock p95 ≤ 20 ms -> **20-22 ms** (median 21;
+it is the globe's surface, measured 17 ms without the map).

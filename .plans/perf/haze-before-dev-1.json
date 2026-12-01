@@ -1,0 +1,93 @@
+{
+  "url": "http://localhost:1420/",
+  "capturedAt": "2026-12-01T13:27:34.811Z",
+  "env": {
+    "dpr": 1.181793212890625,
+    "width": 796,
+    "height": 995,
+    "visibility": "visible",
+    "hidden": false,
+    "coarsePointer": false,
+    "reducedMotion": false,
+    "dark": true
+  },
+  "counselorTyping": {
+    "keys": 20,
+    "frame": {
+      "p50": 3,
+      "p95": 4,
+      "max": 4
+    },
+    "settle": {
+      "p50": 19,
+      "p95": 21,
+      "max": 38
+    },
+    "frameDeltas": {
+      "n": 19,
+      "p50": 112,
+      "p95": 114,
+      "max": 114
+    },
+    "typingFrames": {
+      "n": 78,
+      "p50": 17,
+      "p95": 63,
+      "max": 64
+    }
+  },
+  "navFinder": {
+    "clickTaskMs": 1,
+    "goneMs": 395,
+    "paintMs": 412,
+    "frames": 6,
+    "worstFrameMs": 83
+  },
+  "dockOpen": "open",
+  "countryTyping": {
+    "keys": 20,
+    "frame": {
+      "p50": 1,
+      "p95": 2,
+      "max": 10
+    },
+    "settle": {
+      "p50": 31,
+      "p95": 33,
+      "max": 36
+    },
+    "frameDeltas": {
+      "n": 19,
+      "p50": 91,
+      "p95": 97,
+      "max": 97
+    },
+    "typingFrames": {
+      "n": 60,
+      "p50": 30,
+      "p95": 33,
+      "max": 35
+    }
+  },
+  "navMyUnis": {
+    "clickTaskMs": 2,
+    "goneMs": 11,
+    "paintMs": 62,
+    "frames": 2,
+    "worstFrameMs": 9
+  },
+  "navSettings": {
+    "clickTaskMs": 0,
+    "goneMs": 52,
+    "paintMs": 73,
+    "frames": 4,
+    "worstFrameMs": 20
+  },
+  "navCounselor": {
+    "clickTaskMs": 0,
+    "goneMs": 189,
+    "paintMs": 206,
+    "frames": 6,
+    "worstFrameMs": 49
+  }
+}

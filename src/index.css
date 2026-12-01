@@ -109,7 +109,9 @@
     --surface-shadow: 0 1px 2px rgb(64 32 12 / 0.05), 0 6px 20px -8px rgb(64 32 12 / 0.12);
 
     /* Starfield on paper: near-black specks, about 15% warm-brown, black twinkles and a black shooting star.
-       Starfield.tsx reads --star-base, --star-warm, --star-alpha and --star-density once per theme. */
+       Starfield.tsx reads --star-base, --star-warm, --star-alpha and --star-density once per theme; --haze-alpha
+       is the strength of the ember glow in the sky's own background (see .star-field below). */
+    --haze-alpha: 0.3;
     --star-base: #0a0a0a;
     --star-warm: #4a2c1e;
     --star-alpha: 0.9;
@@ -168,6 +170,7 @@
     --globe-ocean: #060607;
     --shadow-ink: rgb(0 0 0 / 0.5);
     /* Night sky: pure white stars, a barely warm tint on about 15% of them, white twinkles and streak. */
+    --haze-alpha: 0.14;
     --star-base: #ffffff;
     --star-warm: #fff4ea;
     --star-alpha: 1;
@@ -383,24 +386,6 @@
     background-image: linear-gradient(to bottom, var(--ember-button-top), var(--ember-button-bottom));
   }
 
-  /* Ambient haze: one static ember glow behind the content, above the stars. Never animated (plan 20: a changing
-     full-window layer costs ~20 ms a frame on software WebKitGTK; a static one is painted once).
-     Both themes glow from the bottom centre. Light sits a bit stronger (opacity 0.3) so it reads on paper;
-     dark keeps its fainter .dark rule below (opacity 0.14). */
-  .ambient-haze {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    contain: strict;
-    opacity: 0.3;
-    background: radial-gradient(60% 45% at 50% 100%, var(--ember-1), transparent 70%);
-  }
-  .dark .ambient-haze {
-    opacity: 0.14;
-    background: radial-gradient(60% 45% at 50% 100%, var(--ember-1), transparent 70%);
-  }
-
   /* Range slider: 4px track, ink thumb; dark thumbs carry a faint ember ring. */
   .ui-range {
     -webkit-appearance: none;
@@ -528,8 +513,11 @@
   outline-offset: 2px;
 }
 
-/* Still sky (plans 21, 26): one static canvas behind everything in both themes, drawn from src/ui/layout/Starfield.tsx. Its backing
-   store is the viewport at DPR 1. It is redrawn only on resize, so it never repaints on a timer. */
+/* Still sky (plans 21, 26): one static, OPAQUE canvas behind everything in both themes, drawn from
+   src/ui/layout/Starfield.tsx. It carries the ground, the stars and the ember haze in one layer — the haze used
+   to be a second full-window translucent layer above it, and every repaint blended both again (measured: a
+   keystroke in the counselor cost 19 ms, of which 15 ms was the stacked background). Its backing store is the
+   viewport at DPR 1. It is redrawn only on resize or a theme change, so it never repaints on a timer. */
 .star-field {
   position: fixed;
   inset: 0;
@@ -538,6 +526,16 @@
   z-index: -2;
   contain: strict;
   pointer-events: none;
+  /* The ground and the ember haze are this element's background, so the whole sky is one opaque layer:
+     the canvas paints the stars on top of them and the compositor copies the layer instead of blending
+     several full-window ones. The gradient is the one the separate haze layer used, with its strength
+     folded into the colour (--haze-alpha) rather than into a layer opacity. */
+  background-color: var(--background);
+  background-image: radial-gradient(
+    60% 45% at 50% 100%,
+    color-mix(in srgb, var(--ember-1) calc(var(--haze-alpha) * 100%), transparent),
+    transparent 70%
+  );
 }
 
 /* Twinkles and the shooting star sit in the same layer as the canvas. Only opacity and transform animate, on

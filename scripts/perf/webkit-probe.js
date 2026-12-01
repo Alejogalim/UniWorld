@@ -269,13 +269,25 @@ manager.add_script(
 );
 win.add(view);
 win.set_keep_above(true);
+// Floating, so the tiling compositor does not resize it: every measured frame must cover the same area.
+win.set_type_hint(imports.gi.Gdk.WindowTypeHint.DIALOG);
 win.show_all();
 win.present();
+// The compositor may tile the window while it maps, so the size is re-applied once it is up; the
+// probe reports the size it actually measured (env.width / env.height) with every run.
+GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
+  // --fullscreen pins the geometry to the whole output: the look screenshots must have the same size.
+  if (CLI.includes('--fullscreen')) win.fullscreen();
+  else win.move_resize(40, 40, WIDTH, HEIGHT);
+  return GLib.SOURCE_REMOVE;
+});
 view.load_uri(URL_APP);
 
 // Wait for the app to reach the Counselor composer (profile + conversation from the IPC mock).
-function waitReady(next) {
-  const deadline = Date.now() + 15_000;
+// A load that never paints is retried once with a fresh navigation: the software renderer on a cold
+// start occasionally takes longer than the first window allows.
+function waitReady(next, retried = false) {
+  const deadline = Date.now() + 20_000;
   const poll = () =>
     runJS(
       `(() => { const el = document.querySelector('textarea'); return el ? 'ready' : 'waiting'; })()`,
@@ -288,6 +300,11 @@ function waitReady(next) {
           return;
         }
         if (Date.now() > deadline) {
+          if (!retried) {
+            view.reload();
+            waitReady(next, true);
+            return;
+          }
           result.error = 'app never reached the counselor composer';
           next();
           return;
@@ -301,8 +318,34 @@ function waitReady(next) {
   poll();
 }
 
+const quick = CLI.includes('--quick');
+
+/**
+ * Keeps the measured window at the app's own default size. The tiling compositor sometimes maps the
+ * window to the whole output instead; a small window is also the reliable one (a large software-rendered
+ * first paint can outlast the readiness wait). Four attempts, then the run records whatever it got.
+ */
+function fitWindow(next, attempt = 0) {
+  runJS('window.innerWidth', (err, text) => {
+    const width = Number(text);
+    if (Number.isFinite(width) && width > 0 && width <= 1100) {
+      next();
+      return;
+    }
+    if (attempt >= 4) {
+      next();
+      return;
+    }
+    win.resize(1000, 760);
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
+      fitWindow(next, attempt + 1);
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+}
+
 const steps = [
-  () => waitReady(run),
+  () => waitReady(() => fitWindow(run)),
   () =>
     phase(
       'env',
@@ -315,39 +358,77 @@ const steps = [
         coarsePointer: matchMedia('(pointer: coarse)').matches,
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         dark: document.documentElement.classList.contains('dark'),
+        canvas: (() => {
+          const c = document.querySelector('.star-field');
+          if (!c) return null;
+          const r = c.getBoundingClientRect();
+          return { backingW: c.width, backingH: c.height, cssW: c.clientWidth, cssH: c.clientHeight, rectW: Math.round(r.width), rectH: Math.round(r.height) };
+        })(),
       };`,
       run,
     ),
-  () => phase('counselorIdle', `return await idle(3000);`, run),
+  ...(quick ? [] : [() => phase('counselorIdle', `return await idle(3000);`, run)]),
   () => phase('counselorTyping', `return await typeInto('textarea', 20);`, run),
   () => snapshot('counselor', run),
   () => phase('navFinder', `return await navigate('/finder');`, run),
-  () => phase('finderIdle', `await new Promise((r) => setTimeout(r, 2500)); return await idle(2500);`, run),
+  ...(quick ? [] : [() => phase('finderIdle', `await new Promise((r) => setTimeout(r, 2500)); return await idle(2500);`, run)]),
+  // One phase opens the dock, holds it open with the pointer event a real pointer would send, and
+  // switches to the countries tab: three round-trips used to let the auto-collapse close it.
   () =>
     phase(
-      'openDock',
-      `(() => { const pill = document.querySelector('[data-finder-dock]'); if (pill && pill.tagName === 'BUTTON') pill.click(); return 'clicked'; })()`,
+      'dockOpen',
+      `const pill = document.querySelector('[data-finder-dock]');
+       if (pill && pill.tagName === 'BUTTON') pill.click();
+       for (let i = 0; i < 40; i += 1) {
+         if (document.querySelector('[data-finder-dock][id="finder-dock"]')) break;
+         await new Promise((r) => setTimeout(r, 100));
+       }
+       const panel = document.querySelector('[data-finder-dock][id="finder-dock"]');
+       if (!panel) return 'missing';
+       panel.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+       await new Promise((r) => setTimeout(r, 350));
+       const tab = document.querySelector('#finder-tab-countries');
+       if (tab) tab.click();
+       await new Promise((r) => setTimeout(r, 450));
+       return document.querySelector('input[role="combobox"]') ? 'open' : 'no-input';`,
       run,
     ),
-  () => phase('dockOpen', `await new Promise((r) => setTimeout(r, 900)); return document.querySelector('[data-finder-dock][id="finder-dock"]') ? 'open' : 'missing';`, run),
   () =>
     phase(
-      'countriesTab',
-      `(() => { const tab = document.querySelector('#finder-tab-countries'); if (tab) tab.click(); return 'clicked'; })()`,
+      'countryTyping',
+      `const input = document.querySelector('input[role="combobox"]');
+       if (!input) return { error: 'dock closed before typing' };
+       return await typeInto('input[role="combobox"]', 20);`,
       run,
     ),
-  () => phase('countryTyping', `await new Promise((r) => setTimeout(r, 900)); return await typeInto('input[role="combobox"]', 20);`, run),
+  // Clear the filter first: the screenshot should show the dock's look, not an empty result list.
+  () =>
+    phase(
+      'clearFilter',
+      `const input = document.querySelector('input[role="combobox"]');
+       if (!input) return 'missing';
+       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+       setter.call(input, '');
+       input.dispatchEvent(new Event('input', { bubbles: true }));
+       await new Promise((r) => setTimeout(r, 400));
+       return 'cleared';`,
+      run,
+    ),
   () => snapshot('finder', run),
   () => phase('navMyUnis', `return await navigate('/my-unis');`, run),
-  () => phase('myUnisIdle', `await new Promise((r) => setTimeout(r, 1500)); return await idle(2500);`, run),
+  ...(quick ? [] : [() => phase('myUnisIdle', `await new Promise((r) => setTimeout(r, 1500)); return await idle(2500);`, run)]),
   () => phase('navSettings', `return await navigate('/settings');`, run),
-  () => phase('settingsIdle', `await new Promise((r) => setTimeout(r, 1500)); return await idle(2500);`, run),
+  ...(quick ? [] : [() => phase('settingsIdle', `await new Promise((r) => setTimeout(r, 1500)); return await idle(2500);`, run)]),
   () => phase('navCounselor', `return await navigate('/counselor');`, run),
   // Second pass: every chunk and screen is warm, which is the loop the student actually lives in.
-  () => phase('navFinderWarm', `await new Promise((r) => setTimeout(r, 600)); return await navigate('/finder');`, run),
-  () => phase('navMyUnisWarm', `await new Promise((r) => setTimeout(r, 600)); return await navigate('/my-unis');`, run),
-  () => phase('navSettingsWarm', `await new Promise((r) => setTimeout(r, 600)); return await navigate('/settings');`, run),
-  () => phase('navCounselorWarm', `await new Promise((r) => setTimeout(r, 600)); return await navigate('/counselor');`, run),
+  ...(quick
+    ? []
+    : [
+        () => phase('navFinderWarm', `await new Promise((r) => setTimeout(r, 600)); return await navigate('/finder');`, run),
+        () => phase('navMyUnisWarm', `await new Promise((r) => setTimeout(r, 600)); return await navigate('/my-unis');`, run),
+        () => phase('navSettingsWarm', `await new Promise((r) => setTimeout(r, 600)); return await navigate('/settings');`, run),
+        () => phase('navCounselorWarm', `await new Promise((r) => setTimeout(r, 600)); return await navigate('/counselor');`, run),
+      ]),
 ];
 
 function run() {

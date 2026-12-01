@@ -1,0 +1,102 @@
+{
+  "url": "http://localhost:4173/",
+  "capturedAt": "2026-12-01T14:03:33.296Z",
+  "env": {
+    "dpr": 1.181793212890625,
+    "width": 796,
+    "height": 491,
+    "visibility": "visible",
+    "hidden": false,
+    "coarsePointer": false,
+    "reducedMotion": false,
+    "dark": true,
+    "canvas": {
+      "backingW": 796,
+      "backingH": 492,
+      "cssW": 796,
+      "cssH": 492,
+      "rectW": 796,
+      "rectH": 492
+    }
+  },
+  "counselorTyping": {
+    "keys": 20,
+    "frame": {
+      "p50": 1,
+      "p95": 2,
+      "max": 3
+    },
+    "settle": {
+      "p50": 10,
+      "p95": 11,
+      "max": 12
+    },
+    "frameDeltas": {
+      "n": 19,
+      "p50": 52,
+      "p95": 58,
+      "max": 58
+    },
+    "typingFrames": {
+      "n": 105,
+      "p50": 9,
+      "p95": 16,
+      "max": 17
+    }
+  },
+  "navFinder": {
+    "clickTaskMs": 2,
+    "goneMs": 29,
+    "paintMs": 38,
+    "frames": 3,
+    "worstFrameMs": 16
+  },
+  "dockOpen": "open",
+  "countryTyping": {
+    "keys": 20,
+    "frame": {
+      "p50": 1,
+      "p95": 3,
+      "max": 4
+    },
+    "settle": {
+      "p50": 17,
+      "p95": 20,
+      "max": 21
+    },
+    "frameDeltas": {
+      "n": 19,
+      "p50": 57,
+      "p95": 63,
+      "max": 63
+    },
+    "typingFrames": {
+      "n": 81,
+      "p50": 16,
+      "p95": 20,
+      "max": 21
+    }
+  },
+  "clearFilter": "cleared",
+  "navMyUnis": {
+    "clickTaskMs": 1,
+    "goneMs": 10,
+    "paintMs": 54,
+    "frames": 2,
+    "worstFrameMs": 9
+  },
+  "navSettings": {
+    "clickTaskMs": 0,
+    "goneMs": 22,
+    "paintMs": 33,
+    "frames": 2,
+    "worstFrameMs": 15
+  },
+  "navCounselor": {
+    "clickTaskMs": 0,
+    "goneMs": 21,
+    "paintMs": 30,
+    "frames": 2,
+    "worstFrameMs": 21
+  }
+}

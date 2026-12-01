@@ -75,7 +75,6 @@ export function AppShell() {
     >
       {/* The globe is the Finder's motion: the sky holds there (see Starfield). */}
       <Starfield still={onFinder} />
-      <div className="ambient-haze" aria-hidden="true" />
 
       <aside className={cn('app-rail flex min-h-0 flex-col gap-4 px-3 py-4', onFinder && 'app-rail--over-globe')}>
         {railCollapsed ? (
