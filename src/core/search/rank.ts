@@ -1,11 +1,14 @@
 /**
- * The one `rank` AI call (plan W3.A). The deterministic order is already on screen; the model may
+ * The `rank` AI job (plan W3.A, W8). The deterministic order is already on screen; the model may
  * only move rows and write the one-line explanation, never add a row or a fact.
  *
- * The reply is streamed: every `{id, career, whyFits}` item that closes is applied and emitted at
- * once, so the list reorders while the model is still writing. A cut-off reply keeps the items
- * that fully arrived; a failed or missing key leaves the deterministic order in place with
- * templated explanations — no error.
+ * The top rows go out as parallel calls of `RANK_CHUNK_ROWS` each: a reply of ten items is short
+ * enough to land in about two seconds, and one call's slow first token no longer holds the other
+ * call's items back. Every `{id, career, whyFits}` item that closes is applied and emitted at once,
+ * so the list reorders while the calls are still writing. Items from all calls merge into one
+ * adjustments map and `sortRanked` fixes the final order, so arrival order never changes it. A
+ * cut-off or failed call keeps the items that fully arrived; a missing key leaves the deterministic
+ * order in place with templated explanations — no error.
  */
 import type { AiClient } from '../ai/types';
 import type { Profile, ProgrammeRow, RankedProgramme } from '../contracts';
@@ -51,7 +54,9 @@ export interface RankResult {
   adjustments: Map<string, RankAdjustment>;
 }
 
-export const RANK_TOP_ROWS = 30;
+export const RANK_TOP_ROWS = 20;
+/** One model call ranks this many rows; the top rows are split across parallel calls. */
+export const RANK_CHUNK_ROWS = 10;
 
 function rowId(row: ProgrammeRow): string {
   return `${row.source}:${row.sourceKey}`;
@@ -63,10 +68,8 @@ function payload(rows: RankedProgramme[]) {
     title: entry.row.title,
     university: entry.row.university.name,
     country: entry.row.countryCode,
-    city: entry.row.city ?? null,
     fields: entry.row.fields,
     languages: entry.row.languages ?? [],
-    durationMonths: entry.row.durationMonths ?? null,
     tuition: entry.row.tuition
       ? { amount: entry.row.tuition.amount, currency: entry.row.tuition.currency, period: entry.row.tuition.period }
       : null,
@@ -150,44 +153,60 @@ export async function aiRank(rows: RankedProgramme[], options: RankOptions): Pro
     options.onUpdate?.(onScreen());
   };
 
-  // 30 explanation lines plus JSON scaffolding; headroom so a verbose line cannot truncate the
-  // reply (there is exactly one call, so a retry cannot recover it).
-  const replyBudget = Math.min(8000, RANK_MAX_TOKENS + top.length * 100);
-  let aiCalls = 0;
+  const language = uiLanguage(options.profile);
+  const wire = jsonSchemaFor(programmeRankWireSchema, 'programme_rank') ?? undefined;
+  const chunks: RankedProgramme[][] = [];
+  for (let start = 0; start < top.length; start += RANK_CHUNK_ROWS) {
+    chunks.push(top.slice(start, start + RANK_CHUNK_ROWS));
+  }
+
+  let client: AiClient;
   try {
-    const client =
-      options.client ??
-      (await createJobClient(options.deps, 'rank', null, undefined, options.signal)).client;
-    aiCalls = 1;
-    const stream = new JsonArrayStream('items');
-    let tokens = 0;
-    const reply = await client.stream(programmeRankPrompt(options.profile, payload(top), uiLanguage(options.profile)), {
-      json: true,
-      jsonSchema: jsonSchemaFor(programmeRankWireSchema, 'programme_rank') ?? undefined,
-      temperature: 0.2,
-      maxTokens: replyBudget,
-      reasoning: 'off',
-      signal: options.signal,
-      onUsage: options.onUsage,
-      onToken: (token) => {
-        tokens += 1;
-        for (const object of stream.push(token)) accept(object);
-      },
-    });
-    for (const object of stream.finish()) accept(object);
-    // A provider that ignores onToken streams nothing: scan the complete reply once.
-    if (tokens === 0) {
-      const whole = new JsonArrayStream('items');
-      for (const object of whole.push(reply)) accept(object);
-    }
+    client = options.client ?? (await createJobClient(options.deps, 'rank', null, undefined, options.signal)).client;
   } catch (error) {
     if (options.signal?.aborted) throw error;
     options.logger?.warn?.(
       `Ranking call failed, keeping what arrived: ${error instanceof Error ? error.message : String(error)}`,
     );
-    // A cut-off reply keeps the items that already landed; nothing landed → deterministic order.
-    return { rows: onScreen(), aiCalls, adjustments };
+    return { rows: onScreen(), aiCalls: 0, adjustments };
   }
+
+  let aiCalls = 0;
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      aiCalls += 1;
+      const stream = new JsonArrayStream('items');
+      let tokens = 0;
+      try {
+        // A ten-line reply plus JSON scaffolding; headroom so a verbose line cannot truncate it.
+        const reply = await client.stream(programmeRankPrompt(options.profile, payload(chunk), language), {
+          json: true,
+          jsonSchema: wire,
+          temperature: 0.2,
+          maxTokens: Math.min(8000, RANK_MAX_TOKENS + chunk.length * 100),
+          reasoning: 'off',
+          signal: options.signal,
+          onUsage: options.onUsage,
+          onToken: (token) => {
+            tokens += 1;
+            for (const object of stream.push(token)) accept(object);
+          },
+        });
+        for (const object of stream.finish()) accept(object);
+        // A provider that ignores onToken streams nothing: scan the complete reply once.
+        if (tokens === 0) {
+          const whole = new JsonArrayStream('items');
+          for (const object of whole.push(reply)) accept(object);
+        }
+      } catch (error) {
+        if (options.signal?.aborted) throw error;
+        // This call keeps the items that already landed; the other calls carry on.
+        options.logger?.warn?.(
+          `Ranking call failed, keeping what arrived: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }),
+  );
 
   // Sources may have added rows since the call: the caller applies these to its final list too.
   return { rows: onScreen(), aiCalls, adjustments };

@@ -176,6 +176,8 @@ export function createSearchEngine(options: SearchEngineOptions): SearchEngine {
         // What is on screen right now: the ranked order reads this as sources keep streaming.
         let liveRanked: RankedProgramme[] = [];
         const rankRun: { promise: Promise<RankResult> | null } = { promise: null };
+        // Start on the first page of usable rows instead of waiting for every source: the model
+        // ranks the top rows, and rows that arrive later keep their deterministic fit.
         const startRankIfReady = () => {
           if (rankRun.promise || !profile || liveRanked.length < RANK_TOP_ROWS) return;
           rankRun.promise = aiRank(liveRanked, {
