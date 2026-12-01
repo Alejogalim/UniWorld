@@ -35,14 +35,29 @@ export function ProfileSection() {
       t('profile.languageLevel', { language: languageName(l.lang, uiLang), level: levelText(l.level) }),
     ),
   ];
-  const place = profile.residence ?? profile.citizenship;
   const summary = [
     t(`onboarding:program.${profile.program}`),
-    place ? countryName(place, uiLang) : null,
     new Intl.ListFormat(uiLang, { style: 'short', type: 'unit' }).format(languages),
   ]
     .filter(Boolean)
     .join(' · ');
+
+  // Plan 44 fields: shown here, edited in the same onboarding step that asks them.
+  const list = new Intl.ListFormat(uiLang, { style: 'long', type: 'conjunction' });
+  const nationalities =
+    (profile.nationalities ?? []).length > 0
+      ? list.format((profile.nationalities ?? []).map((code) => countryName(code, uiLang)))
+      : null;
+  const residence = profile.residence ? countryName(profile.residence, uiLang) : null;
+  const diploma = profile.diploma
+    ? t('profile.diplomaValue', {
+        diploma: t(`onboarding:diploma.${profile.diploma.kind}`),
+        country: countryName(profile.diploma.country, uiLang),
+      })
+    : null;
+  const intakeYear = profile.intakeYear ? String(profile.intakeYear) : null;
+  const notSet = <span className="text-sm text-chart-grey">{t('profile.notSet')}</span>;
+  const value = (text: string | null) => (text ? <span className="text-sm text-foreground">{text}</span> : notSet);
 
   return (
     <SettingsGroup id="settings-profile" title={t('sections.profile')}>
@@ -66,6 +81,10 @@ export function ProfileSection() {
           {t('profile.edit')}
         </Button>
       </SettingsRow>
+      <SettingsRow label={t('profile.nationalities')}>{value(nationalities)}</SettingsRow>
+      <SettingsRow label={t('profile.residence')}>{value(residence)}</SettingsRow>
+      <SettingsRow label={t('profile.diploma')}>{value(diploma)}</SettingsRow>
+      <SettingsRow label={t('profile.intakeYear')}>{value(intakeYear)}</SettingsRow>
     </SettingsGroup>
   );
 }

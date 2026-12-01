@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite';
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { BunSqlClient } from '../core/adapters/bunSql';
 import { fetchUniversityPages } from '../core/finder/webFetch';
 import { FIXTURE_RECORDS } from '../core/grounding/fixtures';
@@ -221,5 +221,43 @@ describe('SqlPageCache', () => {
     const refetched = calls.slice(networkCalls).filter((url) => url === 'https://www.ub.edu/');
     expect(refetched).toEqual([]);
     expect(second.map((hit) => hit.url)).toEqual(first.map((hit) => hit.url));
+  });
+});
+
+describe('profile store after the nationalities migration', () => {
+  // The migration moved a legacy citizenship_country into nationalities_json; the store must
+  // load that row as a list and no longer look for the old column.
+  const row = {
+    name: 'Ana',
+    primary_lang: 'es',
+    ui_lang: 'es',
+    residence_country: 'CO',
+    program: 'IB',
+    grades_json: null,
+    nationalities_json: '["CO"]',
+    residence_years: 15,
+    diploma_json: '{"kind":"NATIONAL","country":"CO"}',
+    language_tests_json: null,
+    intake_year: 2027,
+    prior_degree: 0,
+    university_years_completed: null,
+    budget_json: null,
+    counselor_facts_json: null,
+    weights_json: null,
+  };
+  const bridge = {
+    execute: async () => undefined,
+    select: async (sql: string) => (sql.includes('FROM profile WHERE') ? [row] : [{ lang_code: 'es', level: 'native' }]),
+  };
+  mock.module('@/db/client', () => ({ getDb: async () => bridge }));
+
+  it('loads the migrated row as nationalities, diploma and intake year', async () => {
+    const { useProfile } = await import('./profile');
+    await useProfile.getState().load();
+    const profile = useProfile.getState().profile;
+    expect(profile?.nationalities).toEqual(['CO']);
+    expect(profile?.diploma).toEqual({ kind: 'NATIONAL', country: 'CO' });
+    expect(profile?.intakeYear).toBe(2027);
+    expect(profile).not.toHaveProperty('citizenship');
   });
 });

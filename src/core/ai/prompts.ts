@@ -39,7 +39,10 @@ export function profileToText(profile: Profile): string {
     `Languages: ${languages.join('; ')}`,
     `Program: ${profile.program}`,
   ];
-  if (profile.citizenship) lines.push(`Citizenship: ${countryName(profile.citizenship)}`);
+  const nationalities = (profile.nationalities ?? []).filter((code) => code.trim() !== '');
+  if (nationalities.length > 0) {
+    lines.push(`Nationalities: ${nationalities.map((code) => countryName(code)).join(', ')}`);
+  }
   if (profile.residence) lines.push(`Country of residence: ${countryName(profile.residence)}`);
   if (profile.grades) lines.push(`Grades: ${JSON.stringify(profile.grades)}`);
   return lines.join('\n');

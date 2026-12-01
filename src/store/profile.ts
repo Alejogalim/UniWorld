@@ -27,7 +27,6 @@ interface ProfileRow {
   name: string;
   primary_lang: string;
   ui_lang: Profile['uiLang'];
-  citizenship_country: string | null;
   residence_country: string | null;
   program: Profile['program'];
   grades_json: string | null;
@@ -94,17 +93,16 @@ async function writeProfile(p: Profile): Promise<void> {
   try {
     await db.execute(
       `INSERT INTO profile (
-         id, name, primary_lang, ui_lang, citizenship_country, residence_country, program, grades_json,
+         id, name, primary_lang, ui_lang, residence_country, program, grades_json,
          nationalities_json, residence_years, diploma_json, language_tests_json, intake_year,
          prior_degree, university_years_completed, budget_json, counselor_facts_json, weights_json,
          created_at, updated_at
        )
-       VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)
+       VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
        ON CONFLICT(id) DO UPDATE SET
          name = excluded.name,
          primary_lang = excluded.primary_lang,
          ui_lang = excluded.ui_lang,
-         citizenship_country = excluded.citizenship_country,
          residence_country = excluded.residence_country,
          program = excluded.program,
          grades_json = excluded.grades_json,
@@ -123,7 +121,6 @@ async function writeProfile(p: Profile): Promise<void> {
         p.name,
         p.primaryLang,
         p.uiLang,
-        p.citizenship ?? null,
         p.residence ?? null,
         p.program,
         grades,
@@ -164,7 +161,7 @@ export const useProfile = create<ProfileState>((set) => ({
   async load() {
     const db = await getDb();
     const rows = await db.select<ProfileRow[]>(
-      `SELECT name, primary_lang, ui_lang, citizenship_country, residence_country, program, grades_json,
+      `SELECT name, primary_lang, ui_lang, residence_country, program, grades_json,
               nationalities_json, residence_years, diploma_json, language_tests_json, intake_year,
               prior_degree, university_years_completed, budget_json,
               counselor_facts_json, weights_json
@@ -185,7 +182,6 @@ export const useProfile = create<ProfileState>((set) => ({
       languages: langRows.map((l) => ({ lang: l.lang_code, level: l.level })),
       program: row.program,
     };
-    if (row.citizenship_country) profile.citizenship = row.citizenship_country;
     if (row.residence_country) profile.residence = row.residence_country;
     const grades = parseJson<Grades>(row.grades_json);
     if (grades) profile.grades = grades;

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Grades, Level, Profile, Program } from '@/core/contracts';
+import type { DiplomaKind, Grades, Level, Profile, Program } from '@/core/contracts';
 
 /** In-memory onboarding draft. Keys live here until Finish, then the draft is reset. */
 
@@ -42,8 +42,13 @@ export interface OnboardingDraft {
   languages: LanguageRow[];
   program: Program | null;
   grades: GradesDraft;
-  citizenship: string | null;
+  /** Plan 44: more than one country can be held. */
+  nationalities: string[];
   residence: string | null;
+  diplomaKind: DiplomaKind | null;
+  diplomaCountry: string | null;
+  /** Kept as typed; `draftRules.buildProfile` turns it into a number. */
+  intakeYear: string;
   openrouterKey: string;
   opencodeKey: string;
   /** Keys already in the keychain (checked on open). A stored key does not have to be typed again. */
@@ -68,8 +73,11 @@ const INITIAL: OnboardingDraft = {
   languages: [],
   program: null,
   grades: EMPTY_GRADES,
-  citizenship: null,
+  nationalities: [],
   residence: null,
+  diplomaKind: null,
+  diplomaCountry: null,
+  intakeYear: '',
   openrouterKey: '',
   opencodeKey: '',
   storedKeys: { openrouter: false, opencode: false },
@@ -120,8 +128,11 @@ export const useOnboardingDraft = create<DraftState>((set) => ({
       languages: profile.languages.map((l) => ({ key: newRowKey(), lang: l.lang, level: l.level })),
       program: profile.program,
       grades: gradesFromProfile(profile.grades),
-      citizenship: profile.citizenship ?? null,
+      nationalities: profile.nationalities ?? [],
       residence: profile.residence ?? null,
+      diplomaKind: profile.diploma?.kind ?? null,
+      diplomaCountry: profile.diploma?.country ?? null,
+      intakeYear: profile.intakeYear === undefined ? '' : String(profile.intakeYear),
     }),
   reset: () => set({ ...INITIAL }),
 }));

@@ -11,7 +11,13 @@
     "empty": "No profile yet",
     "create": "Create profile",
     "edit": "Edit profile",
-    "languageLevel": "{{language}} ({{level}})"
+    "languageLevel": "{{language}} ({{level}})",
+    "nationalities": "Nationalities",
+    "residence": "Country of residence",
+    "diploma": "Diploma",
+    "diplomaValue": "{{diploma}} · {{country}}",
+    "intakeYear": "Intake year",
+    "notSet": "Not set"
   },
   "appearance": {
     "language": "Language",

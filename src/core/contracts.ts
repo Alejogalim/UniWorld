@@ -55,8 +55,6 @@ export interface Profile {
   primaryLang: Lang;
   uiLang: UiLang;
   languages: { lang: Lang; level: Level }[]; // additional languages
-  /** Replaced by `nationalities` in W2.D (migration moves the value over). */
-  citizenship?: string; // ISO 3166-1 alpha-2
   residence?: string; // ISO 3166-1 alpha-2
   program: Program;
   grades?: Grades;

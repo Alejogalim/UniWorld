@@ -10,17 +10,16 @@ import { ErrorNote } from "@/ui/components/ErrorNote";
 import { Button } from "@/ui/components/ui/button";
 import { Spinner } from "@/ui/components/Spinner";
 import { AiKeyStep, saveProviderKeys } from "./onboarding/AiKeyStep";
-import { aiKeyMissing, buildProfile, firstInvalidStep, STEP_COUNT, validateStep, type Errors } from "./onboarding/draftRules";
+import { BackgroundStep } from "./onboarding/BackgroundStep";
+import { aiKeyMissing, BACKGROUND_STEP, buildProfile, firstInvalidStep, STEP_COUNT, validateStep, type Errors } from "./onboarding/draftRules";
 import { GradesStep } from "./onboarding/GradesStep";
 import { LanguagesStep } from "./onboarding/LanguagesStep";
 import { NameStep } from "./onboarding/NameStep";
 import { ProgramStep } from "./onboarding/ProgramStep";
-import { ResidenceStep } from "./onboarding/ResidenceStep";
 import { useOnboardingDraft } from "./onboarding/useOnboardingDraft";
 import { WelcomeStep } from "./onboarding/WelcomeStep";
 
 const LAST = STEP_COUNT - 1;
-const RESIDENCE = 5;
 /** The welcome is not a question: progress counts the six questions after it. */
 const QUESTIONS = STEP_COUNT - 1;
 const EASE = [0.2, 0, 0, 1] as const;
@@ -100,7 +99,7 @@ export function OnboardingScreen() {
         openrouter: current.openrouterKey.trim(),
         opencode: current.opencodeKey.trim(),
       });
-      const profile = buildProfile(current, uiLangOf(i18n.resolvedLanguage));
+      const profile = buildProfile(current, uiLangOf(i18n.resolvedLanguage), useProfile.getState().profile);
       if (!profile) throw new Error(t("errors.missingAnswers"));
       await useProfile.getState().save(profile);
       // Navigate first so the screen does not re-prefill from the profile just saved.
@@ -120,8 +119,14 @@ export function OnboardingScreen() {
     goTo(step + 1, 1);
   };
 
-  const skipResidence = () => {
-    useOnboardingDraft.getState().set({ citizenship: null, residence: null });
+  const skipBackground = () => {
+    useOnboardingDraft.getState().set({
+      nationalities: [],
+      residence: null,
+      diplomaKind: null,
+      diplomaCountry: null,
+      intakeYear: "",
+    });
     goTo(step + 1, 1);
   };
 
@@ -143,8 +148,8 @@ export function OnboardingScreen() {
         return <ProgramStep errors={errors} />;
       case 4:
         return <GradesStep errors={errors} />;
-      case RESIDENCE:
-        return <ResidenceStep />;
+      case BACKGROUND_STEP:
+        return <BackgroundStep errors={errors} />;
       default:
         return <AiKeyStep errors={errors} />;
     }
@@ -239,9 +244,9 @@ export function OnboardingScreen() {
                 nextLabel
               )}
             </Button>
-            {step === RESIDENCE ? (
-              <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={skipResidence}>
-                {t("residence.skip")}
+            {step === BACKGROUND_STEP ? (
+              <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={skipBackground}>
+                {t("background.skip")}
               </Button>
             ) : (
               !saving && (

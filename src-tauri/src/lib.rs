@@ -106,6 +106,11 @@ pub fn run() {
         description: "tracked_programme",
         sql: include_str!("../../src/db/migrations/012_tracked_programme.sql"),
         kind: MigrationKind::Up,
+    }, Migration {
+        version: 13,
+        description: "nationalities",
+        sql: include_str!("../../src/db/migrations/013_nationalities.sql"),
+        kind: MigrationKind::Up,
     }];
 
     // The context is mutable so the dev-only W0.2 spike can run without the config windows

@@ -59,7 +59,7 @@ export async function exportAllData(): Promise<ExportFile> {
  */
 const ALLOWED_COLUMNS: Record<(typeof EXPORT_TABLES)[number], readonly string[]> = {
   profile: [
-    'id', 'name', 'primary_lang', 'ui_lang', 'citizenship_country', 'residence_country', 'program',
+    'id', 'name', 'primary_lang', 'ui_lang', 'residence_country', 'program',
     'grades_json', 'created_at', 'updated_at', 'counselor_facts_json', 'weights_json',
     'nationalities_json', 'residence_years', 'diploma_json', 'language_tests_json', 'intake_year',
     'prior_degree', 'university_years_completed', 'budget_json',

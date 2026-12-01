@@ -11,7 +11,13 @@
     "empty": "Bạn chưa có hồ sơ",
     "create": "Tạo hồ sơ",
     "edit": "Sửa hồ sơ",
-    "languageLevel": "{{language}} ({{level}})"
+    "languageLevel": "{{language}} ({{level}})",
+    "nationalities": "Quốc tịch",
+    "residence": "Quốc gia cư trú",
+    "diploma": "Bằng cấp",
+    "diplomaValue": "{{diploma}} · {{country}}",
+    "intakeYear": "Năm nhập học",
+    "notSet": "Chưa đặt"
   },
   "appearance": {
     "language": "Ngôn ngữ",
