@@ -1,0 +1,162 @@
+{
+  "label": "before",
+  "url": "http://localhost:4173/",
+  "gl": "gpu",
+  "throttle": 1,
+  "capturedAt": "2026-12-01T12:00:54.198Z",
+  "environment": "1440x900 @1x, ANGLE/OpenGL, headless Chromium, CPU throttle 1x",
+  "idleMainThreadShare": {
+    "counselor": 0.4,
+    "finder": 0.3,
+    "myUnis": 0.7,
+    "settings": 1.9
+  },
+  "typing": {
+    "counselor": {
+      "target": "counselor chat",
+      "keys": 20,
+      "p50": 6.7,
+      "p95": 16.2,
+      "max": 16.6,
+      "commitsPerKey": 1,
+      "renderedPerKey": 3,
+      "lastCommitNames": [
+        "J",
+        "ph",
+        "Si"
+      ]
+    },
+    "countryFilter": {
+      "target": "finder country filter",
+      "keys": 20,
+      "p50": 6.8,
+      "p95": 14.1,
+      "max": 15,
+      "commitsPerKey": 1,
+      "renderedPerKey": 50.8,
+      "lastCommitNames": [
+        "?",
+        "Pr",
+        "PanelLeftClose",
+        "?",
+        "NavLink",
+        "Link",
+        "Compass",
+        "?",
+        "NavLink",
+        "Link",
+        "Globe",
+        "?",
+        "NavLink",
+        "Link",
+        "Bookmark",
+        "?",
+        "NavLink",
+        "Link",
+        "Settings",
+        "?",
+        "rr",
+        "Languages",
+        "?",
+        "hr",
+        "Monitor",
+        "?",
+        "?",
+        "?",
+        "Hte",
+        "ge",
+        "c",
+        "De",
+        "fh",
+        "Oe",
+        "Briefcase",
+        "?",
+        "Earth",
+        "?",
+        "Search",
+        "?"
+      ]
+    },
+    "careerInput": {
+      "target": "finder careers input",
+      "keys": 20,
+      "p50": 7.5,
+      "p95": 14.1,
+      "max": 16.1,
+      "commitsPerKey": 1,
+      "renderedPerKey": 41,
+      "lastCommitNames": [
+        "?",
+        "Pr",
+        "PanelLeftClose",
+        "?",
+        "NavLink",
+        "Link",
+        "Compass",
+        "?",
+        "NavLink",
+        "Link",
+        "Globe",
+        "?",
+        "NavLink",
+        "Link",
+        "Bookmark",
+        "?",
+        "NavLink",
+        "Link",
+        "Settings",
+        "?",
+        "rr",
+        "Languages",
+        "?",
+        "hr",
+        "Monitor",
+        "?",
+        "?",
+        "?",
+        "Hte",
+        "ge",
+        "c",
+        "xe",
+        "?",
+        "?",
+        "fh",
+        "Briefcase",
+        "?",
+        "Earth",
+        "?",
+        "Search"
+      ]
+    }
+  },
+  "navigation": [
+    {
+      "from": "counselor",
+      "to": "/finder",
+      "exitMs": 16,
+      "paintMs": 16
+    },
+    {
+      "from": "finder",
+      "to": "/my-unis",
+      "exitMs": 16.5,
+      "paintMs": 16.5
+    },
+    {
+      "from": "my-unis",
+      "to": "/settings",
+      "exitMs": 393.3,
+      "paintMs": 393.3
+    },
+    {
+      "from": "settings",
+      "to": "/counselor",
+      "exitMs": 407.7,
+      "paintMs": 407.7
+    }
+  ],
+  "screenshots": {
+    "counselor": "/home/alejogalim/Documents/Projects/UniWorld-wt/w6-perf/.plans/perf/before-gpu-1x-counselor.png",
+    "finder": "/home/alejogalim/Documents/Projects/UniWorld-wt/w6-perf/.plans/perf/before-gpu-1x-finder.png"
+  }
+}

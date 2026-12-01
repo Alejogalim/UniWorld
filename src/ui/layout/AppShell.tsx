@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useOutlet } from 'react-router';
 import {
@@ -73,7 +73,8 @@ export function AppShell() {
         !reduceMotion && 'transition-[grid-template-columns] duration-200 ease-out',
       )}
     >
-      <Starfield />
+      {/* The globe is the Finder's motion: the sky holds there (see Starfield). */}
+      <Starfield still={onFinder} />
       <div className="ambient-haze" aria-hidden="true" />
 
       <aside className={cn('app-rail flex min-h-0 flex-col gap-4 px-3 py-4', onFinder && 'app-rail--over-globe')}>
@@ -161,28 +162,13 @@ export function AppShell() {
         )}
 
         <main className="relative min-h-0 overflow-auto">
-          {/* The Finder paints the globe on a fixed full-window canvas. A transform on this wrapper would turn
-              that canvas into part of the animated layer (fixed descendants follow a transformed ancestor), so a
-              route fade would repaint the whole window every frame. The Finder gets the dock's own entrance
-              instead and keeps its content region still. */}
-          {onFinder ? (
-            <div className="h-full">
-              <ErrorBoundary>{outlet}</ErrorBoundary>
-            </div>
-          ) : (
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={location.pathname}
-                className="h-full"
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 8 }}
-                animate={reduceMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
-                transition={{ duration: 0.18 }}
-              >
-                <ErrorBoundary>{outlet}</ErrorBoundary>
-              </motion.div>
-            </AnimatePresence>
-          )}
+          {/* Screens swap in place, with no route transition. Measured on software WebKitGTK: an exit+enter
+              fade of the working column costs 130-260 ms before the new screen is even mounted (AnimatePresence
+              mode="wait" waits for the exit) and then repaints the whole window every frame for another 180 ms.
+              The motion cue stays where it belongs: the screen title plots itself on every screen that has one. */}
+          <div className="h-full">
+            <ErrorBoundary>{outlet}</ErrorBoundary>
+          </div>
         </main>
       </div>
     </div>

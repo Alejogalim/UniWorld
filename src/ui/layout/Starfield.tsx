@@ -87,12 +87,23 @@ interface Motion {
   shoot: HTMLElement;
 }
 
-/** Draws the field and, when motion is allowed, runs the shooting-star timer. Returns the cleanup. */
-function startSky(canvas: HTMLCanvasElement, motion: Motion | null): () => void {
+interface Sky {
+  stop(): void;
+  /**
+   * Holds the twinkles and the shooting star while `paused`. The Finder passes true: on software
+   * WebKitGTK an animating layer above the globe's full-window WebGL canvas recomposites the whole
+   * window every frame (measured: 41 ms -> 16 ms per frame with the twinkles held).
+   */
+  pause(paused: boolean): void;
+}
+
+/** Draws the field and, when motion is allowed, runs the shooting-star timer. Returns the controller. */
+function startSky(canvas: HTMLCanvasElement, motion: Motion | null): Sky {
   const ctx = canvas.getContext('2d');
   let width = 0;
   let height = 0;
   let blurred = false;
+  let held = false;
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
   let shootTimer: ReturnType<typeof setTimeout> | undefined;
   let shootAnim: Animation | undefined;
@@ -116,7 +127,7 @@ function startSky(canvas: HTMLCanvasElement, motion: Motion | null): () => void 
   }
 
   function isPaused(): boolean {
-    return document.hidden || blurred;
+    return document.hidden || blurred || held;
   }
 
   function fireShoot() {
@@ -178,18 +189,24 @@ function startSky(canvas: HTMLCanvasElement, motion: Motion | null): () => void 
   redraw();
   sync();
 
-  return () => {
-    clearTimeout(resizeTimer);
-    clearTimeout(shootTimer);
-    shootAnim?.cancel();
-    window.removeEventListener('resize', onResize);
-    window.removeEventListener('blur', onBlur);
-    window.removeEventListener('focus', onFocus);
-    document.removeEventListener('visibilitychange', sync);
+  return {
+    stop() {
+      clearTimeout(resizeTimer);
+      clearTimeout(shootTimer);
+      shootAnim?.cancel();
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', sync);
+    },
+    pause(paused: boolean) {
+      held = paused;
+      sync();
+    },
   };
 }
 
-export function Starfield() {
+export function Starfield({ still = false }: { still?: boolean }) {
   // Read so the effect re-runs (and the canvas repaints with the new --star-* colours) when the theme changes.
   // theme.ts toggles the `.dark` class before it updates `resolved`, so the tokens are current when the effect runs.
   const resolved = useTheme((s) => s.resolved);
@@ -198,6 +215,9 @@ export function Starfield() {
   const layerRef = useRef<HTMLDivElement>(null);
   const shootRef = useRef<HTMLDivElement>(null);
   const [twinkles] = useState(makeTwinkles);
+  const skyRef = useRef<Sky | null>(null);
+  const stillRef = useRef(still);
+  stillRef.current = still;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -205,8 +225,19 @@ export function Starfield() {
     const layer = layerRef.current;
     const shoot = shootRef.current;
     const motion = !reduceMotion && layer && shoot ? { layer, shoot } : null;
-    return startSky(canvas, motion);
+    const sky = startSky(canvas, motion);
+    skyRef.current = sky;
+    sky.pause(stillRef.current);
+    return () => {
+      sky.stop();
+      skyRef.current = null;
+    };
   }, [resolved, reduceMotion]);
+
+  // The globe owns the Finder's motion; the sky holds while it is on screen (see Sky.pause).
+  useEffect(() => {
+    skyRef.current?.pause(still);
+  }, [still]);
 
   return (
     <>

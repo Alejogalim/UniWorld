@@ -1,0 +1,135 @@
+{
+  "url": "http://localhost:1420/",
+  "capturedAt": "2026-12-01T13:03:39.682Z",
+  "counselorIdle": {
+    "n": 90,
+    "p50": 42,
+    "p95": 44,
+    "max": 45
+  },
+  "counselorTyping": {
+    "keys": 20,
+    "frame": {
+      "p50": 2,
+      "p95": 3,
+      "max": 4
+    },
+    "settle": {
+      "p50": 18,
+      "p95": 20,
+      "max": 45
+    },
+    "frameDeltas": {
+      "n": 19,
+      "p50": 71,
+      "p95": 120,
+      "max": 120
+    },
+    "typingFrames": {
+      "n": 77,
+      "p50": 16,
+      "p95": 27,
+      "max": 41
+    }
+  },
+  "navFinder": {
+    "clickTaskMs": 2,
+    "goneMs": 120,
+    "paintMs": 138,
+    "frames": 6,
+    "worstFrameMs": 27
+  },
+  "finderIdle": {
+    "n": 156,
+    "p50": 16,
+    "p95": 17,
+    "max": 17
+  },
+  "dockOpen": "open",
+  "countryTyping": {
+    "keys": 20,
+    "frame": {
+      "p50": 2,
+      "p95": 3,
+      "max": 10
+    },
+    "settle": {
+      "p50": 32,
+      "p95": 38,
+      "max": 39
+    },
+    "frameDeltas": {
+      "n": 19,
+      "p50": 94,
+      "p95": 101,
+      "max": 101
+    },
+    "typingFrames": {
+      "n": 60,
+      "p50": 31,
+      "p95": 36,
+      "max": 37
+    }
+  },
+  "navMyUnis": {
+    "clickTaskMs": 2,
+    "goneMs": 13,
+    "paintMs": 84,
+    "frames": 2,
+    "worstFrameMs": 11
+  },
+  "myUnisIdle": {
+    "n": 130,
+    "p50": 19,
+    "p95": 20,
+    "max": 21
+  },
+  "navSettings": {
+    "clickTaskMs": 0,
+    "goneMs": 165,
+    "paintMs": 186,
+    "frames": 8,
+    "worstFrameMs": 31
+  },
+  "settingsIdle": {
+    "n": 103,
+    "p50": 25,
+    "p95": 26,
+    "max": 27
+  },
+  "navCounselor": {
+    "clickTaskMs": 0,
+    "goneMs": 89,
+    "paintMs": 106,
+    "frames": 4,
+    "worstFrameMs": 35
+  },
+  "navFinderWarm": {
+    "clickTaskMs": 0,
+    "goneMs": 47,
+    "paintMs": 64,
+    "frames": 3,
+    "worstFrameMs": 26
+  },
+  "navMyUnisWarm": {
+    "clickTaskMs": 0,
+    "goneMs": 84,
+    "paintMs": 103,
+    "frames": 3,
+    "worstFrameMs": 45
+  },
+  "navSettingsWarm": {
+    "clickTaskMs": 1,
+    "goneMs": 132,
+    "paintMs": 150,
+    "frames": 7,
+    "worstFrameMs": 25
+  },
+  "navCounselorWarm": {
+    "clickTaskMs": 1,
+    "goneMs": 109,
+    "paintMs": 125,
+    "frames": 5,
+    "worstFrameMs": 31
+  }
+}

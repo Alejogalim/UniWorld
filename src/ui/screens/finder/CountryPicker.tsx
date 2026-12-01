@@ -57,11 +57,18 @@ export function CountryPicker({
   const chosen = scope.kind === 'countries' ? scope.codes : [];
   const selected = useMemo(() => new Set(chosen), [chosen]);
 
+  // The labels are folded once per language instead of once per country per keystroke: 250
+  // normalize('NFD') + regex passes on every character typed was pure per-key latency.
+  const searchIndex = useMemo(
+    () => options.map((option) => ({ option, label: fold(option.label), code: option.value.toLowerCase() })),
+    [options],
+  );
+
   const filtered = useMemo(() => {
     const q = fold(query.trim());
     if (!q) return options;
-    return options.filter((o) => fold(o.label).includes(q) || o.value.toLowerCase() === q);
-  }, [options, query]);
+    return searchIndex.filter((entry) => entry.label.includes(q) || entry.code === q).map((entry) => entry.option);
+  }, [searchIndex, options, query]);
 
   const activeIndex = filtered.length === 0 ? -1 : Math.min(active, filtered.length - 1);
 
@@ -168,7 +175,7 @@ export function CountryPicker({
                   }
                 }}
                 className={cn(
-                  'flex min-h-9 cursor-pointer items-center gap-2 px-3 text-sm text-foreground transition-colors duration-[120ms]',
+                  'country-row flex min-h-9 cursor-pointer items-center gap-2 px-3 text-sm text-foreground transition-colors duration-[120ms]',
                   isActive && 'bg-shoal',
                   isSelected && 'font-semibold',
                 )}

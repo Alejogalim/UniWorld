@@ -40,6 +40,17 @@ export function prefetchFinder(): void {
 }
 
 /**
+ * Warms the two remaining destinations — My universities and Settings — once the first screen has
+ * settled. Both chunks are small next to the Finder's, and a cold visit paid for its own chunk
+ * inside the navigation (measured on software WebKitGTK: 147 ms to Settings against 48 ms back to
+ * the Counselor, whose chunk is already in memory). Called from `main.tsx` after `prefetchFinder`.
+ */
+export function prefetchScreens(): void {
+  void loadMyUnis();
+  void loadSettings();
+}
+
+/**
  * Suspense boundary per screen. The fallback occupies the whole working column with the app's own
  * spinner, the same box the screen itself fills, so a chunk in flight reserves exactly the space
  * the screen will use: no layout jump, no collapsed column.

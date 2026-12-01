@@ -688,6 +688,14 @@
   }
 }
 
+/* Finder country list rows: 36px each, and only the rows near the viewport are laid out and painted.
+   Without this, one keystroke in the filter laid out and painted all 250 rows inside the dock that sits
+   over the globe canvas (measured: 33 ms per keystroke on software WebKitGTK). */
+.country-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 36px;
+}
+
 /* Finder chip rows (plan 34): one line that scrolls sideways, scrollbar hidden (wheel, drag and Tab still scroll it),
    with a 24px fade at the right edge. The row's 24px right padding lets the last chip scroll clear of the fade. */
 @layer components {
