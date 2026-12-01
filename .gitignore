@@ -32,3 +32,6 @@ dist-ssr
 *.sln
 *.sw?
 .impeccable/live/
+
+# Local impeccable tool state (absolute paths, session logs)
+.impeccable/
