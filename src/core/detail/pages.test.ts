@@ -101,3 +101,75 @@ describe('official page discovery', () => {
     expect(discovery.officialDomains).toEqual(['example.edu']);
   });
 });
+
+describe('listing-provided programme links', () => {
+  const DAAD_ROW: ProgrammeRow = {
+    source: 'daad',
+    sourceKey: '6217',
+    sourceUrl: 'https://www2.daad.de/deutschland/studienangebote/international-programmes/en/detail/6217/',
+    title: 'Advertising and Brand Design',
+    university: { name: 'SRH University' },
+    countryCode: 'DE',
+    city: 'Berlin',
+    fields: ['Design'],
+    languages: ['en'],
+    startDates: ['Winter semester'],
+    fetchedAt: '2026-11-30T10:00:00.000Z',
+  };
+  const PROGRAMME_URL = 'https://www.srh-university.de/en/plp/ba-advertising/c/v/';
+  // The two contact-block links of a DAAD detail page.
+  const DAAD_HTML = `<html><body>
+    <p class="mb-0 c-contact__location c-contact__location--title">
+      <a class="c-contact__link" href="https://www.srh-university.de/en/">SRH University</a>
+    </p>
+    <dd class="d-block d-inline-block mb-2 mb-md-0 pb-md-0 c-contact__url">
+      <a href="${PROGRAMME_URL}" target="_blank" rel="noopener">website</a>
+    </dd>
+  </body></html>`;
+  const COURSE_HTML = `<html><body><h1>Advertising and Brand Design</h1><p>${'The programme is taught in English. '.repeat(
+    20,
+  )}</p></body></html>`;
+
+  test('the DAAD detail page names the university site and the course page, no search', async () => {
+    const requested: string[] = [];
+    let searches = 0;
+    const discovery = await discoverPages(DAAD_ROW, {
+      deps: depsWith(async (url) => {
+        requested.push(url);
+        if (url === DAAD_ROW.sourceUrl) return response(DAAD_HTML);
+        if (url === PROGRAMME_URL) return response(COURSE_HTML);
+        return { ok: false, status: 404, text: async () => '', json: async () => ({}) };
+      }),
+      // The registry knows nothing about this private HEI.
+      lookup: { match: async () => null },
+      search: async () => {
+        searches += 1;
+        return [];
+      },
+      maxPages: 5,
+    });
+    expect(discovery.officialDomains).toEqual(['srh-university.de']);
+    expect(discovery.hits[0]?.url).toBe(PROGRAMME_URL);
+    expect(discovery.officialUrl).toBe(PROGRAMME_URL);
+    expect(discovery.programmePageFound).toBe(true);
+    expect(discovery.searches).toBe(0);
+    expect(searches).toBe(0);
+    expect(requested).toContain(DAAD_ROW.sourceUrl);
+  });
+
+  test('a listing page with no contact links leaves discovery without a search', async () => {
+    let searches = 0;
+    const discovery = await discoverPages(DAAD_ROW, {
+      deps: depsWith(async () => response('<html><body>No links here.</body></html>')),
+      lookup: { match: async () => null },
+      search: async () => {
+        searches += 1;
+        return [];
+      },
+      maxPages: 5,
+    });
+    expect(discovery.hits).toEqual([]);
+    expect(discovery.officialUrl).toBeNull();
+    expect(searches).toBe(0);
+  });
+});

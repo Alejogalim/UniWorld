@@ -13,9 +13,13 @@ import type { CachedProgrammeDetail, ProgrammeDetailCache } from './cache';
 import { createProgrammeDetail, verifiedFactCount, type ProgrammeDetailOptions } from './index';
 import { completedSections, withRawDefaults } from './extraction';
 import {
+  AU_HOME_FEE_QUOTE,
   AU_PAGES,
+  AU_PROGRAMME_URL,
   AU_RAW,
   AU_ROW,
+  DE_FEES_URL,
+  DE_HOME_FEE_QUOTE,
   DE_PAGES,
   DE_PROGRAMME_URL,
   DE_RAW,
@@ -225,6 +229,84 @@ describe('programme detail — Bachelorsportal Germany', () => {
     }
   });
 
+  test('the listing fills duration, language and start dates when the pages publish none', async () => {
+    const { detail } = await run(
+      DE_ROW,
+      { profile: IB_PROFILE, pages: DE_PAGES, raw: withRawDefaults({}), officialUrl: DE_PROGRAMME_URL },
+    );
+    const listing = (fact: CheckedFact<unknown>) => {
+      expect(fact.status).toBe('verified');
+      expect(fact.source?.kind).toBe('portal');
+      expect(fact.source?.url).toBe(DE_ROW.sourceUrl);
+      expect(fact.source?.checkedAt).toBe(DE_ROW.fetchedAt);
+    };
+    listing(detail.durationMonths);
+    expect(detail.durationMonths.value).toBe(36);
+    listing(detail.languages);
+    expect(detail.languages.value).toEqual(['en']);
+    listing(detail.startDates);
+    expect(detail.startDates.value).toEqual(['October 2027']);
+  });
+
+  test('a listing page with no official pages still shows the listing facts', async () => {
+    const { detail } = await run(
+      DE_ROW,
+      { profile: IB_PROFILE, pages: [], raw: withRawDefaults({}), domains: [] },
+    );
+    // The link back to the student is the university's own site (the row's).
+    expect(detail.officialUrl).toBe('https://www.tum.de');
+    expect(detail.durationMonths.source?.kind).toBe('portal');
+    expect(detail.durationMonths.value).toBe(36);
+    expect(detail.languages.value).toEqual(['en']);
+    expect(detail.startDates.value).toEqual(['October 2027']);
+    // The rules answer the fee for this student, so no empty fee row is shown.
+    expect(detail.fees).toEqual([]);
+  });
+
+  test('an official value that differs from the listing becomes conflicting', async () => {
+    const pages = [...DE_PAGES];
+    pages[0] = { ...pages[0]!, text: `${pages[0]!.text} The programme lasts 48 months.` };
+    const raw = {
+      ...DE_RAW,
+      durationMonths: {
+        value: 48,
+        sourceUrl: DE_PROGRAMME_URL,
+        quote: 'The programme lasts 48 months.',
+      },
+    };
+    const { detail } = await run(
+      DE_ROW,
+      { profile: IB_PROFILE, pages, raw, officialUrl: DE_PROGRAMME_URL },
+    );
+    expect(detail.durationMonths.status).toBe('conflicting');
+    expect(detail.durationMonths.value).toBe(48);
+    expect(detail.durationMonths.candidates?.[1]?.value).toBe(36);
+    expect(detail.durationMonths.candidates?.[1]?.source.kind).toBe('portal');
+  });
+
+  test('no empty fee row for the student\'s status when the rules answer it', async () => {
+    const raw = {
+      ...DE_RAW,
+      fees: [
+        {
+          status: 'home' as const,
+          amount: 0,
+          currency: 'EUR',
+          period: 'semester' as const,
+          sourceUrl: DE_FEES_URL,
+          quote: DE_HOME_FEE_QUOTE,
+        },
+      ],
+    };
+    const { detail } = await run(
+      DE_ROW,
+      { profile: IB_PROFILE, pages: DE_PAGES, raw, officialUrl: DE_PROGRAMME_URL },
+    );
+    // Germany's national default (€0) answers the international fee, so the
+    // page does not also show an empty "International fee" row.
+    expect(detail.fees.map((entry) => entry.status)).toEqual(['home']);
+  });
+
   test('a quote that is not on the page never becomes Verified', async () => {
     const tampered = {
       ...DE_RAW,
@@ -260,6 +342,34 @@ describe('verdict semantics and localization', () => {
       if (verdict.needs) expect(verdict.needs.length).toBeGreaterThan(0);
       expect(verdict.key?.startsWith('programme.verdictText.')).toBe(true);
     }
+  });
+
+  test('IB subjects the rules cannot read ask for one more answer, never "Not yet"', async () => {
+    const unread: Profile = {
+      ...IB_PROFILE,
+      grades: {
+        ib: {
+          predictedTotal: 38,
+          subjects: [
+            { name: 'Literatura', level: 'HL', score: 5 },
+            { name: 'Inglés B', level: 'SL', score: 5 },
+            { name: 'Matemáticas: Análisis y Enfoques', level: 'HL', score: 6 },
+            { name: 'Biología', level: 'HL', score: 5 },
+            { name: 'Historia', level: 'SL', score: 5 },
+            { name: 'Arte', level: 'SL', score: 5 },
+          ],
+        },
+      },
+    };
+    const { h } = await run(
+      DE_ROW,
+      { profile: unread, pages: DE_PAGES, raw: DE_RAW, officialUrl: DE_PROGRAMME_URL },
+    );
+    const recognition = h.events
+      .flatMap((event) => (event.type === 'verdicts' ? event.verdicts : []))
+      .find((verdict) => verdict.item === 'recognition');
+    expect(recognition?.verdict).toBe('needs_answer');
+    expect(recognition?.needs).toContain('subjects');
   });
 
   test('one deadline verdict per intake', async () => {
@@ -347,27 +457,39 @@ describe('programme detail — cache and abort', () => {
   });
 
   test('the shared cache keeps the programme, not the opener\'s own fee status', async () => {
+    // Australia has no national default, so the opener's status row is synthesized.
+    const homeOnly = {
+      ...AU_RAW,
+      fees: [
+        {
+          status: 'home',
+          amount: 9_000,
+          currency: 'AUD',
+          period: 'year',
+          sourceUrl: AU_PROGRAMME_URL,
+          quote: AU_HOME_FEE_QUOTE,
+        },
+      ],
+    };
     const h = harness();
     const first = await run(
-      FR_ROW,
-      { profile: BASE, pages: FR_PAGES, raw: FR_RAW, officialUrl: FR_PROGRAMME_URL },
+      AU_ROW,
+      { profile: IB_PROFILE, pages: AU_PAGES, raw: homeOnly, officialUrl: AU_PROGRAMME_URL },
       h,
     );
-    // BASE is outside the EU, so their own status row is synthesized for them.
+    // IB_PROFILE is international, so their own status row is synthesized.
     expect(first.detail.fees.map((entry) => entry.status)).toContain('international');
     const cached = [...h.cache.rows.values()][0]!;
     expect(cached.detail.fees.map((entry) => entry.status)).not.toContain('international');
 
-    // The next student gets their own row, never the first student's.
+    // The next student gets their own row back, never the first student's cached one.
     h.events.length = 0;
     const second = await run(
-      FR_ROW,
-      { profile: EU_NATIONAL, pages: FR_PAGES, raw: FR_RAW, officialUrl: FR_PROGRAMME_URL },
+      AU_ROW,
+      { profile: IB_PROFILE, pages: AU_PAGES, raw: homeOnly, officialUrl: AU_PROGRAMME_URL },
       h,
     );
-    const statuses = second.detail.fees.map((entry) => entry.status);
-    expect(statuses).toContain('eu');
-    expect(statuses).not.toContain('international');
+    expect(second.detail.fees.map((entry) => entry.status)).toContain('international');
   });
 
   test('a refresh with unchanged pages re-checks without another extraction', async () => {

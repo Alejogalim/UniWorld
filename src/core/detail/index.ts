@@ -29,6 +29,7 @@ import type {
 import { createAiClient } from '../ai/index';
 import type { SearchHit } from '../ai/types';
 import { CitationIndex } from '../grounding/citationValidator';
+import { languageName } from '../grounding/languages';
 import type { RorStore } from '../grounding/rorStore';
 import type { CoreDeps } from '../ports';
 import { evaluateCountryRules, type CountryRulesContext } from '../rules/index';
@@ -193,9 +194,18 @@ function sharedDetail(detail: ProgrammeDetail, rules: CountryRulesResult | null)
   return fees.length === detail.fees.length ? detail : { ...detail, fees };
 }
 
+/**
+ * The rules' national default answers the fee question for the student's own
+ * status (Germany: €0 for public HEIs), so no empty programme row is added; the
+ * "Your fee status" and "National default fee" lines carry it instead.
+ */
+function rulesAnswerFee(rules: CountryRulesResult | null): boolean {
+  return Boolean(rules?.defaultFee.value);
+}
+
 function withOwnFeeRow(detail: ProgrammeDetail, rules: CountryRulesResult | null): ProgrammeDetail {
   const status = ownFeeStatus(rules);
-  if (!status || detail.fees.some((entry) => entry.status === status)) return detail;
+  if (!status || rulesAnswerFee(rules) || detail.fees.some((entry) => entry.status === status)) return detail;
   return { ...detail, fees: [...detail.fees, { status, fee: notPublished<Money>(detail.officialUrl) }] };
 }
 
@@ -228,10 +238,56 @@ const RUN_BUDGET_MS = 40_000;
 const EXTRACT_TIMEOUT_MS = 12_000;
 const MAX_PAGES_PER_OPEN = 5;
 
+/** The listing row's value as a credited fact (never "official", never a guess). */
+function listingFact<T>(row: ProgrammeRow, value: T, shown: string): CheckedFact<T> {
+  return { status: 'verified', value, source: portalSource(row, shown), officialUrl: null };
+}
+
+/**
+ * The official page wins; when it published no value the listing row fills the
+ * field (with its credit and link), and a listing value that disagrees becomes
+ * the second, quoted value of a `conflicting` fact.
+ */
+function withListing<T>(
+  official: CheckedFact<T>,
+  row: ProgrammeRow,
+  value: T | null | undefined,
+  shown: string,
+): CheckedFact<T> {
+  if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) return official;
+  if (official.status === 'verified' || official.status === 'conflicting') {
+    return withCandidates(official, { value, source: portalSource(row, shown) });
+  }
+  return listingFact(row, value, shown);
+}
+
+/** Programme fields: the official page's value first, the listing row's second. */
+function withListingFields(detail: ProgrammeDetail, row: ProgrammeRow): ProgrammeDetail {
+  const languages = withListing(
+    detail.languages,
+    row,
+    row.languages,
+    (row.languages ?? []).map(languageName).join(', '),
+  );
+  return {
+    ...detail,
+    durationMonths: withListing(
+      detail.durationMonths,
+      row,
+      row.durationMonths,
+      row.durationMonths ? `${row.durationMonths} months` : '',
+    ),
+    languages: languages.value
+      ? { ...languages, value: languages.value.map((name) => (languageCode(name) ?? name) as Lang) }
+      : languages,
+    startDates: withListing(detail.startDates, row, row.startDates, (row.startDates ?? []).join(', ')),
+  };
+}
+
 /**
  * Builds the verified detail from one extraction. Everything untrusted passes
- * `validateRawFact`; the portal's own numbers become `conflicting` candidates
- * when the official page disagrees.
+ * `validateRawFact`; the listing's own values fill the fields the official pages
+ * do not publish, and become a `conflicting` candidate when they disagree.
  */
 export function buildDetail(options: {
   row: ProgrammeRow;
@@ -296,9 +352,9 @@ export function buildDetail(options: {
     })
     .filter((entry): entry is { status: typeof FEE_STATUSES[number]; fee: CheckedFact<Money> } => entry !== null)
     .sort((a, b) => FEE_ORDER.indexOf(a.status) - FEE_ORDER.indexOf(b.status));
-  // The student always gets the fee for their own status, even when the page
-  // only publishes other statuses.
-  if (!fees.some((entry) => entry.status === feeStatus)) {
+  // The student's own status gets a row when the page publishes other statuses
+  // and the national rules cannot answer for them.
+  if (!fees.some((entry) => entry.status === feeStatus) && !rulesAnswerFee(rules)) {
     fees.push({ status: feeStatus, fee: notPublished<Money>(officialUrl) });
   }
 
@@ -384,24 +440,24 @@ export function buildDetail(options: {
     })
     .filter((entry): entry is { kind: LanguageTestKind | string; lang: string; min: CheckedFact<number> } => entry !== null);
 
-  const detail: ProgrammeDetail = {
-    ...base,
-    officialUrl: officialUrl ?? base.officialUrl,
-    overview,
-    durationMonths,
-    languages: languages.value
-      ? { ...languages, value: languages.value.map((name) => (languageCode(name) ?? name) as Lang) }
-      : languages,
-    startDates,
-    fees: fees.length > 0 ? fees : [{ status: feeStatus, fee: notPublished<Money>(officialUrl) }],
-    deadlines,
-    route,
-    requirements,
-    languageTests,
-    scholarships,
-    applyUrl,
-  };
-  return detail;
+  return withListingFields(
+    {
+      ...base,
+      officialUrl: officialUrl ?? base.officialUrl,
+      overview,
+      durationMonths,
+      languages,
+      startDates,
+      fees,
+      deadlines,
+      route,
+      requirements,
+      languageTests,
+      scholarships,
+      applyUrl,
+    },
+    row,
+  );
 }
 
 function usageOf(started: number, pages: number, searches: number, aiCalls: number) {
@@ -503,10 +559,11 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
 
     if (!discovery || discovery.hits.length === 0) {
       const officialUrl = discovery?.officialUrl ?? portalRow.university.website ?? null;
-      const detail = emptyDetail(portalRow, officialUrl, now().toISOString());
-      detail.fees = rules
-        ? [{ status: rules.feeStatus.value === 'unknown' ? 'unknown' : rules.feeStatus.value, fee: notPublished<Money>(officialUrl) }]
-        : [];
+      const detail = withListingFields(emptyDetail(portalRow, officialUrl, now().toISOString()), portalRow);
+      detail.fees =
+        rules && !rulesAnswerFee(rules)
+          ? [{ status: rules.feeStatus.value, fee: notPublished<Money>(officialUrl) }]
+          : [];
       if (profile) onEvent({ type: 'verdicts', verdicts: computeVerdicts(detail, rules, profile, now().getTime()) });
       onEvent({ type: 'done', detail, usage: usageOf(started, 0, discovery?.searches ?? 0, 0) });
       return detail;

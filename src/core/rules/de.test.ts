@@ -55,6 +55,8 @@ describe('German fees', () => {
     expect(result.feeStatus.value).toBe('eu');
     expect(result.defaultFee.value).toEqual({ amount: 0, currency: 'EUR', period: 'semester' });
     expect(result.visa.value.required).toBe(false);
+    // The contribution sentence starts a new sentence, never a lowercase clause.
+    expect(result.feeStatus.reason).toContain('conditions. A semester contribution of €70–430');
   });
 
   it('gives German nationals home status and no visa', () => {
@@ -313,6 +315,50 @@ describe('German recognition', () => {
     );
     expect(result.recognition.value).toBe('foundation_year');
     expect(result.recognition.reason).toContain('advanced language');
+  });
+
+  it('asks for the subjects again when a subject name cannot be read', () => {
+    const subjects = [
+      { name: 'English A: Literature', level: 'HL' as const, score: 5 },
+      { name: 'Dutch B', level: 'SL' as const, score: 5 },
+      { name: 'Mathematics: Analysis and Approaches', level: 'HL' as const, score: 6 },
+      { name: 'Biology', level: 'HL' as const, score: 5 },
+      // Not an IB title the rules can place in a group.
+      { name: 'Social Studies', level: 'SL' as const, score: 5 },
+      { name: 'Visual Arts', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    // A missing group is not proof while a name is unreadable: ask, don't fail.
+    expect(result.recognition.value).toBe('unknown');
+    expect(result.recognition.needs).toContain('subjects');
+    expect(result.recognition.reason).toContain('Social Studies');
+  });
+
+  it('reads any language name and the IB business title as a social science', () => {
+    const subjects = [
+      { name: 'Dutch B', level: 'HL' as const, score: 5 },
+      { name: 'English A: Literature', level: 'SL' as const, score: 5 },
+      { name: 'Mathematics: Analysis and Approaches', level: 'HL' as const, score: 6 },
+      { name: 'Physics', level: 'HL' as const, score: 5 },
+      { name: 'Business Management', level: 'SL' as const, score: 5 },
+      { name: 'Visual Arts', level: 'SL' as const, score: 5 },
+    ];
+    const result = evaluateGermany(
+      student({
+        nationalities: ['CO'],
+        program: 'IB',
+        diploma: { kind: 'IB', country: 'CO', examYear: 2026 },
+        grades: { ib: { subjects } },
+      }),
+    );
+    expect(result.recognition.value).toBe('direct');
   });
 
   it('asks for IB subjects when grades are missing', () => {

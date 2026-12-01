@@ -184,7 +184,8 @@
       "not_published": "Not published",
       "conflicting": "Conflicting",
       "notPublishedLink": "Not published — check the official page",
-      "notPublished": "Not published — no official link yet"
+      "notPublished": "Not published — no official link yet",
+      "sourced": "Listing data"
     },
     "conflict": {
       "other": "Also published"

@@ -164,7 +164,7 @@ function feeVerdicts(
   const nats = nationalities(profile);
   const { publicTuition, bwNonEuTuition, semesterContribution } = DATA.curated.fees;
   const contributions = `€${semesterContribution[0]}–${semesterContribution[1]}`;
-  const contributionNote = `every student also pays a semester contribution of ${contributions} (not tuition)`;
+  const contributionNote = `A semester contribution of ${contributions} also applies to every student (not tuition).`;
 
   if (!nats.length) {
     return {
@@ -193,7 +193,7 @@ function feeVerdicts(
     return {
       feeStatus: {
         value: status,
-        reason: `Private higher education institutions set their own tuition; there is no national default. ${contributionNote}.`,
+        reason: `Private higher education institutions set their own tuition; there is no national default. ${contributionNote}`,
         citation: citation('fees'),
       },
       defaultFee: {
@@ -208,7 +208,7 @@ function feeVerdicts(
     return {
       feeStatus: {
         value: 'home',
-        reason: `German nationals pay no tuition at public HEIs; ${contributionNote}.`,
+        reason: `German nationals pay no tuition at public HEIs. ${contributionNote}`,
         citation: citation('fees'),
       },
       defaultFee: {
@@ -223,7 +223,7 @@ function feeVerdicts(
     return {
       feeStatus: {
         value: 'eu',
-        reason: `EU/EEA nationals pay no tuition at public HEIs; Swiss nationals are treated the same under the Freizügigkeitsabkommen, subject to its conditions. ${contributionNote}.`,
+        reason: `EU/EEA nationals pay no tuition at public HEIs; Swiss nationals are treated the same under the Freizügigkeitsabkommen, subject to its conditions. ${contributionNote}`,
         citation: citation('fees'),
       },
       defaultFee: {
@@ -238,7 +238,7 @@ function feeVerdicts(
     return {
       feeStatus: {
         value: 'international',
-        reason: `Non-EU/EEA students at Baden-Württemberg public HEIs pay €${bwNonEuTuition} per semester (LHGebG exemptions apply; Swiss nationals fall under the Freizügigkeitsabkommen, subject to its conditions); ${contributionNote}.`,
+        reason: `Non-EU/EEA students at Baden-Württemberg public HEIs pay €${bwNonEuTuition} per semester (LHGebG exemptions apply; Swiss nationals fall under the Freizügigkeitsabkommen, subject to its conditions). ${contributionNote}`,
         citation: citation('bwFees'),
       },
       defaultFee: {
@@ -252,7 +252,7 @@ function feeVerdicts(
   return {
     feeStatus: {
       value: 'international',
-      reason: `Most public HEIs charge no tuition; Bavaria lets some universities (e.g. TUM) charge non-EU students, so check the programme. ${contributionNote}.`,
+      reason: `Most public HEIs charge no tuition; Bavaria lets some universities (e.g. TUM) charge non-EU students, so check the programme. ${contributionNote}`,
       citation: citation('fees'),
     },
     defaultFee: {
@@ -269,21 +269,46 @@ function unknownRecognition(reason: string, needs: ProfileField[]): RuleVerdict<
   return { value: 'unknown', reason, citation: citation('recognition'), needs };
 }
 
-/** IB's own title tells us whether a language subject is Language A or B. */
+/**
+ * IB's own title tells us whether a language subject is Language A or B. The
+ * subject can name any language ("Dutch B", "Swahili A"), so the group is read
+ * from the A/B marker or the word "language", not from a list of languages.
+ */
+const LANGUAGE_WORDS =
+  /\b(language|english|spanish|french|german|italian|japanese|chinese|russian|arabic|portuguese|korean|hindi|dutch|swedish|danish|norwegian|finnish|polish|greek|hebrew|turkish|czech|ukrainian|persian|thai|vietnamese|indonesian|malay)\b/;
+
 function ibLanguageKind(name: string): 'A' | 'B' | null {
   const value = normalizeText(name);
-  const language =
-    /\blanguage (a|b)\b/.test(value) ||
-    /\bab initio\b/.test(value) ||
-    /\b(english|spanish|french|german|italian|japanese|chinese|russian|arabic|latin|portuguese|korean|hindi)\b/.test(
-      value,
-    );
-  if (!language) return null;
-  if (/\bab initio\b/.test(value)) return 'B';
-  if (/\blanguage a\b/.test(value) || /\ba (language|literature)\b/.test(value)) return 'A';
-  if (/\blanguage b\b/.test(value) || /\bb (language|literature)\b/.test(value)) return 'B';
-  return /\ba\b/.test(value) ? 'A' : 'B';
+  const words = value.split(' ').filter(Boolean);
+  const last = words[words.length - 1];
+  const explicitA = /\blanguage a\b/.test(value) || /\ba (language|literature)\b/.test(value);
+  const explicitB = /\blanguage b\b/.test(value) || /\bb (language|literature)\b/.test(value);
+  const abInitio = /\bab initio\b/.test(value);
+  const trailing = words.length > 1 && (last === 'a' || last === 'b') ? last : null;
+  // The §1a sixth-subject list (Classical Greek, Computer Science, ...) never
+  // makes a language group, whatever its name mentions.
+  if (!explicitA && !explicitB && !abInitio && OPTIONAL_SUBJECT.test(value)) return null;
+  if (!explicitA && !explicitB && !abInitio && !trailing && !LANGUAGE_WORDS.test(value)) return null;
+  if (abInitio) return 'B';
+  if (explicitA) return 'A';
+  if (explicitB) return 'B';
+  if (trailing) return trailing === 'a' ? 'A' : 'B';
+  // A named language with no A/B marker ("Spanish") is a Language B study.
+  return 'B';
 }
+
+const MATH_SUBJECT = /\bmath/i;
+/** KMK §1a lists exactly Biology, Chemistry and Physics as the natural science. */
+const SCIENCE_SUBJECT = /\b(biology|chemistry|physics)\b/i;
+/** KMK §1a social sciences; the IB titles differ slightly from the KMK wording. */
+const SOCIAL_SUBJECT =
+  /\b(history|geography|economics|psychology|philosophy|social( and cultural)? anthropology|business( and)? management|global politics)\b/i;
+/**
+ * KMK §1a lets the sixth subject be one of these instead; they satisfy no
+ * subject group, so an unlisted name here is not one the rules could not read.
+ */
+const OPTIONAL_SUBJECT =
+  /\b(art|arts|design|music|theatre arts|theater arts|film|literature and performance|latin|classical greek|general chemistry|applied chemistry|environmental systems|computer science|design technology|world religions|sports? exercise and health science|digital society)\b/i;
 
 function isLanguageSubject(name: string): boolean {
   return ibLanguageKind(name) !== null;
@@ -302,16 +327,22 @@ function ibRecognition(
   }
 
   const rules = DATA.curated.ib;
-  const languages = subjects.filter((subject) => isLanguageSubject(subject.name)).length;
-  const maths = subjects.filter((subject) => /\bmath/i.test(subject.name));
-  const sciences = subjects.filter((subject) => /\b(biology|chemistry|physics)\b/i.test(subject.name));
-  const social = subjects.filter((subject) =>
-    /\b(history|geography|economics|psychology|philosophy|social anthropology|business and management|global politics)\b/i.test(
-      subject.name,
-    ),
-  );
-  const higherLevel = subjects.filter((subject) => subject.level === 'HL');
   const languageSubjects = subjects.filter((subject) => isLanguageSubject(subject.name));
+  const languages = languageSubjects.length;
+  const maths = subjects.filter((subject) => MATH_SUBJECT.test(subject.name));
+  const sciences = subjects.filter((subject) => SCIENCE_SUBJECT.test(subject.name));
+  const social = subjects.filter((subject) => SOCIAL_SUBJECT.test(subject.name));
+  const higherLevel = subjects.filter((subject) => subject.level === 'HL');
+  // Names the rules cannot place in any subject group (another language's label,
+  // a typo, a title written differently): the missing groups are then not proof.
+  const unread = subjects.filter(
+    (subject) =>
+      ibLanguageKind(subject.name) === null &&
+      !MATH_SUBJECT.test(subject.name) &&
+      !SCIENCE_SUBJECT.test(subject.name) &&
+      !SOCIAL_SUBJECT.test(subject.name) &&
+      !OPTIONAL_SUBJECT.test(subject.name),
+  );
   const advancedLanguage = languageSubjects.some(
     (subject) =>
       ibLanguageKind(subject.name) === 'A' ||
@@ -333,20 +364,31 @@ function ibRecognition(
   }
 
   const missing: string[] = [];
+  const groupMissing: string[] = [];
   if (subjects.length < rules.subjects) missing.push(`${rules.subjects} subjects (you listed ${subjects.length})`);
-  if (languages < rules.languages) missing.push('two languages (A or B)');
+  if (languages < rules.languages) groupMissing.push('two languages (A or B)');
   if (languages >= rules.languages && !advancedLanguage) {
-    missing.push('an advanced language (Language A or Language B HL)');
+    groupMissing.push('an advanced language (Language A or Language B HL)');
   }
-  if (!maths.length) missing.push('mathematics');
-  if (!sciences.length) missing.push('a natural science (Biology, Chemistry or Physics)');
-  if (!social.length) missing.push('a social science');
+  if (!maths.length) groupMissing.push('mathematics');
+  if (!sciences.length) groupMissing.push('a natural science (Biology, Chemistry or Physics)');
+  if (!social.length) groupMissing.push('a social science');
+  missing.push(...groupMissing);
   if (higherLevel.length < rules.hlSubjects) missing.push(`${rules.hlSubjects} Higher Level subjects`);
   if (!gradesOk) missing.push(`at least grade ${rules.minGrade} in every subject`);
 
   const examYear = diploma.examYear ?? DATA.effectiveYear;
   const mathsHigher = maths.some((subject) => subject.level === 'HL');
   const scienceHigher = sciences.some((subject) => subject.level === 'HL');
+
+  // A missing group is only a failed condition when every subject is readable:
+  // an unreadable name may be the very subject that group needs.
+  if (groupMissing.length > 0 && unread.length > 0) {
+    return unknownRecognition(
+      `I could not match ${unread.map((subject) => `"${subject.name}"`).join(', ')} to an IB subject group, so the KMK conditions cannot be checked. Check the subject names (for example "English A: Literature", "Spanish B", "Mathematics: Analysis and Approaches", "Biology", "History").`,
+      ['subjects'],
+    );
+  }
 
   if (missing.length) {
     return {
