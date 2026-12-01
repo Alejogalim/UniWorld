@@ -1,0 +1,603 @@
+{
+  "date": "2026-12-01",
+  "plan": "41-master-plan.md \u2014 'Still open (2026-12-01)': live check of the detail page, the finder and CommandCode reasoning off",
+  "provider": {
+    "extractionAndRanking": "commandcode / deepseek/deepseek-v4.1-flash",
+    "openrouterUsed": false,
+    "pricing": "DeepSeek V4.1 Flash list price from scripts/eval/budget.ts FALLBACK_PRICING: $0.051/M prompt, $0.567/M completion. CommandCode bills at the underlying API rate with no markup (boosted credits change the effective price, not the list price)."
+  },
+  "spend": {
+    "capUsd": 2,
+    "committedRunsUsd": 0.0083,
+    "exploratoryRunsUsd": 0.009,
+    "estimatedTotalUsd": 0.0173,
+    "note": "detail $0.00309 + finder $0.005 + provider check ~$0.0002; the rest is the discarded first detail runs (the cost meter over-counted then) and two one-off extraction probes that captured a failing provider reply."
+  },
+  "detail": {
+    "what": "Eight live opens, cold cache: 4 DAAD (DE), 1 Bachelorsportal NL, 1 Bachelorsportal SE, 1 Parcoursup (FR), 1 CRICOS (AU). Rows come from the real listings; extraction on CommandCode; no OpenRouter key is read, so the paid search cannot run.",
+    "summary": {
+      "provider": "commandcode",
+      "startedAt": "2026-12-01T16:35:07.904Z",
+      "opens": 8,
+      "firstFactP50Ms": 5501,
+      "firstFactP95Ms": 10979,
+      "totalP50Ms": 4726,
+      "officialLinkFound": 6,
+      "programmePageLink": 4,
+      "withThreeVerified": 4,
+      "paidSearches": 0,
+      "usdTotal": 0.00309,
+      "usdPerOpen": 0.00039,
+      "pricing": {
+        "promptPerToken": 5.1e-08,
+        "completionPerToken": 5.67e-07
+      }
+    },
+    "opens": [
+      {
+        "label": "DAAD 1",
+        "country": "DE",
+        "source": "daad",
+        "programme": "Applied Artificial Intelligence (AAI)",
+        "university": "Rosenheim Technical University of Applied Sciences",
+        "profile": "subjects-unknown",
+        "officialLinkFound": true,
+        "programmePageLink": true,
+        "officialUrl": "https://www.th-rosenheim.de/en/studies-and-further-education/courses-of-study/bachelors-degree-programmes/applied-artificial-intelligence?mtm_campaign=DAAD%20International%20Programmes&mtm_kwd=B-AAI",
+        "facts": {
+          "verifiedOfficial": 6,
+          "listing": 3,
+          "conflicting": 0,
+          "notPublished": 4,
+          "total": 13
+        },
+        "verifiedOrConflicting": 9,
+        "ib": {
+          "recognition": "needs_answer",
+          "needs": [
+            "subjects"
+          ],
+          "subjects": null,
+          "text": "Add your six IB subjects with level and score to check the KMK IB conditions."
+        },
+        "rulesMs": 1,
+        "portalMs": null,
+        "firstFactMs": 9504,
+        "totalMs": 10924,
+        "pages": 5,
+        "searches": 0,
+        "aiCalls": 1,
+        "promptTokens": 6116,
+        "completionTokens": 772,
+        "estUsd": 0.00074964,
+        "error": null
+      },
+      {
+        "label": "DAAD 2",
+        "country": "DE",
+        "source": "daad",
+        "programme": "Applied Biology (BSc)",
+        "university": "Hochschule Bonn-Rhein-Sieg",
+        "profile": "subjects-unknown",
+        "officialLinkFound": true,
+        "programmePageLink": true,
+        "officialUrl": "https://www.h-brs.de/en/anna/study/bachelor/applied-biology",
+        "facts": {
+          "verifiedOfficial": 2,
+          "listing": 3,
+          "conflicting": 0,
+          "notPublished": 4,
+          "total": 9
+        },
+        "verifiedOrConflicting": 5,
+        "ib": {
+          "recognition": "needs_answer",
+          "needs": [
+            "subjects"
+          ],
+          "subjects": null,
+          "text": "Add your six IB subjects with level and score to check the KMK IB conditions."
+        },
+        "rulesMs": 0,
+        "portalMs": null,
+        "firstFactMs": 4264,
+        "totalMs": 4726,
+        "pages": 5,
+        "searches": 0,
+        "aiCalls": 1,
+        "promptTokens": 8184,
+        "completionTokens": 312,
+        "estUsd": 0.000594288,
+        "error": null
+      },
+      {
+        "label": "DAAD 3",
+        "country": "DE",
+        "source": "daad",
+        "programme": "Applied Informatics",
+        "university": "Weihenstephan-Triesdorf University of Applied Sciences",
+        "profile": "subjects-known",
+        "officialLinkFound": true,
+        "programmePageLink": true,
+        "officialUrl": "https://www.hswt.de/en/study/study-offer/bachelor/applied-informatics",
+        "facts": {
+          "verifiedOfficial": 0,
+          "listing": 3,
+          "conflicting": 0,
+          "notPublished": 4,
+          "total": 7
+        },
+        "verifiedOrConflicting": 3,
+        "ib": {
+          "recognition": "meets",
+          "needs": [],
+          "subjects": null,
+          "text": "IB Diploma meets the KMK 2022 conditions (six subjects incl. two languages, mathematics, a natural science and a social science, grades \u22654, three HL) and mathematics is Higher Level: direct access to all subjects."
+        },
+        "rulesMs": 1,
+        "portalMs": null,
+        "firstFactMs": 3897,
+        "totalMs": 4231,
+        "pages": 5,
+        "searches": 0,
+        "aiCalls": 1,
+        "promptTokens": 8941,
+        "completionTokens": 141,
+        "estUsd": 0.000535938,
+        "error": null
+      },
+      {
+        "label": "DAAD 4",
+        "country": "DE",
+        "source": "daad",
+        "programme": "Applied Mathematics",
+        "university": "Mittweida University of Applied Sciences",
+        "profile": "subjects-known",
+        "officialLinkFound": true,
+        "programmePageLink": true,
+        "officialUrl": "https://www.cb.hs-mittweida.de/en/study-programs-of-the-faculty/applied-mathematics/",
+        "facts": {
+          "verifiedOfficial": 3,
+          "listing": 3,
+          "conflicting": 0,
+          "notPublished": 4,
+          "total": 10
+        },
+        "verifiedOrConflicting": 6,
+        "ib": {
+          "recognition": "meets",
+          "needs": [],
+          "subjects": null,
+          "text": "IB Diploma meets the KMK 2022 conditions (six subjects incl. two languages, mathematics, a natural science and a social science, grades \u22654, three HL) and mathematics is Higher Level: direct access to all subjects."
+        },
+        "rulesMs": 0,
+        "portalMs": null,
+        "firstFactMs": 10979,
+        "totalMs": 12137,
+        "pages": 2,
+        "searches": 0,
+        "aiCalls": 1,
+        "promptTokens": 3904,
+        "completionTokens": 652,
+        "estUsd": 0.000568788,
+        "error": null
+      },
+      {
+        "label": "BP NL",
+        "country": "NL",
+        "source": "bachelorsportal",
+        "programme": "Data Science",
+        "university": "Eindhoven University of Technology (TU/e)",
+        "profile": "subjects-known",
+        "officialLinkFound": true,
+        "programmePageLink": false,
+        "officialUrl": "https://www.tue.nl",
+        "facts": {
+          "verifiedOfficial": 1,
+          "listing": 1,
+          "conflicting": 0,
+          "notPublished": 6,
+          "total": 8
+        },
+        "verifiedOrConflicting": 2,
+        "ib": {
+          "recognition": "meets",
+          "needs": [],
+          "subjects": null,
+          "text": "Nuffic compares the IB Diploma to a VWO diploma, the Dutch pre-university diploma, so it generally meets the entry level. Dutch institutions decide admission themselves and many set subject requirements (e.g. mathematics or a science at Higher Level) or select on numerus fixus \u2014 check the programme."
+        },
+        "rulesMs": 1,
+        "portalMs": null,
+        "firstFactMs": 5501,
+        "totalMs": 5752,
+        "pages": 4,
+        "searches": 0,
+        "aiCalls": 1,
+        "promptTokens": 4185,
+        "completionTokens": 114,
+        "estUsd": 0.000278073,
+        "error": null
+      },
+      {
+        "label": "BP SE",
+        "country": "SE",
+        "source": "bachelorsportal",
+        "programme": "Interaction Design",
+        "university": "Malm\u00f6 University",
+        "profile": "subjects-known",
+        "officialLinkFound": true,
+        "programmePageLink": false,
+        "officialUrl": "https://mau.se",
+        "facts": {
+          "verifiedOfficial": 0,
+          "listing": 1,
+          "conflicting": 0,
+          "notPublished": 7,
+          "total": 8
+        },
+        "verifiedOrConflicting": 1,
+        "ib": {
+          "recognition": "meets",
+          "needs": [],
+          "subjects": null,
+          "text": "An IB Diploma that lists its subjects meets the general entry requirements for bachelor\u2019s studies in Sweden (a non-regular IB Diploma is also accepted). Programme-specific requirements and the English 6 requirement still apply, and applicants awarded the diploma in May 2027 should use the second admissions round."
+        },
+        "rulesMs": 1,
+        "portalMs": null,
+        "firstFactMs": 6845,
+        "totalMs": 6956,
+        "pages": 3,
+        "searches": 0,
+        "aiCalls": 1,
+        "promptTokens": 6523,
+        "completionTokens": 46,
+        "estUsd": 0.00035875500000000004,
+        "error": null
+      },
+      {
+        "label": "Parcoursup FR",
+        "country": "FR",
+        "source": "parcoursup",
+        "programme": "Licence - Double dipl\u00f4me - Licence Professorat des Ecoles - Bachelor of arts Parcours binational franco-allemand",
+        "university": "Universit\u00e9 de Mulhouse",
+        "profile": "subjects-known",
+        "officialLinkFound": false,
+        "programmePageLink": false,
+        "officialUrl": "https://www.uha.fr",
+        "facts": {
+          "verifiedOfficial": 0,
+          "listing": 2,
+          "conflicting": 0,
+          "notPublished": 5,
+          "total": 7
+        },
+        "verifiedOrConflicting": 2,
+        "ib": {
+          "recognition": "needs_answer",
+          "needs": [],
+          "subjects": null,
+          "text": "France has no automatic equivalence for a foreign secondary diploma such as the IB: the university decides admission. Non-EU/EEA/Swiss applicants living abroad use the DAP (\u00c9tudes en France, or the dossier blanc at the embassy); EU/EEA/Swiss applicants use Parcoursup. ENIC-NARIC France can issue an attestation de comparabilit\u00e9, but it is advisory and does not bind the university."
+        },
+        "rulesMs": 0,
+        "portalMs": null,
+        "firstFactMs": null,
+        "totalMs": 622,
+        "pages": 0,
+        "searches": 0,
+        "aiCalls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "estUsd": 0,
+        "error": null
+      },
+      {
+        "label": "CRICOS AU",
+        "country": "AU",
+        "source": "cricos",
+        "programme": "Bachelor of Computer Science",
+        "university": "The University of Newcastle (UoN)",
+        "profile": "subjects-known",
+        "officialLinkFound": false,
+        "programmePageLink": false,
+        "officialUrl": "https://www.newcastle.edu.au",
+        "facts": {
+          "verifiedOfficial": 0,
+          "listing": 2,
+          "conflicting": 0,
+          "notPublished": 6,
+          "total": 8
+        },
+        "verifiedOrConflicting": 2,
+        "ib": {
+          "recognition": "meets",
+          "needs": [],
+          "subjects": null,
+          "text": "UAC\u2019s participating institutions accept the IB Diploma and Bilingual Diploma as equivalent to an Australian Year 12 qualification. UAC converts the IB Admissions Score to a Combined Rank comparable with the ATAR; selection is still competitive and some courses add prerequisites."
+        },
+        "rulesMs": 0,
+        "portalMs": null,
+        "firstFactMs": null,
+        "totalMs": 261,
+        "pages": 0,
+        "searches": 0,
+        "aiCalls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "estUsd": 0,
+        "error": null
+      }
+    ]
+  },
+  "finder": {
+    "what": "Six countries \u00d7 one field through the source-first finder; the plan/rank jobs on CommandCode; no OpenRouter key is read.",
+    "summary": {
+      "firstRowsP95": 554,
+      "firstRankedP95": 3485,
+      "rankedP95": 7401,
+      "totalCostUsd": 0.005,
+      "allHaveRows": false
+    },
+    "queries": [
+      {
+        "name": "Computer Science / Germany",
+        "firstRowsMs": 303,
+        "firstRankedMs": 3001,
+        "rankedMs": 5679,
+        "rows": 185,
+        "sources": [
+          "daad",
+          "bachelorsportal"
+        ],
+        "aiCalls": 1,
+        "promptTokens": 2925,
+        "completionTokens": 1395,
+        "costUsd": 0.00094014,
+        "examples": [
+          "Rosenheim Technical University of Applied Sciences \u2014 Applied Artificial Intelligence (AAI)\n      why: Spanish native and English C1 match this English-taught Applied Computer Science programme, and as an international student you pay no tuition. [free]",
+          "Weihenstephan-Triesdorf University of Applied Sciences \u2014 Applied Informatics\n      why: English C1 fits this English-taught Applied Computer Science programme, and as an international student you pay no tuition (EUR 0 per year). [free]",
+          "FAU Erlangen-N\u00fcrnberg \u2014 Artificial Intelligence BSc\n      why: English C1 fits this English-taught Computer Science programme, and as an international student you pay no tuition. [free]"
+        ],
+        "error": null
+      },
+      {
+        "name": "Medicine / France",
+        "firstRowsMs": 198,
+        "firstRankedMs": 1164,
+        "rankedMs": 5187,
+        "rows": 244,
+        "sources": [
+          "daad",
+          "studyinfo",
+          "parcoursup",
+          "discoveruni",
+          "bachelorsportal"
+        ],
+        "aiCalls": 1,
+        "promptTokens": 3187,
+        "completionTokens": 1652,
+        "costUsd": 0.001099221,
+        "examples": [
+          "University of Edinburgh \u2014 BA Clinical Veterinary Medicine\n      why: Veterinary medicine and dentistry programme \u00b7 Taught in English (your C1) \u00b7 Tuition not published [free unknown]",
+          "University of Lincoln \u2014 BM Medicine\n      why: Medicine (non-specific) programme \u00b7 Taught in English (your C1) \u00b7 Tuition not published [free unknown]",
+          "University of Lincoln \u2014 BM Medicine with Gateway Year\n      why: Medicine (non-specific) programme \u00b7 Taught in English (your C1) \u00b7 Tuition not published [free unknown]"
+        ],
+        "error": null
+      },
+      {
+        "name": "Law / UK",
+        "firstRowsMs": 554,
+        "firstRankedMs": 2937,
+        "rankedMs": 7253,
+        "rows": 186,
+        "sources": [
+          "discoveruni",
+          "bachelorsportal"
+        ],
+        "aiCalls": 1,
+        "promptTokens": 2971,
+        "completionTokens": 1681,
+        "costUsd": 0.001104648,
+        "examples": [
+          "Bath Spa University \u2014 BA Criminology and Law\n      why: Sociology programme \u00b7 Taught in English (your C1) \u00b7 Tuition not published [free unknown]",
+          "Bath Spa University \u2014 BA Criminology and Law with Professional Placement Year\n      why: Sociology programme \u00b7 Taught in English (your C1) \u00b7 Tuition not published [free unknown]",
+          "Aberystwyth University \u2014 BA Law\n      why: English-taught BA Law at Aberystwyth; international fee status, tuition not published; fits your C1 English. [free unknown]"
+        ],
+        "error": null
+      },
+      {
+        "name": "Nursing / Australia",
+        "firstRowsMs": 225,
+        "firstRankedMs": 2506,
+        "rankedMs": 7401,
+        "rows": 176,
+        "sources": [
+          "cricos",
+          "bachelorsportal"
+        ],
+        "aiCalls": 1,
+        "promptTokens": 3152,
+        "completionTokens": 1395,
+        "costUsd": 0.000951717,
+        "examples": [
+          "James Cook University \u2014 Nursing Science\n      why: Nursing programme \u00b7 Tuition \u20ac221.80 a year for you",
+          "The University of Sydney \u2014 Nursing Post Registration (Singapore)\n      why: Nursing programme \u00b7 Tuition not published [free unknown]",
+          "Flinders University \u2014 Bachelor of Midwifery\n      why: Spanish native with English C1, international fee status; Health/Nursing taught in English at EUR 23256.07 per year."
+        ],
+        "error": null
+      },
+      {
+        "name": "Business / Netherlands",
+        "firstRowsMs": 114,
+        "firstRankedMs": 3485,
+        "rankedMs": 7968,
+        "rows": 99,
+        "sources": [
+          "bachelorsportal"
+        ],
+        "aiCalls": 1,
+        "promptTokens": 3046,
+        "completionTokens": 1323,
+        "costUsd": 0.0009054870000000001,
+        "examples": [
+          "Wittenborg University of Applied Sciences \u2014 Business Administration - Digital and Social Media\n      why: Business & Management programme \u00b7 Tuition \u20ac11,800 a year for you",
+          "Wittenborg University of Applied Sciences \u2014 Business Administration - Entrepreneurship and Digital Marketing\n      why: Spanish native/English C1 student, international fee status; Business & Management field, tuition EUR 11800 per year.",
+          "Wittenborg University of Applied Sciences \u2014 Business Administration - Entrepreneurship and FinTech\n      why: Spanish native/English C1 student, international fee status; Business & Management field, tuition EUR 11800 per year."
+        ],
+        "error": null
+      },
+      {
+        "name": "Psychology / US, free only",
+        "firstRowsMs": null,
+        "firstRankedMs": 4153,
+        "rankedMs": 4153,
+        "rows": 0,
+        "sources": [
+          "bachelorsportal"
+        ],
+        "aiCalls": 0,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "costUsd": 0,
+        "examples": [],
+        "error": null
+      }
+    ]
+  },
+  "sources": {
+    "bachelorsportal": {
+      "query": "DE + Computer Science",
+      "apiTotal": 98,
+      "rows": 98,
+      "truncated": false,
+      "first20RowsMs": 222,
+      "allRowsMs": 4093,
+      "cachedRepeatMs": 0,
+      "cacheWentToNetwork": false,
+      "facets": {
+        "countries": 16,
+        "cities": 99,
+        "disciplines": 191,
+        "duration": 8,
+        "language": 4,
+        "degree": 5
+      },
+      "gates": "all passed (first 20 \u2264 1500 ms, all rows \u2264 7000 ms, cached \u2264 50 ms)"
+    },
+    "national": {
+      "field": "Computer Science",
+      "sources": [
+        {
+          "id": "parcoursup",
+          "total": 672,
+          "rows": 100,
+          "truncated": true,
+          "firstMs": 111,
+          "allMs": 111,
+          "cachedMs": 0
+        },
+        {
+          "id": "cricos",
+          "total": 401,
+          "rows": 100,
+          "truncated": true,
+          "firstMs": 121,
+          "allMs": 121,
+          "cachedMs": 0
+        },
+        {
+          "id": "studyinfo",
+          "total": 100,
+          "rows": 100,
+          "truncated": true,
+          "firstMs": 215,
+          "allMs": 215,
+          "cachedMs": 0
+        },
+        {
+          "id": "daad",
+          "total": 90,
+          "rows": 90,
+          "truncated": false,
+          "firstMs": 549,
+          "allMs": 549,
+          "cachedMs": 0
+        },
+        {
+          "id": "discoveruni",
+          "total": 3099,
+          "rows": 100,
+          "truncated": true,
+          "firstMs": 1116,
+          "allMs": 3129,
+          "cachedMs": 0
+        },
+        {
+          "id": "bachelorsportal",
+          "total": 29,
+          "rows": 27,
+          "truncated": false,
+          "firstMs": 198,
+          "allMs": 279,
+          "cachedMs": 0
+        }
+      ],
+      "note": "Every cache hit made no network request and returned the same row count."
+    }
+  },
+  "providerCheck": {
+    "script": "bun run provider commandcode",
+    "request": {
+      "endpoint": "/provider/v1/chat/completions",
+      "reasoning_effort": "off",
+      "stream": false
+    },
+    "reply": "Hello! I confirm I can read your message.",
+    "reasoningFieldInReply": null,
+    "reasoningTokens": 0,
+    "usageReported": false,
+    "conclusion": "reasoning_effort: \"off\" is on the wire and the provider answers without a reasoning field or reasoning tokens."
+  },
+  "rustTransport": {
+    "tests": [
+      "net::tests::stream_forwards_chunks_and_holds_utf8_boundaries",
+      "net::tests::cancel_mid_stream_stops_the_read",
+      "net::tests::a_provider_error_body_is_streamed_after_its_status"
+    ],
+    "localServer": "std::net::TcpListener on 127.0.0.1, one shot, hand written HTTP/1.1 (chunked and content-length), no extra dependency",
+    "covered": [
+      "SSE chunks arrive as chunks with the head status",
+      "a multi-byte character split across TCP chunks is not replaced",
+      "cancel mid-stream stops the read and does not send Done",
+      "a 429 error body is streamed after its status, no synthetic error"
+    ],
+    "result": "14 net tests pass (bun-unrelated; cargo test --lib -- net::)",
+    "inAppPathUnverified": "net_stream itself needs Tauri's State and Channel, so the live in-app streaming path is verified only by these local tests plus the existing JS-side tests (src/core/adapters/tauriHttp.test.ts). No live call was driven through the Rust client in the app."
+  },
+  "bugsFoundAndFixed": [
+    {
+      "where": "src/core/detail/pages.ts",
+      "what": "DAAD's own programme page answered 403 to the browser User-Agent the crawler sends, so the listing link that gives the official course page was silently lost and the open fell back to the site root.",
+      "fix": "readListingLinks reads the listing page with the app's own user agent (the browser string stays for university sites)."
+    },
+    {
+      "where": "src/core/detail/index.ts",
+      "what": "The paid-search port was built even with no OpenRouter key, so an open that found nothing counted a paid search that never happened.",
+      "fix": "paidSearchPort() returns undefined without a key; discovery gets no search port and usage.searches stays 0."
+    },
+    {
+      "where": "src/core/detail/extraction.ts",
+      "what": "CommandCode answers json_object without enforcing the schema, so a real reply failed validation (bare values where a fact object was expected, then kind/test, min/score, text/value) and every open paid for a second call.",
+      "fix": "The schema normalizes bare values and the model's own key names, and the prompt names the three array keys. One call per open after the fix (measured)."
+    },
+    {
+      "where": "scripts/eval/budget.ts (UsageMeter), scripts/detail-smoke.ts, scripts/search-smoke.ts",
+      "what": "CommandCode repeats one cumulative usage object in every stream chunk; summing the reports multiplied a call's tokens by its chunk count (one open read 134k prompt tokens for a 7k-token prompt).",
+      "fix": "A call counts once, as its last report; the smokes price from that."
+    }
+  ],
+  "unverified": [
+    "The in-app Rust AI transport (net_stream inside the running app) \u2014 local SSE tests only, see rustTransport.inAppPathUnverified.",
+    "The Bachelorsportal portal layer (layer 2): the CLI has no webview, so www.bachelorsportal.com was fetched over plain HTTP and refused as expected; the BP opens ran on the registry and the crawler alone.",
+    "The paid search itself: no OpenRouter key was read in this session by rule, so the OpenRouter search path was exercised only by the mocked-port tests."
+  ]
+}

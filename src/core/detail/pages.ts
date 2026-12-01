@@ -212,6 +212,8 @@ async function fetchText(
   url: string,
   signal?: AbortSignal,
   timeoutMs = 4_000,
+  /** null keeps the app's own user agent. */
+  userAgent: string | null = BROWSER_USER_AGENT,
 ): Promise<string | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -220,7 +222,10 @@ async function fetchText(
   try {
     const response = await http.fetch(url, {
       method: 'GET',
-      headers: { 'User-Agent': BROWSER_USER_AGENT, Accept: 'text/html,application/xml,text/plain' },
+      headers: {
+        ...(userAgent ? { 'User-Agent': userAgent } : {}),
+        Accept: 'text/html,application/xml,text/plain',
+      },
       signal: controller.signal,
     });
     if (!response.ok) return null;
@@ -298,14 +303,20 @@ function universityFromListing(row: ProgrammeRow, website: string): UniversityRe
   };
 }
 
-/** Reads the listing detail page for the university's own links; free, no search. */
+/**
+ * Reads the listing detail page for the university's own links; free, no search.
+ *
+ * No browser user agent here: DAAD's WAF answers the browser string with 403 on its own
+ * programme pages while the app's own user agent gets the page (measured 2026-12-01), and a
+ * 403 silently costs the open its official course link.
+ */
 async function readListingLinks(
   row: ProgrammeRow,
   options: DiscoveryOptions,
 ): Promise<{ website: string | null; programmeUrl: string | null } | null> {
   if (row.source !== 'daad') return null;
   if (options.deadline && Date.now() >= options.deadline) return null;
-  const html = await fetchText(options.deps.http, row.sourceUrl, options.signal, 5_000);
+  const html = await fetchText(options.deps.http, row.sourceUrl, options.signal, 5_000, null);
   return html ? listingPageLinks(html) : null;
 }
 

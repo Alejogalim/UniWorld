@@ -27,7 +27,7 @@ import type {
   FactSource,
 } from '../contracts';
 import { createAiClient } from '../ai/index';
-import type { SearchHit } from '../ai/types';
+import type { SearchHit, TokenUsage } from '../ai/types';
 import { CitationIndex } from '../grounding/citationValidator';
 import { languageName } from '../grounding/languages';
 import type { RorStore } from '../grounding/rorStore';
@@ -71,6 +71,9 @@ export { computeVerdicts, cefrOf, ibThreshold } from './verdicts';
 export { detailExtractionSchema, type RawDetailExtraction } from './extraction';
 export type { ProgrammeDetailCache } from './cache';
 
+/** The single paid search a discovery may run, when a provider that sells one is configured. */
+type PaidSearch = (query: string, domains: string[], signal?: AbortSignal) => Promise<SearchHit[]>;
+
 export interface ProgrammeDetailOptions {
   deps: CoreDeps;
   ror: RorStore;
@@ -86,7 +89,9 @@ export interface ProgrammeDetailOptions {
   extract?: (hits: SearchHit[], row: ProgrammeRow, profile: Profile | null, signal?: AbortSignal) => Promise<{ raw: RawDetailExtraction; aiCalls: number }>;
   /** Layer 2 portal fetch; defaults to the Bachelorsportal webview visit when a port exists. */
   portal?: (row: ProgrammeRow, signal?: AbortSignal) => Promise<PortalResult>;
-  search?: (query: string, domains: string[], signal?: AbortSignal) => Promise<SearchHit[]>;
+  search?: PaidSearch;
+  /** Token usage of the extraction call, for the live smoke's cost per open. */
+  onUsage?: (usage: TokenUsage) => void;
   rulesContext?: CountryRulesContext;
 }
 
@@ -464,7 +469,7 @@ function usageOf(started: number, pages: number, searches: number, aiCalls: numb
   return { pages, searches, aiCalls, ms: Date.now() - started };
 }
 
-/** Default single paid search: OpenRouter web search, official domains only. */
+/** The one paid search of an open: OpenRouter web search, official domains only. */
 async function openRouterSearch(
   deps: CoreDeps,
   query: string,
@@ -475,6 +480,21 @@ async function openRouterSearch(
   if (!key?.trim()) return [];
   const client = await createAiClient('openrouter', deps, { signal });
   return client.search([query], { allowedDomains: domains, maxResults: 5, signal });
+}
+
+/**
+ * A search port, or none: the paid search needs an OpenRouter key, and nobody else sells one.
+ * Discovery's last resort, and only when the user has an OpenRouter key. CommandCode — the
+ * provider the extract/rank jobs run on — serves no web search (its `/chat/completions` has no
+ * search tool, and the `/responses` `web_search` tool is refused under zero data retention), so
+ * there is no cheaper paid route: without an OpenRouter key discovery relies on the ROR domains,
+ * the listing links (DAAD/BP), the crawler and the sitemap. Without this check the search port
+ * would still be built without a key, counting a "paid search" that never left the device.
+ */
+async function paidSearchPort(deps: CoreDeps): Promise<PaidSearch | undefined> {
+  const key = await deps.secrets.get('openrouter').catch(() => null);
+  if (!key?.trim()) return undefined;
+  return (query, domains, signal) => openRouterSearch(deps, query, domains, signal);
 }
 
 export function createProgrammeDetail(options: ProgrammeDetailOptions): ProgrammeDetailApi {
@@ -535,6 +555,9 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
 
     // Layer 3: official pages.
     onEvent({ type: 'stage', stage: 'finding_pages' });
+    // Resolved once per open, before discovery: `discoverPages` runs the paid search only when
+    // the crawler and the sitemap found no programme page, and only if this port exists.
+    const search = options.search ?? (options.discover ? undefined : await paidSearchPort(deps));
     const discover =
       options.discover ??
       ((target: ProgrammeRow, sig?: AbortSignal) =>
@@ -542,7 +565,7 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
           deps,
           lookup,
           sourceProgrammeUrl,
-          search: options.search ?? ((query, domains, inner) => openRouterSearch(deps, query, domains, inner)),
+          search,
           signal: sig,
           deadline: started + DETAIL_PAGE_DEADLINE_MS,
           maxPages: MAX_PAGES_PER_OPEN,
@@ -610,7 +633,7 @@ export function createProgrammeDetail(options: ProgrammeDetailOptions): Programm
           title: target.title,
           countryCode: target.countryCode,
           diplomaHints: diplomaHints(who),
-        }, sig, emitPartial));
+        }, sig, emitPartial, options.onUsage));
 
     let aiCalls = 0;
     let detail: ProgrammeDetail;
