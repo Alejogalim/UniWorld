@@ -1,6 +1,5 @@
-import type Database from '@tauri-apps/plugin-sql';
-import { getDb } from '@/db/client';
 import { getSecret } from '@/store/secrets';
+import { getSetting } from '@/store/settings';
 import { useProfile } from '@/store/profile';
 import { combineSignals } from '../ai/transport';
 import type { Profile, Provider } from '../contracts';
@@ -11,7 +10,6 @@ import type {
   ProfileStore,
   SecretStore,
   SettingsStore,
-  SqlClient,
 } from '../ports';
 import { requestHttp, streamHttp } from './fetchPort';
 
@@ -153,24 +151,6 @@ export class TauriHttpClient implements HttpClient {
   }
 }
 
-/** Wraps A's single tauri-plugin-sql handle in the core's SqlClient port. */
-export class TauriSqlClient implements SqlClient {
-  constructor(private readonly db: Database) {}
-
-  async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
-    return this.db.select<T[]>(sql, params);
-  }
-
-  async execute(sql: string, params: unknown[] = []): Promise<{ lastInsertId?: number }> {
-    const result = await this.db.execute(sql, params);
-    return { lastInsertId: result.lastInsertId };
-  }
-}
-
-export async function createTauriSqlClient(): Promise<TauriSqlClient> {
-  return new TauriSqlClient(await getDb());
-}
-
 /** API keys live in the OS keychain via A's `store/secrets.ts`. */
 export const tauriSecrets: SecretStore = {
   get(provider: Provider): Promise<string | null> {
@@ -211,14 +191,9 @@ export class TauriSettingsStore implements SettingsStore {
     return value === 'openrouter' || value === 'opencode' ? value : null;
   }
 
-  private async read(key: string): Promise<string | null> {
+  private async read(key: 'model' | 'model_opencode' | 'default_provider'): Promise<string | null> {
     try {
-      const db = await getDb();
-      const rows = await db.select<{ value: string | null }[]>(
-        'SELECT value FROM settings WHERE key = $1',
-        [key],
-      );
-      return rows[0]?.value ?? null;
+      return await getSetting(key);
     } catch {
       return null;
     }

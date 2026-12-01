@@ -1,8 +1,8 @@
 use keyring::Entry;
-use tauri_plugin_sql::{Migration, MigrationKind};
 
 mod net;
 mod registry;
+mod store;
 mod webview_fetch;
 
 const KEYCHAIN_SERVICE: &str = "com.uniworld.app";
@@ -46,73 +46,6 @@ fn secret_delete(account: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let migrations = vec![Migration {
-        version: 1,
-        description: "init",
-        sql: include_str!("../../src/db/migrations/001_init.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 2,
-        description: "tracked_names",
-        sql: include_str!("../../src/db/migrations/002_tracked_names.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 3,
-        description: "tracked_detail_program",
-        sql: include_str!("../../src/db/migrations/003_tracked_detail_program.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 4,
-        description: "page_cache",
-        sql: include_str!("../../src/db/migrations/004_page_cache.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 5,
-        description: "page_cache_html",
-        sql: include_str!("../../src/db/migrations/005_page_cache_html.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 6,
-        description: "counselor_notes",
-        sql: include_str!("../../src/db/migrations/006_counselor_notes.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 7,
-        description: "tracked_facts",
-        sql: include_str!("../../src/db/migrations/007_tracked_facts.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 8,
-        description: "db_tuning",
-        sql: include_str!("../../src/db/migrations/008_db_tuning.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 9,
-        description: "source_cache",
-        sql: include_str!("../../src/db/migrations/009_source_cache.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 10,
-        description: "counselor_v2",
-        sql: include_str!("../../src/db/migrations/010_counselor_v2.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 11,
-        description: "programme_detail",
-        sql: include_str!("../../src/db/migrations/011_programme_detail.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 12,
-        description: "tracked_programme",
-        sql: include_str!("../../src/db/migrations/012_tracked_programme.sql"),
-        kind: MigrationKind::Up,
-    }, Migration {
-        version: 13,
-        description: "nationalities",
-        sql: include_str!("../../src/db/migrations/013_nationalities.sql"),
-        kind: MigrationKind::Up,
-    }];
-
     // The context is mutable so the dev-only W0.2 spike can run without the config windows
     // (which would try to load the dev server and flash on screen).
     let mut context = tauri::generate_context!();
@@ -137,14 +70,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Kept for the pool and the migrations only: tauri.conf.json `plugins.sql.preload`
+        // opens `sqlite:uniworld.db` and applies them at startup, then `store::db_*` runs every
+        // query in Rust. The webview has no `sql:*` permission (capabilities/default.json), so
+        // it can reach neither the plugin nor arbitrary SQL.
         .plugin(
             tauri_plugin_sql::Builder::default()
-                .add_migrations("sqlite:uniworld.db", migrations)
+                .add_migrations(store::DB_URL, store::migrations())
                 .build(),
         )
-        // NOTE: `sql:allow-execute`/`sql:allow-select` are still granted to the webview in
-        // capabilities/default.json because every store calls the plugin directly. Trimming
-        // them requires migrating those calls into Rust commands (like the secret_ ones) first.
         .invoke_handler(tauri::generate_handler![
             secret_get,
             secret_set,
@@ -160,6 +94,41 @@ pub fn run() {
             registry::registry_domain_records,
             registry::registry_token_records,
             registry::registry_country_records,
+            store::db_setting_get,
+            store::db_setting_set,
+            store::db_setting_delete,
+            store::db_profile_load,
+            store::db_profile_save,
+            store::db_tracked_list,
+            store::db_tracked_add,
+            store::db_tracked_update,
+            store::db_tracked_delete,
+            store::db_tracked_deadlines,
+            store::db_page_cache_get,
+            store::db_page_cache_put,
+            store::db_source_cache_get,
+            store::db_source_cache_put,
+            store::db_prune_caches,
+            store::db_programme_detail_get,
+            store::db_programme_detail_put,
+            store::db_counselor_session_create,
+            store::db_counselor_session_get,
+            store::db_counselor_session_weights,
+            store::db_counselor_session_provider,
+            store::db_counselor_session_status,
+            store::db_counselor_active_session,
+            store::db_counselor_message_add,
+            store::db_counselor_messages,
+            store::db_counselor_last_message,
+            store::db_counselor_message_delete,
+            store::db_career_add,
+            store::db_career_list,
+            store::db_career_saved,
+            store::db_career_set_saved,
+            store::db_career_set_reaction,
+            store::db_export,
+            store::db_import,
+            store::db_delete_all,
         ])
         .run(context)
         .expect("error while running tauri application");

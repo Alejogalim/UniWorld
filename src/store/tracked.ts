@@ -1,6 +1,6 @@
+import { invoke } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 import type { ProgrammeRow, TrackedStatus } from '@/core/contracts';
-import { getDb } from '@/db/client';
 
 export interface TrackedUni {
   id: number;
@@ -84,8 +84,39 @@ interface TrackedRow {
   programme_key: string | null;
 }
 
-const COLUMNS =
-  'id, ror_id, name, city, country_code, program_name, detail_program, status, deadline, deadline_fact_json, checked_at, required_exams_json, language, notes, added_at, updated_at, programme_row_json, programme_key';
+/** `db_tracked_add` payload: the caller's values, already resolved from `TrackedInput`. */
+interface TrackedAddWrite {
+  rorId: string;
+  name: string;
+  city: string | null;
+  countryCode: string | null;
+  programName: string;
+  status: TrackedStatus;
+  deadline: string | null;
+  deadlineFactJson: string | null;
+  checkedAt: string | null;
+  requiredExamsJson: string;
+  language: string | null;
+  notes: string;
+  detailProgram: string | null;
+  programmeRowJson: string | null;
+  programmeKey: string | null;
+  now: string;
+}
+
+/** `db_tracked_update` payload: only the fields the Uni Manager may edit, plus the timestamp. */
+interface TrackedUpdateWrite {
+  id: number;
+  programName: string;
+  status: TrackedStatus;
+  deadline: string | null;
+  deadlineFactJson: string | null;
+  checkedAt: string | null;
+  requiredExamsJson: string;
+  language: string | null;
+  notes: string;
+  updatedAt: string;
+}
 
 /** `source:sourceKey`, the identity two sources never share. */
 export function programmeKeyOf(row: ProgrammeRow): string {
@@ -195,8 +226,7 @@ export const useTracked = create<TrackedState>((set, get) => ({
   loaded: false,
 
   async load() {
-    const db = await getDb();
-    const rows = await db.select<TrackedRow[]>(`SELECT ${COLUMNS} FROM tracked_uni ORDER BY id`);
+    const rows = await invoke<TrackedRow[]>('db_tracked_list');
     set({ items: rows.map(fromRow), loaded: true });
   },
 
@@ -214,36 +244,28 @@ export const useTracked = create<TrackedState>((set, get) => ({
     const programName = input.programName ?? row?.title;
     if (!rorId || !programName) throw new Error('A university and a programme are needed to save it.');
 
-    const db = await getDb();
-    const now = new Date().toISOString();
-    await db.execute(
-      `INSERT INTO tracked_uni (ror_id, name, city, country_code, program_name, status, deadline, deadline_fact_json, checked_at, required_exams_json, language, notes, added_at, updated_at, detail_program, programme_row_json, programme_key)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16)`,
-      [
+    const addedRow = await invoke<TrackedRow | null>('db_tracked_add', {
+      input: {
         rorId,
-        input.name ?? row?.university.name ?? '',
-        input.city ?? row?.city ?? null,
-        input.countryCode ?? row?.countryCode ?? null,
+        name: input.name ?? row?.university.name ?? '',
+        city: input.city ?? row?.city ?? null,
+        countryCode: input.countryCode ?? row?.countryCode ?? null,
         programName,
-        input.status ?? 'considering',
-        input.deadline ?? null,
-        input.deadlineFact ? JSON.stringify(input.deadlineFact) : null,
-        input.checkedAt ?? null,
-        JSON.stringify(input.requiredExams ?? []),
-        input.language ?? null,
-        input.notes ?? '',
-        now,
-        row ? null : (input.detailProgram ?? null),
-        row ? JSON.stringify(row) : null,
-        key,
-      ],
-    );
-    const rows = await db.select<TrackedRow[]>(
-      `SELECT ${COLUMNS} FROM tracked_uni WHERE ror_id = $1 AND lower(program_name) = lower($2) ORDER BY id DESC LIMIT 1`,
-      [rorId, programName],
-    );
-    if (rows.length === 0) throw new Error('The university was not saved. Try again.');
-    const added = fromRow(rows[0]!);
+        status: input.status ?? 'considering',
+        deadline: input.deadline ?? null,
+        deadlineFactJson: input.deadlineFact ? JSON.stringify(input.deadlineFact) : null,
+        checkedAt: input.checkedAt ?? null,
+        requiredExamsJson: JSON.stringify(input.requiredExams ?? []),
+        language: input.language ?? null,
+        notes: input.notes ?? '',
+        detailProgram: row ? null : (input.detailProgram ?? null),
+        programmeRowJson: row ? JSON.stringify(row) : null,
+        programmeKey: key,
+        now: new Date().toISOString(),
+      } satisfies TrackedAddWrite,
+    });
+    if (!addedRow) throw new Error('The university was not saved. Try again.');
+    const added = fromRow(addedRow);
     set((s) => ({ items: [...s.items.filter((i) => i.id !== added.id), added].sort((a, b) => a.id - b.id) }));
     return added;
   },
@@ -256,23 +278,20 @@ export const useTracked = create<TrackedState>((set, get) => ({
 
     replace(next);
     try {
-      const db = await getDb();
-      await db.execute(
-        `UPDATE tracked_uni SET program_name = $1, status = $2, deadline = $3, deadline_fact_json = $4,
-           checked_at = $5, required_exams_json = $6, language = $7, notes = $8, updated_at = $9 WHERE id = $10`,
-        [
-          next.programName,
-          next.status,
-          next.deadline,
-          next.deadlineFact ? JSON.stringify(next.deadlineFact) : null,
-          next.checkedAt,
-          JSON.stringify(next.requiredExams),
-          next.language,
-          next.notes,
-          next.updatedAt,
+      await invoke<void>('db_tracked_update', {
+        input: {
           id,
-        ],
-      );
+          programName: next.programName,
+          status: next.status,
+          deadline: next.deadline,
+          deadlineFactJson: next.deadlineFact ? JSON.stringify(next.deadlineFact) : null,
+          checkedAt: next.checkedAt,
+          requiredExamsJson: JSON.stringify(next.requiredExams),
+          language: next.language,
+          notes: next.notes,
+          updatedAt: next.updatedAt,
+        } satisfies TrackedUpdateWrite,
+      });
     } catch (err) {
       // Restore only this row: other rows may have changed while the write was pending.
       set((s) => ({ items: s.items.map((i) => (i.id === id ? before : i)) }));
@@ -285,8 +304,7 @@ export const useTracked = create<TrackedState>((set, get) => ({
     const removed = index >= 0 ? get().items[index] : undefined;
     set((s) => ({ items: s.items.filter((i) => i.id !== id) }));
     try {
-      const db = await getDb();
-      await db.execute('DELETE FROM tracked_uni WHERE id = $1', [id]);
+      await invoke<void>('db_tracked_delete', { id });
     } catch (err) {
       // Put back only the removed row, at its old position, unless it has already reappeared.
       if (removed) {

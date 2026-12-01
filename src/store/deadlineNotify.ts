@@ -1,5 +1,5 @@
+import { invoke } from '@tauri-apps/api/core';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
-import { getDb } from '@/db/client';
 import { getSetting, setSetting } from '@/store/settings';
 import { daysUntil } from '@/ui/screens/myUnis/deadline';
 
@@ -21,7 +21,7 @@ interface NotifyState {
 
 interface TrackedDeadlineRow {
   id: number;
-  name: string;
+  name: string | null;
   program_name: string;
   deadline: string;
 }
@@ -42,13 +42,9 @@ export async function sweepDeadlines(uiLang: string, today: Date = new Date()): 
     // A marker from an earlier day means that day's reminders went out; start fresh.
     if (state.date !== date) state = { date, sent: [] };
 
-    const db = await getDb();
-    const placeholders = NOTIFY_STATUSES.map((_, i) => `$${i + 1}`).join(', ');
-    const rows = await db.select<TrackedDeadlineRow[]>(
-      `SELECT id, name, program_name, deadline FROM tracked_uni
-       WHERE deadline IS NOT NULL AND status IN (${placeholders})`,
-      [...NOTIFY_STATUSES],
-    );
+    const rows = await invoke<TrackedDeadlineRow[]>('db_tracked_deadlines', {
+      statuses: [...NOTIFY_STATUSES],
+    });
 
     const sent = new Set(state.sent);
     let granted = await isPermissionGranted();
@@ -62,12 +58,14 @@ export async function sweepDeadlines(uiLang: string, today: Date = new Date()): 
         granted = (await requestPermission()) === 'granted';
         if (!granted) break;
       }
+      // Legacy rows saved before migration 002 have no name; the programme still identifies them.
+      const name = row.name ?? '';
       sendNotification(
         uiLang === 'es'
-          ? `${row.name}: ${days === 1 ? 'queda 1 día' : `quedan ${days} días`} — ${row.program_name}`
+          ? `${name}: ${days === 1 ? 'queda 1 día' : `quedan ${days} días`} — ${row.program_name}`
           : uiLang === 'vi'
-            ? `${row.name}: còn ${days} ngày — ${row.program_name}`
-            : `${row.name}: ${days === 1 ? '1 day left' : `${days} days left`} — ${row.program_name}`,
+            ? `${name}: còn ${days} ngày — ${row.program_name}`
+            : `${name}: ${days === 1 ? '1 day left' : `${days} days left`} — ${row.program_name}`,
       );
       sent.add(row.id);
       notified = true;

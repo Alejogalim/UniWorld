@@ -1,7 +1,7 @@
 /**
  * Dependency ports. The core never imports Tauri, Bun or the DOM directly:
- * the app passes adapters backed by the shared Rust HTTP client / tauri-plugin-sql /
- * the OS keychain, while scripts pass Bun-backed adapters.
+ * the app passes adapters backed by the shared Rust HTTP client, the typed Rust store commands
+ * (`db_*`, see src-tauri/src/store.rs) and the OS keychain, while scripts pass Bun-backed ones.
  */
 import type {
   CareerIdea,
@@ -33,14 +33,6 @@ export interface HttpResponseLike {
 
 export interface HttpClient {
   fetch(url: string, init?: HttpRequestInit): Promise<HttpResponseLike>;
-}
-
-export interface SqlClient {
-  query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
-  execute(
-    sql: string,
-    params?: unknown[],
-  ): Promise<{ lastInsertId?: number } | void>;
 }
 
 export interface SecretStore {
@@ -162,7 +154,6 @@ export interface CoreDeps {
   secrets: SecretStore;
   settings?: SettingsStore;
   profile: ProfileStore;
-  sql?: SqlClient;
   pages?: PageCache;
   counselorStore?: CounselorPersistence;
   /** Directory used by the CLI for its JSON cache. Unused in the app. */

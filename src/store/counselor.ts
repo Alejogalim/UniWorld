@@ -1,10 +1,6 @@
+import { invoke } from '@tauri-apps/api/core';
 import type { CareerIdea, CareerReaction, CounselorWeights, Provider } from '../core/contracts';
-import type {
-  CounselorPersistence,
-  CounselorSession,
-  SqlClient,
-  StoredMessage,
-} from '../core/ports';
+import type { CounselorPersistence, CounselorSession, StoredMessage } from '../core/ports';
 
 interface SessionRow {
   id: number;
@@ -17,6 +13,7 @@ interface MessageRow {
   content: string;
 }
 
+/** A `career_path` row as the Rust store returns it. */
 interface CareerRow {
   id: number;
   title: string;
@@ -24,7 +21,7 @@ interface CareerRow {
   why_you: string;
   degree_keywords_json: string;
   fit_breakdown_json: string;
-  saved: number | boolean;
+  saved: number;
   kind: string | null;
   next_steps_json: string | null;
   field_of_study: string | null;
@@ -35,10 +32,20 @@ interface CareerRow {
   reaction_why: string | null;
 }
 
-/** The columns every career read uses, in one place. */
-const CAREER_COLUMNS =
-  'id, title, summary, why_you, degree_keywords_json, fit_breakdown_json, saved, ' +
-  'kind, next_steps_json, field_of_study, overall, facts_json, batch, reaction, reaction_why';
+/** A career idea on its way to `db_career_add`; JSON columns travel as strings. */
+interface CareerWrite {
+  title: string;
+  summary: string;
+  whyYou: string;
+  degreeKeywordsJson: string;
+  fitBreakdownJson: string;
+  kind: string;
+  nextStepsJson: string;
+  fieldOfStudy: string;
+  overall: number;
+  factsJson: string | null;
+  batch: number;
+}
 
 function parseJson<T>(value: string | null, fallback: T): T {
   if (!value) return fallback;
@@ -58,36 +65,18 @@ function readReaction(row: CareerRow): CareerReaction | null {
   };
 }
 
-/** SQL-backed counselor history (tables from Design §6, v2 columns from migration 010). */
-export class SqlCounselorStore implements CounselorPersistence {
-  constructor(private readonly sql: SqlClient) {}
-
-  /**
-   * tauri-plugin-sql returns `lastInsertId` from execute; bun:sqlite provides
-   * `lastInsertRowid`. Fall back to last_insert_rowid() for other adapters.
-   */
-  private async insertId(statement: string, params: unknown[]): Promise<number> {
-    const result = await this.sql.execute(statement, params);
-    if (result && typeof result.lastInsertId === 'number') return result.lastInsertId;
-    const rows = await this.sql.query<{ id: number }>('SELECT last_insert_rowid() AS id');
-    const id = rows[0]?.id;
-    if (id === undefined) throw new Error('Could not read the inserted row id');
-    return Number(id);
-  }
-
+/** Counselor history behind the Rust `db_counselor_*` / `db_career_*` commands. */
+export class TauriCounselorStore implements CounselorPersistence {
   async createSession(provider: Provider, weights?: CounselorWeights | null): Promise<number> {
-    return this.insertId(
-      'INSERT INTO counselor_session (started_at, provider, weights_json, status) VALUES (?, ?, ?, ?)',
-      [new Date().toISOString(), provider, weights ? JSON.stringify(weights) : null, 'active'],
-    );
+    return invoke<number>('db_counselor_session_create', {
+      provider,
+      weightsJson: weights ? JSON.stringify(weights) : null,
+      startedAt: new Date().toISOString(),
+    });
   }
 
   async getSession(sessionId: number): Promise<CounselorSession | null> {
-    const rows = await this.sql.query<SessionRow>(
-      'SELECT id, provider, weights_json FROM counselor_session WHERE id = ? LIMIT 1',
-      [sessionId],
-    );
-    const row = rows[0];
+    const row = await invoke<SessionRow | null>('db_counselor_session_get', { id: sessionId });
     if (!row) return null;
     return {
       id: Number(row.id),
@@ -97,24 +86,23 @@ export class SqlCounselorStore implements CounselorPersistence {
   }
 
   async setWeights(sessionId: number, weights: CounselorWeights): Promise<void> {
-    await this.sql.execute('UPDATE counselor_session SET weights_json = ? WHERE id = ?', [
-      JSON.stringify(weights),
-      sessionId,
-    ]);
+    await invoke<void>('db_counselor_session_weights', {
+      id: sessionId,
+      weightsJson: JSON.stringify(weights),
+    });
   }
 
   async addMessage(sessionId: number, message: StoredMessage): Promise<void> {
-    await this.sql.execute(
-      'INSERT INTO counselor_message (session_id, role, content, created_at) VALUES (?, ?, ?, ?)',
-      [sessionId, message.role, message.content, new Date().toISOString()],
-    );
+    await invoke<void>('db_counselor_message_add', {
+      sessionId,
+      role: message.role,
+      content: message.content,
+      createdAt: new Date().toISOString(),
+    });
   }
 
   async listMessages(sessionId: number): Promise<StoredMessage[]> {
-    const rows = await this.sql.query<MessageRow>(
-      'SELECT role, content FROM counselor_message WHERE session_id = ? ORDER BY id ASC',
-      [sessionId],
-    );
+    const rows = await invoke<MessageRow[]>('db_counselor_messages', { sessionId });
     return rows.map((row) => ({ role: row.role, content: row.content }));
   }
 
@@ -122,44 +110,30 @@ export class SqlCounselorStore implements CounselorPersistence {
     sessionId: number,
     ideas: Omit<CareerIdea, 'id' | 'saved'>[],
   ): Promise<CareerIdea[]> {
-    const saved: CareerIdea[] = [];
-    for (const idea of ideas) {
-      const id = await this.insertId(
-        'INSERT INTO career_path (session_id, title, summary, why_you, degree_keywords_json, ' +
-          'fit_breakdown_json, saved, kind, next_steps_json, field_of_study, overall, facts_json, batch) ' +
-          'VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)',
-        [
-          sessionId,
-          idea.title,
-          idea.summary,
-          idea.whyYou,
-          JSON.stringify(idea.degreeKeywords),
-          JSON.stringify(idea.fitBreakdown),
-          idea.kind,
-          JSON.stringify(idea.nextSteps),
-          idea.fieldOfStudy,
-          idea.overall,
-          idea.facts ? JSON.stringify(idea.facts) : null,
-          idea.batch,
-        ],
-      );
-      saved.push({ ...idea, id: String(id), saved: false });
-    }
-    return saved;
+    const writes: CareerWrite[] = ideas.map((idea) => ({
+      title: idea.title,
+      summary: idea.summary,
+      whyYou: idea.whyYou,
+      degreeKeywordsJson: JSON.stringify(idea.degreeKeywords),
+      fitBreakdownJson: JSON.stringify(idea.fitBreakdown),
+      kind: idea.kind,
+      nextStepsJson: JSON.stringify(idea.nextSteps),
+      fieldOfStudy: idea.fieldOfStudy,
+      overall: idea.overall,
+      factsJson: idea.facts ? JSON.stringify(idea.facts) : null,
+      batch: idea.batch,
+    }));
+    const ids = await invoke<number[]>('db_career_add', { sessionId, ideas: writes });
+    return ideas.map((idea, index) => ({ ...idea, id: String(ids[index]!), saved: false }));
   }
 
   async listCareerIdeas(sessionId: number): Promise<CareerIdea[]> {
-    const rows = await this.sql.query<CareerRow>(
-      `SELECT ${CAREER_COLUMNS} FROM career_path WHERE session_id = ? ORDER BY id ASC`,
-      [sessionId],
-    );
+    const rows = await invoke<CareerRow[]>('db_career_list', { sessionId });
     return rows.map((row) => this.mapCareer(row));
   }
 
   async listSavedCareers(): Promise<CareerIdea[]> {
-    const rows = await this.sql.query<CareerRow>(
-      `SELECT ${CAREER_COLUMNS} FROM career_path WHERE saved = 1 ORDER BY id DESC`,
-    );
+    const rows = await invoke<CareerRow[]>('db_career_saved');
     return rows.map((row) => this.mapCareer(row));
   }
 
@@ -184,27 +158,61 @@ export class SqlCounselorStore implements CounselorPersistence {
   }
 
   async setCareerSaved(careerId: string, saved: boolean): Promise<void> {
-    await this.sql.execute('UPDATE career_path SET saved = ? WHERE id = ?', [
-      saved ? 1 : 0,
-      Number(careerId),
-    ]);
+    await invoke<void>('db_career_set_saved', { id: Number(careerId), saved });
   }
 
   async setCareerReaction(careerId: string, reaction: CareerReaction | null): Promise<void> {
-    await this.sql.execute('UPDATE career_path SET reaction = ?, reaction_why = ? WHERE id = ?', [
-      reaction?.reaction ?? null,
-      reaction?.why ?? null,
-      Number(careerId),
-    ]);
+    await invoke<void>('db_career_set_reaction', {
+      id: Number(careerId),
+      reaction: reaction?.reaction ?? null,
+      why: reaction?.why ?? null,
+    });
   }
 
   async listCareerReactions(sessionId: number): Promise<CareerReaction[]> {
-    const rows = await this.sql.query<CareerRow>(
-      `SELECT ${CAREER_COLUMNS} FROM career_path WHERE session_id = ? AND reaction IS NOT NULL ORDER BY id ASC`,
-      [sessionId],
-    );
-    return rows
-      .map((row) => readReaction(row))
+    const careers = await this.listCareerIdeas(sessionId);
+    return careers
+      .map((career) => career.reaction)
       .filter((reaction): reaction is CareerReaction => reaction !== null);
   }
+}
+
+// ---------------------------------------------------------------- session helpers
+
+/** The provider a session was started with; null when the session is gone. */
+export async function sessionProvider(sessionId: number): Promise<string | null> {
+  const row = await invoke<{ provider: string } | null>('db_counselor_session_get', {
+    id: sessionId,
+  });
+  return row?.provider ?? null;
+}
+
+/** Records the provider this session actually talks to. */
+export function setSessionProvider(sessionId: number, provider: Provider): Promise<void> {
+  return invoke<void>('db_counselor_session_provider', { id: sessionId, provider });
+}
+
+/** Marks a session so the next launch does not resume it. */
+export function closeSession(sessionId: number): Promise<void> {
+  return invoke<void>('db_counselor_session_status', { id: sessionId, status: 'closed' });
+}
+
+/** The newest active session, or null when the student has never talked to the counselor. */
+export function latestActiveSession(): Promise<number | null> {
+  return invoke<number | null>('db_counselor_active_session');
+}
+
+/**
+ * The core stores the student's message before the AI call, so a failed call leaves it in the DB.
+ * Resending it unchanged would store it twice. If the newest stored row is that same user message,
+ * delete it so the retry stores it once. If the failure came before the write, the newest row is
+ * an assistant reply (or another text) and nothing is deleted.
+ */
+export async function dropUnsentMessage(sessionId: number, text: string): Promise<void> {
+  const last = await invoke<{ id: number; role: string; content: string } | null>(
+    'db_counselor_last_message',
+    { sessionId },
+  );
+  if (!last || last.role !== 'user' || last.content !== text) return;
+  await invoke<void>('db_counselor_message_delete', { id: last.id });
 }

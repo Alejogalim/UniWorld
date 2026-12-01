@@ -1,6 +1,5 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, mock, test } from 'bun:test';
 import type { ProgrammeDetail } from '../core/contracts';
-import type { SqlClient } from '../core/ports';
 import {
   PROGRAMME_DETAIL_TTL_MS,
   cacheIsFresh,
@@ -10,7 +9,49 @@ import {
   sameFingerprints,
 } from '../core/detail/cache';
 import type { ProgrammeRow } from '../core/contracts';
-import { SqlProgrammeDetailStore } from './programmeDetail';
+
+type Args = Record<string, unknown>;
+interface Row {
+  row_key: string;
+  key: string;
+  detail_json: string;
+  fingerprints_json: string;
+  checked_at: string;
+}
+interface Payload {
+  rowKey: string;
+  key: string;
+  detailJson: string;
+  fingerprintsJson: string;
+  checkedAt: string;
+}
+
+/** Rows the fake `db_programme_detail_*` commands serve, keyed by `row_key` as Rust keys them. */
+const rows = new Map<string, Row>();
+/** Keep the real module's other exports (Channel and friends): only `invoke` is faked. */
+const tauri = await import('@tauri-apps/api/core');
+mock.module('@tauri-apps/api/core', () => ({
+  ...tauri,
+  invoke: async (command: string, args: Args = {}): Promise<unknown> => {
+    if (command === 'db_programme_detail_put') {
+      const row = args.row as Payload;
+      rows.set(row.rowKey, {
+        row_key: row.rowKey,
+        key: row.key,
+        detail_json: row.detailJson,
+        fingerprints_json: row.fingerprintsJson,
+        checked_at: row.checkedAt,
+      });
+      return null;
+    }
+    if (command === 'db_programme_detail_get') {
+      return rows.get(String(args.rowKey)) ?? null;
+    }
+    throw new Error(`unexpected command ${command}`);
+  },
+}));
+
+const { TauriProgrammeDetailStore } = await import('./programmeDetail');
 
 const ROW: ProgrammeRow = {
   source: 'bachelorsportal',
@@ -32,25 +73,6 @@ const DETAIL = {
   checkedAt: '2026-11-30T12:00:00.000Z',
 } as ProgrammeDetail;
 
-class FakeSql implements SqlClient {
-  rows = new Map<string, Record<string, unknown>>();
-  lastInsert: unknown[] | null = null;
-
-  async query<T>(_sql: string, params: unknown[] = []): Promise<T[]> {
-    const row = this.rows.get(String(params[0]));
-    return row ? ([row] as T[]) : [];
-  }
-
-  async execute(_sql: string, params: unknown[] = []): Promise<void> {
-    this.lastInsert = params;
-    this.rows.set(String(params[0]), {
-      detail_json: params[2],
-      fingerprints_json: params[3],
-      checked_at: params[4],
-    });
-  }
-}
-
 describe('programme detail store', () => {
   test('the cache key is the listing row until an official URL exists', () => {
     expect(programmeRowKey(ROW)).toBe('bachelorsportal:42');
@@ -60,9 +82,9 @@ describe('programme detail store', () => {
     );
   });
 
-  test('a detail round-trips through the SQL cache with its fingerprints', async () => {
-    const sql = new FakeSql();
-    const store = new SqlProgrammeDetailStore(sql);
+  test('a detail round-trips through the cache with its fingerprints', async () => {
+    rows.clear();
+    const store = new TauriProgrammeDetailStore();
     const fingerprints = [{ url: 'https://www.example.edu/programme', hash: fingerprintText('page') }];
     await store.put('bachelorsportal:42', { detail: DETAIL, fingerprints, checkedAt: DETAIL.checkedAt });
     const loaded = await store.get('bachelorsportal:42');

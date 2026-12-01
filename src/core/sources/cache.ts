@@ -5,8 +5,10 @@
  * two searches that ask the network the same thing share one row. A cached listing is served for
  * 7 days with no network call; after that the source is queried again.
  *
- * The SQLite implementation is loaded lazily so tests and the CLI never touch Tauri.
+ * The SQLite implementation goes through the Rust `db_source_cache_*` commands, so a search never
+ * sends SQL and a failed cache call never fails the search.
  */
+import { invoke } from '@tauri-apps/api/core';
 import type { ProgrammeRow } from '../contracts';
 
 export const SOURCE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -66,41 +68,20 @@ export class MemorySourceCache implements SourceCache {
   }
 }
 
-interface DbLike {
-  select<T>(sql: string, params?: unknown[]): Promise<T>;
-  execute(sql: string, params?: unknown[]): Promise<unknown>;
-}
-
-let dbPromise: Promise<DbLike> | null = null;
-
-/** Lazy so importing the source layer in Bun tests does not load the Tauri SQL plugin. */
-async function db(): Promise<DbLike> {
-  if (!dbPromise) {
-    dbPromise = import('@/db/client')
-      .then((mod) => mod.getDb() as unknown as Promise<DbLike>)
-      .catch((error) => {
-        dbPromise = null;
-        throw error;
-      });
-  }
-  return dbPromise;
+/** A `source_cache` row as the Rust store returns it. */
+interface SourceRow {
+  rows_json: string;
+  total: number;
+  fetched_at: string;
 }
 
 /** SQLite-backed cache for the Tauri app (`source_cache`, migration 009). */
 export class SqliteSourceCache implements SourceCache {
   async get(source: string, queryHash: string): Promise<CachedListing | null> {
-    let handle: DbLike;
     try {
-      handle = await db();
-    } catch {
-      return null;
-    }
-    try {
-      const rows = await handle.select<Array<{ rows_json: string; total: number; fetched_at: string }>>(
-        'SELECT rows_json, total, fetched_at FROM source_cache WHERE key = $1',
-        [cacheKey(source, queryHash)],
-      );
-      const hit = rows[0];
+      const hit = await invoke<SourceRow | null>('db_source_cache_get', {
+        key: cacheKey(source, queryHash),
+      });
       if (!hit) return null;
       const parsed = JSON.parse(hit.rows_json) as ProgrammeRow[];
       return Array.isArray(parsed)
@@ -112,29 +93,17 @@ export class SqliteSourceCache implements SourceCache {
   }
 
   async put(source: string, queryHash: string, value: CachedListing): Promise<void> {
-    let handle: DbLike;
     try {
-      handle = await db();
-    } catch {
-      return;
-    }
-    try {
-      await handle.execute(
-        `INSERT INTO source_cache (key, source, query_hash, rows_json, total, fetched_at)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT(key) DO UPDATE SET
-           rows_json = excluded.rows_json,
-           total = excluded.total,
-           fetched_at = excluded.fetched_at`,
-        [
-          cacheKey(source, queryHash),
+      await invoke<void>('db_source_cache_put', {
+        row: {
+          key: cacheKey(source, queryHash),
           source,
           queryHash,
-          JSON.stringify(value.rows),
-          value.total,
-          value.fetchedAt,
-        ],
-      );
+          rowsJson: JSON.stringify(value.rows),
+          total: value.total,
+          fetchedAt: value.fetchedAt,
+        },
+      });
     } catch {
       // A cache write must never fail a search.
     }

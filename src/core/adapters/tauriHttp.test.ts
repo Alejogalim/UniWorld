@@ -30,7 +30,6 @@ mock.module('@tauri-apps/api/core', () => ({
   },
 }));
 
-mock.module('@tauri-apps/plugin-sql', () => ({ default: class {} }));
 
 // Dynamic on purpose: `mock.module` above must register the Tauri fakes before this module loads.
 const { TauriHttpClient } = await import('./tauri');

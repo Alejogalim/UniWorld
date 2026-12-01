@@ -1,138 +1,37 @@
-import { Database } from 'bun:sqlite';
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import type { SqlClient } from '../../core/ports';
 
-type Row = Record<string, unknown>;
-type ExecuteSpy = { calls: { sql: string; params: unknown[] }[]; failNext: Error | null };
-interface TestDb {
-  client: SqlClient;
-  db: Database;
-  spy: ExecuteSpy;
-}
+/** Keep the real module's other exports (Channel and friends): only `invoke` is faked. */
+const tauri = await import('@tauri-apps/api/core');
 
-// In-memory SQLite over the same SqlClient shape tauri-plugin-sql exposes, so
-// importAllData runs against real SQLite instead of a hand-mocked object.
-// Like the plugin (one sqlx::query with all values bound in order), it binds the
-// params positionally across the whole batch: split on ';' and run each statement
-// with the next slice of values.
-function makeDb() {
-  const db = new Database(':memory:');
-  db.run(DDL);
-  const spy: ExecuteSpy = { calls: [], failNext: null };
-  const client = {
-    query: async <T = Row>(sql: string): Promise<T[]> => db.query(sql).all() as T[],
-    execute: async (sql: string, params?: unknown[]): Promise<{ lastInsertId?: number } | void> => {
-      spy.calls.push({ sql, params: params ?? [] });
-      if (spy.failNext) {
-        const err = spy.failNext;
-        spy.failNext = null;
-        throw err;
-      }
-      const values = [...(params ?? [])];
-      for (const part of sql.split(';')) {
-        const statement = part.trim();
-        if (statement === '') continue;
-        const placeholders = (statement.match(/\$\d+/g) ?? []).length;
-        db.run(statement, placeholders > 0 ? values.splice(0, placeholders) : []);
-      }
-      return { lastInsertId: Number(db.query('SELECT last_insert_rowid()').get()!.last_insert_rowid) };
-    },
-  };
-  return { client, db, spy };
-}
+type Args = Record<string, unknown>;
+type Handler = (args: Args) => unknown;
 
-const DDL = `
-CREATE TABLE profile (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  name TEXT NOT NULL,
-  primary_lang TEXT NOT NULL,
-  ui_lang TEXT NOT NULL,
-  residence_country TEXT,
-  program TEXT NOT NULL,
-  grades_json TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE profile_language (lang_code TEXT PRIMARY KEY, level TEXT NOT NULL);
-CREATE TABLE counselor_session (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  started_at TEXT NOT NULL,
-  provider TEXT NOT NULL,
-  weights_json TEXT,
-  status TEXT NOT NULL,
-  notes_json TEXT
-);
-CREATE TABLE counselor_message (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id INTEGER NOT NULL,
-  role TEXT NOT NULL,
-  content TEXT NOT NULL,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE career_path (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id INTEGER NOT NULL,
-  title TEXT NOT NULL,
-  summary TEXT NOT NULL,
-  why_you TEXT NOT NULL,
-  degree_keywords_json TEXT NOT NULL,
-  fit_breakdown_json TEXT NOT NULL,
-  saved INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE uni_search (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  careers_json TEXT NOT NULL,
-  scope_json TEXT NOT NULL,
-  filters_json TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  results_json TEXT,
-  rejected_count INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE uni_detail_cache (
-  ror_id TEXT NOT NULL,
-  program_key TEXT NOT NULL,
-  detail_json TEXT NOT NULL,
-  checked_at TEXT NOT NULL,
-  PRIMARY KEY (ror_id, program_key)
-);
-CREATE TABLE tracked_uni (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  ror_id TEXT NOT NULL,
-  name TEXT,
-  city TEXT,
-  program_name TEXT NOT NULL,
-  detail_program TEXT,
-  status TEXT NOT NULL DEFAULT 'considering',
-  deadline TEXT,
-  required_exams_json TEXT,
-  language TEXT,
-  country_code TEXT,
-  notes TEXT,
-  added_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
-INSERT INTO tracked_uni (ror_id, program_name, added_at, updated_at)
-  VALUES ('https://ror.org/01', 'Old BSc', '2026-01-01', '2026-01-01');
-INSERT INTO settings (key, value) VALUES ('theme', 'dark');
-`;
+const calls: { command: string; args: Args }[] = [];
+let handlers: Record<string, Handler> = {};
 
-let db: TestDb;
+mock.module('@tauri-apps/api/core', () => ({
+  ...tauri,
+  invoke: async (command: string, args: Args = {}): Promise<unknown> => {
+    calls.push({ command, args });
+    const handler = handlers[command];
+    if (!handler) throw new Error(`unexpected command ${command}`);
+    return handler(args);
+  },
+}));
 
 // deleteAllData imports '@/i18n' for changeLanguage, which touches `document`; the
-// import path under test is the SQL logic, so stub i18n instead of pulling in a DOM.
+// import path under test is the data transfer, so stub i18n instead of pulling in a DOM.
 mock.module('@/i18n', () => ({ default: { changeLanguage: async () => {} } }));
 // theme.ts touches `window.matchMedia` at import time; only its store reset matters here.
 mock.module('@/app/theme', () => ({ useTheme: { getState: () => ({ setMode: async () => {} }) } }));
-// Static import of deleteAllData is not possible here: the '@/db/client' mock must be
-// installed before the module loads its getDb reference.
-mock.module('@/db/client', () => ({ getDb: async () => db.client }));
 
-const { importAllData, importAndApply } = await import('./deleteAllData');
+const { exportAllData, importAllData, importAndApply, deleteAllLocalData } = await import(
+  './deleteAllData'
+);
 
 function validExport() {
   return {
-    version: 1,
+    version: 1 as const,
     exportedAt: '2026-06-01T00:00:00.000Z',
     tables: {
       tracked_uni: [
@@ -143,57 +42,80 @@ function validExport() {
   };
 }
 
-describe('importAllData security', () => {
-  beforeEach(() => {
-    db = makeDb();
-  });
-
-  it('rejects a table the schema does not know, before any DELETE', async () => {
-    const file = validExport();
-    (file.tables as Record<string, unknown>).extra_table = [{ id: 1 }];
-    await expect(importAllData(file)).rejects.toThrow('Unknown table extra_table');
-    expect(db.spy.calls).toHaveLength(0);
-  });
-
-  it('rejects a row carrying a column outside the whitelist, before any DELETE', async () => {
-    const file = validExport();
-    (file.tables.tracked_uni as Row[])[0]!.password = 'x';
-    await expect(importAllData(file)).rejects.toThrow('Unknown column password');
-    expect(db.spy.calls).toHaveLength(0);
-  });
-
-  it('rejects SQL smuggled through a crafted column name', async () => {
-    const file = validExport();
-    (file.tables.tracked_uni as Row[])[0]!['ror_id) VALUES (1); DROP TABLE tracked_uni; --'] = '';
-    await expect(importAllData(file)).rejects.toThrow('Unknown column');
-    expect(db.spy.calls).toHaveLength(0);
-  });
-
-  it('imports a valid v1 export in one transaction and keeps old rows in untouched tables', async () => {
-    await importAllData(validExport());
-    expect(db.spy.calls).toHaveLength(1);
-    expect(db.spy.calls[0]!.sql).toContain('BEGIN IMMEDIATE;');
-    expect(db.spy.calls[0]!.sql).toContain('COMMIT;');
-    expect((await db.client.query<Row>('SELECT program_name FROM tracked_uni'))[0]!.program_name).toBe('New BSc');
-    expect(((await db.client.query<Row>("SELECT value FROM settings"))[0] as Row).value).toBe('light');
-    // The whitelisted settings row replaced the old one; other tables were DELETEd then refilled.
-  });
-
-  it('rolls back to the previous data when the import fails', async () => {
-    db.spy.failNext = new Error('disk full');
-    await expect(importAllData(validExport())).rejects.toThrow('disk full');
-    // The first call was the aborted batch; the second is the rollback it must have issued.
-    expect(db.spy.calls).toHaveLength(2);
-    expect(db.spy.calls[1]!.sql).toBe('ROLLBACK;');
-    expect((await db.client.query<Row>('SELECT program_name FROM tracked_uni'))[0]!.program_name).toBe('Old BSc');
-    expect((await db.client.query<Row>('SELECT value FROM settings'))[0]!.value).toBe('dark');
-  });
+beforeEach(() => {
+  calls.length = 0;
+  handlers = {};
 });
 
-describe('importAndApply', () => {
+describe('data transfer through the Rust store', () => {
+  it('hands the import file to Rust unchanged, so the whitelist there sees every table and column', async () => {
+    const file = validExport();
+    (file.tables as Record<string, unknown>).extra_table = [{ id: 1 }];
+    handlers.db_import = () => null;
+    await importAllData(file);
+    expect(calls).toEqual([{ command: 'db_import', args: { file } }]);
+    // Nothing is validated or rewritten in the webview: the same object arrives at the command.
+    expect((calls[0]!.args.file as typeof file).tables.extra_table).toEqual([{ id: 1 }]);
+  });
+
+  it("surfaces Rust's refusal and does not touch anything else", async () => {
+    handlers.db_import = () => {
+      throw new Error('Unknown table extra_table in export.');
+    };
+    await expect(importAllData(validExport())).rejects.toThrow('Unknown table extra_table');
+    expect(calls.map((call) => call.command)).toEqual(['db_import']);
+  });
+
+  it('a failed import never resets the in-memory stores', async () => {
+    handlers.db_import = () => {
+      throw new Error('disk full');
+    };
+    await expect(importAndApply(validExport())).rejects.toThrow('disk full');
+    // Reset only happens after a successful import.
+    expect(calls.map((call) => call.command)).toEqual(['db_import']);
+  });
+
+  it('exports through one command and keeps the export shape', async () => {
+    const file = validExport();
+    handlers.db_export = (args) => {
+      expect(typeof args.exportedAt).toBe('string');
+      return { ...file, exportedAt: args.exportedAt as string };
+    };
+    const exported = await exportAllData();
+    expect(calls.map((call) => call.command)).toEqual(['db_export']);
+    expect(exported.version).toBe(1);
+    expect(exported.tables.tracked_uni).toHaveLength(1);
+  });
+
   it('imports before resetting the stores', async () => {
-    db = makeDb();
+    handlers.db_import = () => null;
     await importAndApply(validExport());
-    expect(db.spy.calls[0]!.sql).toContain('BEGIN IMMEDIATE;');
+    // The import is the first command: every reset runs after it returns.
+    expect(calls[0]!.command).toBe('db_import');
+  });
+
+  it('deletes all local data through one command after the keys are gone', async () => {
+    handlers.db_export = () => validExport();
+    handlers.secret_delete = () => null;
+    handlers.db_delete_all = () => null;
+    // The pre-delete backup downloads a file: without a DOM that download fails and is logged
+    // (by design it never blocks the delete), so mute the warning for this test.
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      await deleteAllLocalData();
+    } finally {
+      console.warn = warn;
+    }
+    const commands = calls.map((call) => call.command);
+    // Backup first, then the keys, then the rows: the same order the delete always used.
+    expect(commands).toEqual([
+      'db_export',
+      'secret_delete',
+      'secret_delete',
+      'db_delete_all',
+    ]);
+    // One command, one transaction in Rust: no per-table SQL leaves the webview.
+    expect(commands.filter((command) => command === 'db_delete_all')).toHaveLength(1);
   });
 });

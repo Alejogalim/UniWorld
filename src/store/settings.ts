@@ -1,5 +1,5 @@
+import { invoke } from '@tauri-apps/api/core';
 import { notifyAiConfigChanged } from '@/core/ai/configEvents';
-import { getDb } from '@/db/client';
 
 /** Non-secret settings keys. The model and provider keys are read by the core: keep the names. */
 export type SettingKey =
@@ -18,26 +18,17 @@ const AI_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>([
   'default_provider',
 ]);
 
-export async function getSetting(key: SettingKey): Promise<string | null> {
-  const db = await getDb();
-  const rows = await db.select<{ value: string | null }[]>(
-    'SELECT value FROM settings WHERE key = $1',
-    [key],
-  );
-  return rows[0]?.value ?? null;
+/** Reads through the Rust `db_setting_get` command: the webview never runs SQL. */
+export function getSetting(key: SettingKey): Promise<string | null> {
+  return invoke<string | null>('db_setting_get', { key });
 }
 
 export async function setSetting(key: SettingKey, value: string): Promise<void> {
-  const db = await getDb();
-  await db.execute(
-    'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-    [key, value],
-  );
+  await invoke<void>('db_setting_set', { key, value });
   if (AI_KEYS.has(key)) notifyAiConfigChanged();
 }
 
 export async function deleteSetting(key: SettingKey): Promise<void> {
-  const db = await getDb();
-  await db.execute('DELETE FROM settings WHERE key = $1', [key]);
+  await invoke<void>('db_setting_delete', { key });
   if (AI_KEYS.has(key)) notifyAiConfigChanged();
 }

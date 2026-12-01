@@ -1,8 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
-import { createTauriSqlClient } from '@/core/adapters/tauri';
-import { SqlCounselorStore } from '@/store/counselor';
+import { TauriCounselorStore } from '@/store/counselor';
 import { Chip } from '@/ui/components/Chip';
 import { ErrorNote } from '@/ui/components/ErrorNote';
 import { Input } from '@/ui/components/Input';
@@ -24,8 +23,8 @@ export function CareerPicker() {
 
   useEffect(() => {
     let cancelled = false;
-    createTauriSqlClient()
-      .then((client) => new SqlCounselorStore(client).listSavedCareers())
+    new TauriCounselorStore()
+      .listSavedCareers()
       .then((rows) => {
         if (!cancelled) setSaved(rows.map((row) => row.title));
       })
