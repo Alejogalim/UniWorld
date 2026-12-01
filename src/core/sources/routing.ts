@@ -10,12 +10,15 @@
  * | AU      | CRICOS → Bachelorsportal                                      |
  * | FI      | Studyinfo → Bachelorsportal                                   |
  * | DE      | DAAD → Bachelorsportal                                        |
+ * | US      | College Scorecard → Bachelorsportal                           |
  * | GB      | Bachelorsportal → Discover Uni (verification, no tuition)     |
  * | other   | Bachelorsportal                                               |
  *
  * GB is inverted on purpose: Discover Uni has no fees and its detail endpoint costs ~1 s per 20
  * courses, so BP (which has tuition, language and attendance) must supply the first rows; Discover
- * Uni then verifies and fills.
+ * Uni then verifies and fills. The U.S. register leads in the same way France, Australia, Finland
+ * and Germany do, but needs an api.data.gov key: without one it errors and the route still answers
+ * from BP (see `scorecard.ts`).
  *
  * `mergeListings` joins the per-source lists without inventing facts: the higher-priority row is
  * kept verbatim and the other source's URL is kept as an extra link, so a student can still open
@@ -29,6 +32,7 @@ import { daad } from './daad';
 import { discoveruni } from './discoveruni';
 import { normalizeName } from './disciplines';
 import { parcoursup } from './parcoursup';
+import { scorecard } from './scorecard';
 import { studyinfo } from './studyinfo';
 
 export const COUNTRY_ROUTES: Record<string, SourceId[]> = {
@@ -36,10 +40,11 @@ export const COUNTRY_ROUTES: Record<string, SourceId[]> = {
   AU: ['cricos', 'bachelorsportal'],
   FI: ['studyinfo', 'bachelorsportal'],
   DE: ['daad', 'bachelorsportal'],
+  US: ['scorecard', 'bachelorsportal'],
   GB: ['bachelorsportal', 'discoveruni'],
 };
 
-/** Only the programme sources are routed; `scorecard` is an institution register, not a listing. */
+/** Only the listing adapters are routed; every one of them answers with programme rows. */
 const ADAPTERS: Partial<Record<SourceId, SourceAdapter>> = {
   bachelorsportal,
   parcoursup,
@@ -47,6 +52,7 @@ const ADAPTERS: Partial<Record<SourceId, SourceAdapter>> = {
   studyinfo,
   daad,
   discoveruni,
+  scorecard,
 };
 
 /** Adapters for one country in priority order; unknown countries fall back to Bachelorsportal. */

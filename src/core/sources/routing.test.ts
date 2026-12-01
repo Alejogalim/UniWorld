@@ -8,6 +8,7 @@ function row(
   title: string,
   university: string,
   sourceUrl = `https://example.test/${source}/${sourceKey}`,
+  countryCode = 'FR',
 ): ProgrammeRow {
   return {
     source,
@@ -15,7 +16,7 @@ function row(
     sourceUrl,
     title,
     university: { name: university },
-    countryCode: 'FR',
+    countryCode,
     fields: [],
     fetchedAt: '2026-11-30T00:00:00.000Z',
   };
@@ -27,6 +28,7 @@ describe('country routing', () => {
     expect(sourcesFor('AU').map((adapter) => adapter.id)).toEqual(['cricos', 'bachelorsportal']);
     expect(sourcesFor('FI').map((adapter) => adapter.id)).toEqual(['studyinfo', 'bachelorsportal']);
     expect(sourcesFor('DE').map((adapter) => adapter.id)).toEqual(['daad', 'bachelorsportal']);
+    expect(sourcesFor('US').map((adapter) => adapter.id)).toEqual(['scorecard', 'bachelorsportal']);
   });
 
   it('puts Bachelorsportal first in the UK and Discover Uni as verification', () => {
@@ -34,16 +36,16 @@ describe('country routing', () => {
   });
 
   it('falls back to Bachelorsportal everywhere else', () => {
-    expect(sourcesFor('US').map((adapter) => adapter.id)).toEqual(['bachelorsportal']);
     expect(sourcesFor('NL').map((adapter) => adapter.id)).toEqual(['bachelorsportal']);
+    expect(sourcesFor('JP').map((adapter) => adapter.id)).toEqual(['bachelorsportal']);
   });
 
   it('normalises the country code', () => {
     expect(sourcesFor(' fr ').map((adapter) => adapter.id)).toEqual(['parcoursup', 'bachelorsportal']);
   });
 
-  it('routes the four national registers plus the portal only', () => {
-    expect(Object.keys(COUNTRY_ROUTES).sort()).toEqual(['AU', 'DE', 'FI', 'FR', 'GB']);
+  it('routes the five national registers plus the portal only', () => {
+    expect(Object.keys(COUNTRY_ROUTES).sort()).toEqual(['AU', 'DE', 'FI', 'FR', 'GB', 'US']);
   });
 });
 
@@ -104,6 +106,38 @@ describe('merging listings', () => {
     expect(merged.perSource).toEqual([
       { source: 'parcoursup', total: 538, truncated: true },
       { source: 'bachelorsportal', total: 389, truncated: false },
+    ]);
+  });
+
+  it('keeps the College Scorecard row for a U.S. programme and the portal URL as a link', () => {
+    const register = row(
+      'scorecard',
+      '100654:1101',
+      'Computer Science',
+      'Auburn University',
+      'https://collegescorecard.ed.gov/school/?100654',
+      'US',
+    );
+    const portal = row(
+      'bachelorsportal',
+      '491799',
+      'computer science',
+      'AUBURN UNIVERSITY',
+      'https://www.bachelorsportal.com/studies/491799/computer-science.html',
+      'US',
+    );
+    const merged = mergeListings([
+      { source: 'scorecard', rows: [register], total: 1, truncated: true },
+      { source: 'bachelorsportal', rows: [portal], total: 1, truncated: false },
+    ]);
+    expect(merged.rows.length).toBe(1);
+    expect(merged.rows[0].row.source).toBe('scorecard');
+    expect(merged.rows[0].sources).toEqual(['scorecard', 'bachelorsportal']);
+    expect(merged.rows[0].links).toEqual([
+      {
+        source: 'bachelorsportal',
+        url: 'https://www.bachelorsportal.com/studies/491799/computer-science.html',
+      },
     ]);
   });
 
