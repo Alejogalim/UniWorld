@@ -7,6 +7,7 @@ import type {
   Profile,
   Provider,
 } from '../contracts';
+import { onAiConfigChanged } from '../ai/configEvents';
 import { jsonSchemaFor } from '../ai/json';
 import { counselorProvider, createJobClient, type JobClient } from '../ai/index';
 import {
@@ -73,6 +74,8 @@ export class Counselor {
   /**
    * Provider/model/key per session and job, kept in memory (plan 43): the
    * second turn does not re-read the keychain or settings before sending.
+   * Emptied on any AI settings or key change (see `ai/configEvents`), because a
+   * client built from the old provider, model or key never becomes valid again.
    */
   private readonly jobClients = new Map<string, Promise<JobClient>>();
   /** Areas each session's questions were about, oldest first (plan 43: never ask twice). */
@@ -81,7 +84,14 @@ export class Counselor {
   constructor(
     private readonly deps: CoreDeps,
     private readonly store: CounselorPersistence,
-  ) {}
+  ) {
+    onAiConfigChanged(() => this.resetJobClients());
+  }
+
+  /** Drops every cached client; the next job resolves provider, model and key again. */
+  private resetJobClients(): void {
+    this.jobClients.clear();
+  }
 
   private jobClient(sessionId: number, job: AiJob, preferred: Provider | null): Promise<JobClient> {
     const key = `${sessionId}:${job}:${preferred ?? ''}`;

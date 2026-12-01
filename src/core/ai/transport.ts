@@ -1,28 +1,43 @@
 import type { HttpResponseLike } from '../ports';
 import type { TokenUsage } from './types';
 
+type AnySignal = (signals: AbortSignal[]) => AbortSignal;
+
+/** `AbortSignal.any` when this webview has it; lib.dom typing on this target predates it. */
+function anySignal(): AnySignal | undefined {
+  const candidate: unknown = Reflect.get(AbortSignal, 'any');
+  return typeof candidate === 'function' ? (candidate as AnySignal) : undefined;
+}
+
+/**
+ * One signal that aborts when any input does. The fallback (older webview) forwards the first
+ * abort with its reason, so callers still see the caller's `AbortError` or the timeout's.
+ */
+export function combineSignals(first: AbortSignal, ...others: (AbortSignal | undefined)[]): AbortSignal {
+  const present = [first, ...others.filter((signal): signal is AbortSignal => signal !== undefined)];
+  if (present.length === 1) return first;
+  const any = anySignal();
+  if (any) return any(present);
+  const controller = new AbortController();
+  for (const signal of present) {
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+      break;
+    }
+    signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true });
+  }
+  return controller.signal;
+}
+
 /**
  * Adds a wall-clock cap to a provider call so a stalled request cannot hang a
- * whole search. Falls back to the caller's signal where `AbortSignal.any` is
+ * whole search. Falls back to a forwarding controller where `AbortSignal.any` is
  * unavailable.
  */
 export function withTimeoutSignal(signal?: AbortSignal, ms = 90_000): AbortSignal {
   const timeout = AbortSignal.timeout(ms);
-  if (!signal) return timeout;
-// lib.dom typing predates AbortSignal.any on this target; the shape is checked at use.
-const signalAny = (AbortSignal as { any?: (signals: AbortSignal[]) => AbortSignal }).any;
-if (!signalAny) {
-  if (!ANY_WARNED) {
-    ANY_WARNED = true;
-    console.warn('AbortSignal.any unavailable; provider 90s cap disabled on this webview.');
-  }
-  return signal;
+  return signal ? combineSignals(signal, timeout) : timeout;
 }
-return signalAny([signal, timeout]);
-}
-
-/** Warned once per session: the fallback is silent otherwise. */
-let ANY_WARNED = false;
 
 export class ProviderError extends Error {
   constructor(
@@ -158,7 +173,7 @@ function abortReason(signal: AbortSignal): unknown {
   return error;
 }
 
-/** Rejects as soon as `signal` aborts; the read itself may not observe the signal (tauri http). */
+/** Rejects as soon as `signal` aborts; a stream read may not observe the signal on its own. */
 function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) return Promise.reject(abortReason(signal));
   let onAbort: (() => void) | null = null;
@@ -215,8 +230,8 @@ export async function consumeSseDetailed(
   const body = response.body;
   if (!body) {
     const text = await response.text();
-    // Some adapters (notably tauri-plugin-http) do not expose a stream body,
-    // but the full SSE payload is still available as text.
+    // An adapter may return no stream body (a test double, or a provider that
+    // buffered the reply); the full SSE payload is then still available as text.
     if (/^\s*data:/m.test(text)) {
       for (const line of text.split(/\r?\n/)) {
         const trimmed = line.trim();

@@ -23,17 +23,16 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-sql = { version = "2.6.0", features = ["sqlite"] }
-tauri-plugin-http = "2.9.0"
 keyring = "4.2.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"
-# Shared outbound HTTP for the source adapters and, later, AI streaming. rustls avoids a system
+# Shared outbound HTTP for the source adapters and AI streaming. rustls avoids a system
 # OpenSSL dependency; gzip/brotli keep listing payloads small.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "gzip", "brotli"] }
-# Used by `webview_fetch`: request pacing and the per-eval callback timeout. Tauri already
-# pulls tokio in, so this adds no new compile unit.
-tokio = { version = "1", features = ["time", "sync"] }
+# Request pacing and timeouts for `net_*`/`webview_fetch`, and the `select!` that makes every
+# request cancellable (`macros`). Tauri already pulls tokio in, so this adds no new compile unit.
+tokio = { version = "1", features = ["time", "sync", "macros"] }
 # Read-only access to the bundled university registry (data/registry.sqlite). Bundled so the
 # app does not depend on the host's libsqlite3; pinned to the libsqlite3-sys 0.30 that
 # tauri-plugin-sql already links, so only one SQLite is compiled into the binary.

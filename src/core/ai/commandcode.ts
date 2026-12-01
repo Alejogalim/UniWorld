@@ -74,11 +74,10 @@ export class CommandCodeClient implements AiClient {
       temperature: options.temperature ?? (stream ? 0.7 : 0.2),
       max_tokens: options.maxTokens ?? (stream ? 1200 : 2000),
     };
-    // The gateway speaks the OpenRouter dialect for reasoning; `off` sends nothing
-    // so a model that always thinks is not asked for a level it cannot honour.
-    if (options.reasoning && options.reasoning !== 'off') {
-      body.reasoning = { effort: options.reasoning };
-    }
+    // OpenAI's top-level `reasoning_effort`, with CommandCode's own `off` value (docs: Provider
+    // API, `/chat/completions`). OpenRouter's `reasoning: { effort }` object is not read here,
+    // so sending it would have left reasoning on when `off` was asked for.
+    if (options.reasoning) body.reasoning_effort = options.reasoning;
     if (options.json) body.response_format = { type: 'json_object' };
     if (stream) {
       body.stream = true;
@@ -92,9 +91,12 @@ export class CommandCodeClient implements AiClient {
 
     const body = this.body(messages, options, false);
     let response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
-    // Not every model behind the gateway supports response_format; retry plain.
-    if (!response.ok && response.status === 400 && body.response_format) {
-      delete body.response_format;
+    // Not every model behind the gateway accepts a reasoning level or response_format (a model
+    // that cannot stop thinking refuses `off` with 400); drop one optional field and retry.
+    while (!response.ok && response.status === 400) {
+      if (body.reasoning_effort !== undefined) delete body.reasoning_effort;
+      else if (body.response_format) delete body.response_format;
+      else break;
       response = await this.post(body, withTimeoutSignal(options.signal ?? this.signal));
     }
     if (!response.ok) throw new ProviderError(await readError(response), response.status);

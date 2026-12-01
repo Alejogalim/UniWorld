@@ -9,7 +9,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type { FetchPort, FetchResult } from '../contracts';
 
-interface NetFetchResponse {
+export interface NetFetchResponse {
   status: number;
   url: string;
   text: string;
@@ -30,7 +30,8 @@ export type StreamEvent =
 
 export interface StreamRequest {
   url: string;
-  method?: 'GET' | 'POST';
+  /** The Rust side accepts GET and POST; anything else comes back as a plain error. */
+  method?: string;
   headers?: Record<string, string>;
   body?: string;
   timeoutMs?: number;
@@ -53,6 +54,46 @@ function asError(error: unknown): Error {
   return new Error(typeof error === 'string' ? error : JSON.stringify(error));
 }
 
+export interface RequestParts {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+  id?: string;
+}
+
+/**
+ * One buffered request/response through the shared Rust client. `signal` cancels the Rust
+ * request by id, so an aborted scrape stops on the Rust side instead of running out its timeout.
+ */
+export async function requestHttp(
+  request: RequestParts,
+  signal?: AbortSignal,
+): Promise<NetFetchResponse> {
+  if (signal?.aborted) throw abortReason(signal);
+  const id = request.id ?? requestId('http');
+  const onAbort = () => {
+    void invoke('net_cancel', { id }).catch(() => undefined);
+  };
+  signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    return await invoke<NetFetchResponse>('net_fetch', {
+      url: request.url,
+      method: request.method ?? 'GET',
+      headers: request.headers ?? {},
+      body: request.body,
+      timeoutMs: request.timeoutMs,
+      id,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw abortReason(signal);
+    throw asError(error);
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
 export class TauriFetchPort implements FetchPort {
   async http(
     url: string,
@@ -63,27 +104,11 @@ export class TauriFetchPort implements FetchPort {
       signal?: AbortSignal;
     },
   ): Promise<FetchResult> {
-    if (init?.signal?.aborted) throw abortReason(init.signal);
-    const id = requestId('http');
-    const onAbort = () => {
-      void invoke('net_cancel', { id }).catch(() => undefined);
-    };
-    init?.signal?.addEventListener('abort', onAbort, { once: true });
-    try {
-      const result = await invoke<NetFetchResponse>('net_fetch', {
-        url,
-        method: init?.method ?? 'GET',
-        headers: init?.headers ?? {},
-        body: init?.body,
-        id,
-      });
-      return { status: result.status, url: result.url, text: result.text };
-    } catch (error) {
-      if (init?.signal?.aborted) throw abortReason(init.signal);
-      throw asError(error);
-    } finally {
-      init?.signal?.removeEventListener('abort', onAbort);
-    }
+    const result = await requestHttp(
+      { url, method: init?.method, headers: init?.headers, body: init?.body },
+      init?.signal,
+    );
+    return { status: result.status, url: result.url, text: result.text };
   }
 
   async webview(
@@ -119,8 +144,8 @@ export class TauriFetchPort implements FetchPort {
 }
 
 /**
- * Streams a response body (used later by the AI SSE transport). Returns when the stream ends;
- * `signal` cancels the Rust side by id.
+ * Streams a response body (the AI SSE transport). Returns when the stream ends; `signal`
+ * cancels the Rust side by id.
  */
 export async function streamHttp(
   request: StreamRequest,

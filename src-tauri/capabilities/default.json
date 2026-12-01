@@ -19,14 +19,6 @@
           "url": "https://*"
         }
       ]
-    },
-    {
-      "identifier": "http:default",
-      "allow": [
-        {
-          "url": "https://*"
-        }
-      ]
     }
   ]
 }
